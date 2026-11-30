@@ -46,7 +46,13 @@ return {
         },
       } })
       _G.got = {}
-      _G.last = function() local m = _G.got[#_G.got]; return m and m.tail or "" end
+      -- The newest document the tab got (scroll pings and other control messages come between).
+      _G.last = function()
+        for i = #_G.got, 1, -1 do
+          if _G.got[i].kind == "content" then return _G.got[i].tail end
+        end
+        return ""
+      end
       _G.said = function(text)
         local n = 0
         for _, m in ipairs(_G.msgs) do if m.msg:find(text, 1, true) then n = n + 1 end end
@@ -116,7 +122,7 @@ return {
       note = "the tab shows the other document, translated",
     },
     {
-      expect = [[(function() for i = #_G.got, 1, -1 do local t = _G.got[i].tail
+      expect = [[(function() for i = #_G.got, 1, -1 do local t = _G.got[i].kind == "content" and _G.got[i].tail or ""
         if t:find("other words", 1, true) then return true end
         if t:find("text", 1, true) then return false end end return false end)()]],
       note = "after the switch nothing of doc.md came into the tab",
