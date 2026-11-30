@@ -25,22 +25,13 @@ return {
   },
   steps = {
     {
-      lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_relay.lua").setup({ browser = { browser_autostart = false } })
+      lua = [[_G.relay = dofile(vim.fn.getcwd() .. "/TESTS/sheets/_relay.lua")
+      _G.relay.setup({ browser = { browser_autostart = false } })
       _G.tabs = {}
       _G.join = function(name, key)
-        local token = require("mdview.core.state").get_token() or ""
-        local port = vim.g.mdview_server_port or _G.port
         local got = {}
         _G.tabs[name] = { got = got }
-        _G.tabs[name].job = vim.system(
-          { "node", vim.fn.getcwd() .. "/TESTS/sheets/tab_standin.mjs", tostring(port), token, key },
-          { text = true, stdout = function(_, data)
-            for line in (data or ""):gmatch("[^\n]+") do
-              local ok, msg = pcall(vim.json.decode, line)
-              if ok then got[#got + 1] = msg end
-            end
-          end }
-        )
+        _G.tabs[name].job = _G.relay.join_tab(key, function(msg) got[#got + 1] = msg end)
       end
       _G.saw = function(name, marker)
         local n = 0

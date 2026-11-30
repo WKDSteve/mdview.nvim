@@ -290,4 +290,51 @@ function _G.listening(port)
   return result == true
 end
 
+---Split what a pipe gave into whole lines. A pipe hands its output over in chunks that need not end at a line:
+---`rest` is the unfinished line of the chunks before, returned again with what is left of this one.
+---@param rest string
+---@param data string|nil
+---@return string rest
+---@return string[] lines
+function M.split_lines(rest, data)
+  local lines = {}
+  rest = rest .. (data or "")
+  while true do
+    local nl = rest:find("\n", 1, true)
+    if not nl then
+      break
+    end
+    local line = rest:sub(1, nl - 1):gsub("\r$", "")
+    rest = rest:sub(nl + 1)
+    if line ~= "" then
+      lines[#lines + 1] = line
+    end
+  end
+  return rest, lines
+end
+
+---A stand-in for a preview tab (TESTS/sheets/tab_standin.mjs) joined to the room `key` of the running session: every
+---message it gets is handed to `sink` as `{ kind, bytes, tail }`.
+---@param key string
+---@param sink fun(msg: table)
+---@return vim.SystemObj
+function M.join_tab(key, sink)
+  local token = require("mdview.core.state").get_token() or ""
+  local port = vim.g.mdview_server_port or _G.port
+  local rest = ""
+  return vim.system({ "node", vim.fn.getcwd() .. "/TESTS/sheets/tab_standin.mjs", tostring(port), token, key }, {
+    text = true,
+    stdout = function(_, data)
+      local lines
+      rest, lines = M.split_lines(rest, data)
+      for _, line in ipairs(lines) do
+        local ok, msg = pcall(vim.json.decode, line)
+        if ok then
+          sink(msg)
+        end
+      end
+    end,
+  })
+end
+
 return M
