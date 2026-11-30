@@ -61,4 +61,22 @@ describe("scroll_sync: the last cursor position of a quick burst", function()
     vim.wait(300)
     assert.are.same({ 2 }, sent)
   end)
+
+  it("a burst whose buffer was left before the window ended sends nothing late", function()
+    vim.wait(300)
+    sent = {}
+    move(3)
+    move(5) -- inside the window
+    -- Another Markdown buffer takes the window: its cursor is not the position of the first one.
+    local other = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(other, vim.fn.tempname() .. "_other.md")
+    vim.api.nvim_set_option_value("filetype", "markdown", { buf = other })
+    vim.api.nvim_buf_set_lines(other, 0, -1, false, { "a", "b", "c", "d", "e", "f", "g", "h" })
+    vim.api.nvim_set_current_buf(other)
+    vim.api.nvim_win_set_cursor(0, { 8, 0 })
+    vim.wait(400)
+    assert.are.same({ 3 }, sent)
+    vim.api.nvim_set_current_buf(buf)
+    vim.api.nvim_buf_delete(other, { force = true })
+  end)
 end)

@@ -136,7 +136,9 @@ function M.attach(group)
         throttled.cancel()
       end
       throttled = require("lib.nvim.patterns.throttle").new(function(buf)
-        if paused or now_ms() < suppress_until then
+        -- send_current_position reads the cursor of the current window: a buffer that was
+        -- left meanwhile would send another document's line into this one's room.
+        if paused or now_ms() < suppress_until or api.nvim_get_current_buf() ~= buf then
           return
         end
         M.send_current_position(buf)
