@@ -124,15 +124,23 @@ function M.attach(group)
     if now_ms() < suppress_until then
       return -- cursor moved by reverse-scroll; don't echo it back
     end
-    -- Drops a ping that arrives too soon (a transient scroll position needs no
-    -- trailing send). The window is fixed at creation, so it is rebuilt when the
+    -- At most one ping per window; the last position of a burst (`j j k`, a held
+    -- `j`) is sent when the window ends, or the band in the browser stays on a
+    -- line the cursor has left. That late send looks at the pause and the
+    -- reverse-scroll suppression again: a cursor the browser moved meanwhile is
+    -- not echoed back. The window is fixed at creation, so it is rebuilt when the
     -- configured value changes.
     local ms = defaults.scroll_sync_throttle_ms or 150
     if not throttled or ms ~= throttled_ms then
       if throttled then
         throttled.cancel()
       end
-      throttled = require("lib.nvim.patterns.throttle").new(M.send_current_position, ms, { trailing = false })
+      throttled = require("lib.nvim.patterns.throttle").new(function(buf)
+        if paused or now_ms() < suppress_until then
+          return
+        end
+        M.send_current_position(buf)
+      end, ms, { trailing = true })
       throttled_ms = ms
     end
     throttled.call(args.buf)
