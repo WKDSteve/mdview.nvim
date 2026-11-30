@@ -1,6 +1,7 @@
 // TESTS/sheets/tab_standin.mjs -- a stand-in for a preview tab, for the test sheets that need one: it joins a room of
 // the relay over /ws as the page does (with the Origin the relay accepts) and prints one JSON line per message it
-// gets, `{ "kind": <first byte of a prefixed message, or "content">, "bytes": <length>, "tail": <last 40 characters> }`,
+// gets, `{ "kind": <first byte of a prefixed message, or "content">, "bytes": <length>, "tail": <last 40 characters> }`
+// (and `"text"`, the whole message, when it is at most 4 KiB),
 // until it is killed or the relay closes. No browser, no page: what reaches a tab, as bytes.
 //   node TESTS/sheets/tab_standin.mjs <port> <token> <room key>
 import { randomBytes } from 'node:crypto';
@@ -41,7 +42,10 @@ req.on('upgrade', (_res, socket, head) => {
     const first = payload.length > 0 ? payload[0] : -1;
     const prefixed = first >= 1 && first <= 8;
     const text = payload.subarray(prefixed ? 1 : 0).toString('utf8');
-    console.log(JSON.stringify({ kind: prefixed ? first : 'content', bytes: payload.length, tail: text.slice(-40) }));
+    // A small message (a control message: spotlight, scroll ping) comes whole as `text`; a document only by its tail.
+    const msg = { kind: prefixed ? first : 'content', bytes: payload.length, tail: text.slice(-40) };
+    if (payload.length <= 4096) msg.text = text;
+    console.log(JSON.stringify(msg));
   };
   const parse = () => {
     for (;;) {
