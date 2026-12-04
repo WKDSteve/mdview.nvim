@@ -2,10 +2,10 @@
 
 Every feature here is documented on its own elsewhere (`docs/FEATURES/
 PREVIEW.md`, `RENDERING.md`, `SECURITY.md`, `OPERATIONS.md`,
-`docs/commands.md`). This is the different question: once a session is
-running, *how do the pieces actually combine* — which controls apply live
-vs. need a restart, which commands answer overlapping-looking questions,
-and what breaks first when something's misconfigured.
+`docs/commands.md`). This page shows how the pieces work together in a
+running session: which controls apply live and which need a restart, which
+commands answer similar questions, and what fails first when something is
+misconfigured.
 
 ## Two ways to get a Markdown file on screen, and they don't compose
 
