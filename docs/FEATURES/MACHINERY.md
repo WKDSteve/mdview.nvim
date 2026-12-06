@@ -146,7 +146,7 @@ fresh update and then an older seed on top of it (the window a separate `Join`
 followed by `LastPayload` used to leave). `/ws` and the WebTransport route both
 use it, so both are seeded alike.
 
-Stored, not ephemeral, and that distinction is the whole point: the sidecar
+Stored, not ephemeral, and that distinction matters: the sidecar
 channels `/scroll` and `/control` carry a passing event that the next one
 supersedes, so seeding a late joiner with it would be wrong. Fence highlighting
 describes the *current* document, exactly like the content does. A reloaded tab
