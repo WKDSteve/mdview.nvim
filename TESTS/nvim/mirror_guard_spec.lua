@@ -7,7 +7,7 @@
 --
 -- This is a denylist over source lines, a tripwire and not a proof: it cannot
 -- see a route it does not list, a call split over several lines, or a function
--- reached through a name built at run time. It catches the honest mistake (and
+-- reached through a name built at run time. It catches the innocent mistake (and
 -- the lazy alias: `local open = io.open`, `pcall(io.open, ...)`), not an
 -- attempt to hide a read. A new route that turns up gets a rule and a case below.
 --

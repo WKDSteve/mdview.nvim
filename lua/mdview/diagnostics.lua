@@ -139,7 +139,7 @@ function M.collect()
   kv(lines, "experimental.webtransport", exp.webtransport == true)
   -- The browser client reports its actual transport via /clientlog; scan the
   -- captured relay stdout for the most recent canonical "transport active:"
-  -- line. Honest even when webtransport was requested: with no HTTP/3 backend
+  -- line. Accurate even when webtransport was requested: with no HTTP/3 backend
   -- it falls back and reports websocket.
   local ok_alog, alog = pcall(require, "mdview.adapter.log")
   local active = "(unknown — open a preview and check :MDView weblogs)"

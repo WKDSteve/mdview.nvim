@@ -140,7 +140,7 @@ function M.run(file_arg, no_browser)
   end
 
   -- Standalone previews the file as it is *on disk*. Warning here rather than
-  -- silently previewing stale content is the honest thing: the user asked for
+  -- silently previewing stale content is the correct thing: the user asked for
   -- this file and would otherwise wonder why their edits don't show up.
   --
   -- Both sides go through canonical_path, because `target` is canonical and a

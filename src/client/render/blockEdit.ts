@@ -8,7 +8,7 @@
 // Why raw source and not contenteditable: the rendered HTML has lost the
 // Markdown (link targets, emphasis markers, table alignment), and turning edited
 // HTML back into Markdown is lossy. The block's `data-sourcepos` already says
-// which lines it came from, so the honest editing unit is those lines.
+// which lines it came from, so the correct editing unit is those lines.
 //
 // The edit carries `expected` (the lines as rendered). The receiving side only
 // applies it when the document still holds exactly those lines there, so an
