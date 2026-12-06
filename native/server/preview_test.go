@@ -105,7 +105,7 @@ func TestHandlePreview_RejectsBadToken(t *testing.T) {
 	}
 }
 
-// The whole point of the narrower allowlist: source files next to the
+// The point of the narrower allowlist: source files next to the
 // document must NOT be readable through the hover preview.
 func TestHandlePreview_RejectsNonTextExtension(t *testing.T) {
 	dir := t.TempDir()

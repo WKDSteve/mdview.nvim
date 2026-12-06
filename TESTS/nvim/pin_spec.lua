@@ -1,7 +1,7 @@
 ---@module 'tests.nvim.pin_spec'
 -- Verifies document pinning (mdview.core.pin, :MDView pin).
 --
--- The whole point of a pin is asymmetric: traffic from OTHER buffers that
+-- The point of a pin is asymmetric: traffic from OTHER buffers that
 -- would land in the pinned tab's room is dropped, while the pinned document's
 -- own traffic and any traffic with a room of its own still goes through. Both
 -- halves are covered here, on the two channels that carry them (live_push's

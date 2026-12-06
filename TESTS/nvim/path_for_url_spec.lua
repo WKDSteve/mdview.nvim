@@ -16,7 +16,7 @@ local normalize = require("mdview.helper.normalize")
 describe("normalize.path_for_url encodes drive letters", function()
   it("percent-encodes the ':' after a Windows drive letter", function()
     local out = normalize.path_for_url("C:/Users/x/a.md")
-    -- No bare "C:" survives — that's the whole point of the fix.
+    -- No bare "C:" survives — that's the point of the fix.
     assert(not out:find("C:", 1, true), "encoded URL still contains a bare 'C:': " .. out)
     assert(out:find("C%%3[aA]"), "expected the ':' to be percent-encoded, got: " .. out)
   end)
