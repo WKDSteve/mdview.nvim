@@ -263,6 +263,25 @@ local function newest_client_source()
   return best_path, best_time
 end
 
+--- The newest Go source of the relay in this checkout (tests aside), or nil.
+---@return string|nil path, integer|nil mtime
+local function newest_relay_source()
+  local dir = plugin_root() .. "/native/server"
+  if vim.fn.isdirectory(dir) ~= 1 then
+    return nil, nil
+  end
+  local best_path, best_time
+  for _, path in ipairs((require("lib.nvim.fs.collect_recursive").files(dir))) do
+    if path:match("%.go$") and not path:match("_test%.go$") then
+      local t = mtime(path)
+      if t and (not best_time or t > best_time) then
+        best_path, best_time = path, t
+      end
+    end
+  end
+  return best_path, best_time
+end
+
 --- Why the chosen relay and client bundle do not belong together, or nil.
 ---
 --- `resolve_binary` and `resolve_web_root` decide independently: a checkout
@@ -276,6 +295,17 @@ end
 function M.mismatch(binary, web_root)
   if binary.source == "release" then
     return nil
+  end
+  -- A plugin update changes the sources but rebuilds nothing by itself.
+  if binary.source == "local" then
+    local built = mtime(binary.path)
+    local src_path, src_time = newest_relay_source()
+    if built and src_time and src_time > built then
+      return (
+        "[mdview] the local relay %s (built %s) is older than its source %s (changed %s); "
+        .. "run `npm run build:go` to bring it up to date."
+      ):format(binary.path, os.date("%Y-%m-%d %H:%M", built), src_path, os.date("%Y-%m-%d %H:%M", src_time))
+    end
   end
   if web_root.source == "release" then
     local version = (require("mdview.config").defaults.install or {}).version
@@ -341,10 +371,12 @@ function M.resolve(cwd_override)
     return nil, nil, nil, "failed to resolve mdview client bundle: " .. tostring(web_err)
   end
 
-  warn_mismatch_once(
-    { path = bin_path, source = bin_source or "release" },
-    { path = web_root, source = web_source or "release" }
-  )
+  local chosen = {
+    binary = { path = bin_path, source = bin_source or "release" },
+    web_root = { path = web_root, source = web_source or "release" },
+  }
+  warn_mismatch_once(chosen.binary, chosen.web_root)
+  require("mdview.core.features").warn_configured(chosen)
 
   local token = gen_token()
   state.set_token(token)

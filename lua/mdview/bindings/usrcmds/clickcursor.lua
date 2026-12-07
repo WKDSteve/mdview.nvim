@@ -35,6 +35,9 @@ function M.run(action)
   end
 
   browser.click_sets_cursor = on
+  if on then
+    require("mdview.core.features").check("click_cursor")
+  end
   local label = on and "on" or "off"
 
   if state.get_server() then

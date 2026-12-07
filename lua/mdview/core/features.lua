@@ -1,0 +1,187 @@
+---@module 'mdview.core.features'
+-- Which release of the relay and the client bundle each feature needs.
+--
+-- A plugin manager updates the Lua code from `main`, while relay and client come
+-- from the release `install.version` names. An older relay or bundle ignores
+-- what it does not know, so without this table a feature just does nothing.
+-- Keep docs/installation.md ("Features and the release they need") in step: a
+-- spec compares the two.
+--
+-- A local or `dev.*` build is not judged here (server_args.mismatch dates it
+-- against its sources), nor is a version that is not of the form vX.Y.Z.
+
+local notify = require("lib.nvim.notify").create("").notify
+
+local M = {}
+
+---@class mdview.Feature
+---@field id string
+---@field label string how messages and the docs name it
+---@field since string first release that has it
+---@field relay boolean|nil needs it in the relay
+---@field client boolean|nil needs it in the client bundle
+---@field used (fun(browser: table): boolean)|nil the configuration asks for it (warn at :MDView start)
+
+---@type mdview.Feature[]
+M.list = {
+  {
+    id = "edit",
+    label = ":MDView edit (block editing)",
+    since = "v0.4.4",
+    relay = true,
+    client = true,
+    used = function()
+      return require("mdview.config").defaults.edit_blocks == true
+    end,
+  },
+  { id = "source", label = ":MDView source (Markdown source view)", since = "v0.4.7", client = true },
+  {
+    id = "images",
+    label = ":MDView images and the image lightbox",
+    since = "v0.4.7",
+    client = true,
+    used = function(browser)
+      return browser.images ~= nil and browser.images ~= "inline"
+    end,
+  },
+  {
+    id = "click_cursor",
+    label = ":MDView clickcursor (a click moves the cursor)",
+    since = "v0.4.7",
+    relay = true,
+    client = true,
+    used = function(browser)
+      return browser.click_sets_cursor == true
+    end,
+  },
+  {
+    id = "link_tabs",
+    label = "a linked document in a tab of its own",
+    since = "v0.4.7",
+    relay = true,
+    client = true,
+    used = function(browser)
+      return browser.link_click == "new_tab"
+    end,
+  },
+  -- On by default, so not announced at every start: without it a new tab opens,
+  -- as before.
+  { id = "tab_reuse", label = "reusing the tab of an ended session", since = "v0.4.7", relay = true, client = true },
+  -- The poller falls back to one request per queue.
+  { id = "events", label = "one poll request per tick (GET /events)", since = "v0.4.7", relay = true },
+}
+
+---@param version any
+---@return integer[]|nil
+local function parse(version)
+  if type(version) ~= "string" then
+    return nil
+  end
+  local a, b, c = version:match("^v?(%d+)%.(%d+)%.(%d+)$")
+  if not a then
+    return nil
+  end
+  return { tonumber(a), tonumber(b), tonumber(c) }
+end
+
+---@param have string
+---@param need string
+---@return boolean # true only when both are comparable and `have` is older
+function M.older(have, need)
+  local a, b = parse(have), parse(need)
+  if not (a and b) then
+    return false
+  end
+  for i = 1, 3 do
+    if a[i] ~= b[i] then
+      return a[i] < b[i]
+    end
+  end
+  return false
+end
+
+---@param id string
+---@return mdview.Feature|nil
+function M.get(id)
+  for _, feature in ipairs(M.list) do
+    if feature.id == id then
+      return feature
+    end
+  end
+  return nil
+end
+
+--- The features the release in use does not have yet, given where relay and
+--- client come from.
+---@param sources { binary: mdview.AssetChoice, web_root: mdview.AssetChoice }|nil
+---@return mdview.Feature[] missing
+---@return string version # the release that was judged
+function M.missing(sources)
+  sources = sources or require("mdview.adapter.server_args").sources()
+  local version = (require("mdview.config").defaults.install or {}).version or ""
+  local relay = sources.binary.source == "release"
+  local client = sources.web_root.source == "release"
+  local out = {}
+  for _, feature in ipairs(M.list) do
+    if ((feature.relay and relay) or (feature.client and client)) and M.older(version, feature.since) then
+      out[#out + 1] = feature
+    end
+  end
+  return out, version
+end
+
+---@param feature mdview.Feature
+---@param version string
+---@return string
+function M.message(feature, version)
+  return (
+    "[mdview] %s needs release %s or newer; install.version is %s, so it does nothing. Raise install.version "
+    .. "(or remove your override and update the plugin), then :MDView stop and :MDView start."
+  ):format(feature.label, feature.since, version)
+end
+
+--- Warn when the release in use is too old for feature `id`.
+---@param id string
+---@return boolean available
+function M.check(id)
+  local ok, missing, version = pcall(M.missing)
+  if not ok then
+    return true
+  end
+  for _, feature in ipairs(missing) do
+    if feature.id == id then
+      notify(M.message(feature, version), vim.log.levels.WARN)
+      return false
+    end
+  end
+  return true
+end
+
+-- Once per session for the features the configuration turns on.
+local warned = {}
+
+--- Called when the relay is started.
+---@param sources { binary: mdview.AssetChoice, web_root: mdview.AssetChoice }
+---@return nil
+function M.warn_configured(sources)
+  local browser = require("mdview.config.browser").defaults
+  local missing, version = M.missing(sources)
+  for _, feature in ipairs(missing) do
+    if feature.used and feature.used(browser) then
+      local msg = M.message(feature, version)
+      if not warned[msg] then
+        warned[msg] = true
+        notify(msg, vim.log.levels.WARN)
+      end
+    end
+  end
+end
+
+--- Forget which warnings were shown (tests).
+---@internal
+---@return nil
+function M._reset_warned()
+  warned = {}
+end
+
+return M

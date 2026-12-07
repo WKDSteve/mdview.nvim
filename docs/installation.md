@@ -40,6 +40,32 @@ plugins that download binaries) stops mdview from downloading anything on its ow
 the binaries are on request only. `require("lib.nvim.binaries").fetch("mdview.nvim")` downloads them (a user command
 of your configuration can call it); `"never"` forbids even that. The default is `"auto"`, the behaviour above.
 
+## Features and the release they need
+
+A plugin manager updates the Lua code, while relay and browser client come from
+the release `install.version` names. The plugin pins a release that has what it
+offers; if you pin an older one yourself (or run a commit that is ahead of the
+last release), these are missing. `:checkhealth mdview` lists them for your
+setup.
+
+| Feature | Since | With an older release |
+|---|---|---|
+| :MDView edit (block editing) | v0.4.4 | a warning; clicks in the preview do not edit |
+| :MDView source (Markdown source view) | v0.4.7 | a warning; the page stays rendered |
+| :MDView images and the image lightbox | v0.4.7 | a warning; images stay as they are |
+| :MDView clickcursor (a click moves the cursor) | v0.4.7 | a warning; a click does nothing |
+| a linked document in a tab of its own | v0.4.7 | a warning with `browser.link_click = "new_tab"` |
+| reusing the tab of an ended session | v0.4.7 | nothing: a new tab opens |
+| one poll request per tick (GET /events) | v0.4.7 | nothing: one request per queue |
+
+To update: update the plugin with your plugin manager (that raises the pinned
+release), remove an `install = { version = ... }` override if you set one, then
+`:MDView stop` and `:MDView start`. The new release is downloaded on that start;
+with `vim.g.lib_binaries = "manual"` fetch it first with
+`:lua require("lib.nvim.binaries").fetch("mdview.nvim")`.
+
+There is no channel for unreleased builds of `main`.
+
 ## Installation variants
 
 | Variant | You need | `setup()` | Use when |

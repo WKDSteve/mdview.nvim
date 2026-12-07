@@ -38,6 +38,9 @@ function M.run(action)
   end
 
   cfg.edit_blocks = on
+  if on then
+    require("mdview.core.features").check("edit")
+  end
   local label = on and "on (click a block in the preview)" or "off"
 
   if state.get_server() then

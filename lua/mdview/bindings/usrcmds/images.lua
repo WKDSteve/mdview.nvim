@@ -50,6 +50,7 @@ function M.run(action)
 
   ---@cast mode "inline"|"collapsed"|"off"
   browser.images = mode
+  require("mdview.core.features").check("images")
 
   if state.get_server() and control.send({ images = mode }) then
     notify("[mdview] preview images: " .. mode, vim.log.levels.INFO)

@@ -36,6 +36,7 @@ function M.run(action)
     return
   end
 
+  require("mdview.core.features").check("source")
   if not control.send({ sourceView = value }) then
     notify("[mdview] could not reach the preview tab", vim.log.levels.WARN)
   end

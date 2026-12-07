@@ -129,7 +129,18 @@ function M.check()
     ok("client bundle: " .. describe(src.web_root, src.web_root.path and (src.web_root.path .. "/index.html")))
     local mismatch = server_args.mismatch(src.binary, src.web_root)
     if mismatch then
-      warn(mismatch, { "Run `npm run build:client` in the mdview.nvim checkout, then :MDView stop / :MDView start" })
+      warn(mismatch, { "Rebuild as the message says, then :MDView stop / :MDView start" })
+    end
+    local features = require("mdview.core.features")
+    local missing = features.missing(src)
+    if #missing == 0 then
+      ok("every feature is in the relay and client in use")
+    else
+      for _, feature in ipairs(missing) do
+        warn(("%s needs release %s, install.version is %s"):format(feature.label, feature.since, tostring(version)), {
+          "See docs/installation.md, 'Features and the release they need'",
+        })
+      end
     end
   end
 
