@@ -39,6 +39,37 @@ describe("TESTS/sheets/_relay.lua", function()
     end
   end)
 
+  it("never picks a port another socket listens on (libuv on Unix reports EADDRINUSE only at listen)", function()
+    local relay = dofile(root .. "/TESTS/sheets/_relay.lua")
+    local busy = assert(vim.uv.new_tcp())
+    local busy_port
+    for _ = 1, 100 do
+      local p = math.random(20000, 39999)
+      if busy:bind("127.0.0.1", p) and busy:listen(1, function() end) then
+        busy_port = p
+        break
+      end
+      busy:close()
+      busy = assert(vim.uv.new_tcp())
+    end
+    assert(busy_port, "no port to occupy")
+    -- The first candidate is the occupied port, the next ones are random again.
+    local random = math.random
+    local first = true
+    math.random = function(...) -- luacheck: ignore 122
+      if first then
+        first = false
+        return busy_port
+      end
+      return random(...)
+    end
+    local ok, port = pcall(relay.free_port)
+    math.random = random -- luacheck: ignore 122
+    busy:close()
+    assert(ok, tostring(port))
+    assert(port ~= busy_port, "free_port returned the port another socket listens on: " .. busy_port)
+  end)
+
   it("loads without changing the editor: vim.notify stays", function()
     local notify = vim.notify
     dofile(root .. "/TESTS/sheets/_relay.lua")

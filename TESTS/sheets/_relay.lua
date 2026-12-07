@@ -52,7 +52,8 @@ function M.free_port()
   for _ = 1, 100 do
     local port = math.random(20000, 39999)
     local tcp = assert(vim.uv.new_tcp())
-    local ok = tcp:bind("127.0.0.1", port)
+    -- `bind` alone says nothing: libuv reports a port another socket listens on only at `listen` (EADDRINUSE).
+    local ok = tcp:bind("127.0.0.1", port) and tcp:listen(1, function() end)
     tcp:close()
     if ok then
       return port
@@ -228,17 +229,30 @@ end
 function _G.stale_discovery()
   local shared = require("mdview.adapter.shared_relay")
   vim.fn.mkdir(vim.fs.dirname(shared.discovery_path()), "p")
-  local port = M.free_port()
-  _G.silent = assert(vim.uv.new_tcp())
   _G.silent_conns = {}
-  assert(_G.silent:bind("127.0.0.1", port))
-  assert(_G.silent:listen(8, function(err)
-    if not err then
-      local conn = assert(vim.uv.new_tcp())
-      _G.silent:accept(conn)
-      _G.silent_conns[#_G.silent_conns + 1] = conn
+  local port, err
+  -- Another program can take the port between `free_port` and `listen`: then the next one.
+  for _ = 1, 10 do
+    port = M.free_port()
+    _G.silent = assert(vim.uv.new_tcp())
+    local ok
+    ok, err = _G.silent:bind("127.0.0.1", port)
+    if ok then
+      ok, err = _G.silent:listen(8, function(e)
+        if not e then
+          local conn = assert(vim.uv.new_tcp())
+          _G.silent:accept(conn)
+          _G.silent_conns[#_G.silent_conns + 1] = conn
+        end
+      end)
     end
-  end))
+    if ok then
+      break
+    end
+    _G.silent:close()
+    _G.silent = nil
+  end
+  assert(_G.silent, "no port for the silent listener: " .. tostring(err))
   _G.stale = { protocol = 1, port = port, token = "sheet-stale-token", pid = dead_pid() }
   vim.fn.writefile({ vim.json.encode(_G.stale) }, shared.discovery_path())
   return true
