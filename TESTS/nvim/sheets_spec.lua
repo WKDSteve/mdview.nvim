@@ -3,7 +3,7 @@
 
 -- The live checks of TESTS/sheets/*.sheet.lua (testing.sheet): each sheet is one case named
 -- `sheet:<id>`, run by the RPC klicker in a child editor of its own; `testing sheets report` lists
--- them with this result.
+-- them with this result. The sheets with a real page (engine "multi") run in sheets_page_spec.lua.
 
 local sheet = require("testing.sheet")
 
@@ -13,9 +13,12 @@ local root = vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(this)))
 describe("test sheets", function()
   for _, path in ipairs(sheet.files(root .. "/TESTS/sheets")) do
     local s, err = sheet.load(path)
-    it(s and sheet.spec_name(s) or path, function()
-      assert(s, err)
-      sheet.check(s, { root = root })
-    end)
+    -- a sheet that does not load stays here, so it is red in one place
+    if not (s and s.engine == "multi") then
+      it(s and sheet.spec_name(s) or path, function()
+        assert(s, err)
+        sheet.check(s, { root = root })
+      end)
+    end
   end
 end)

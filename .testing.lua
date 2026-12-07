@@ -75,7 +75,7 @@ return {
       "chmod",
       -- install_extract_spec unpacks a client bundle it built itself.
       "tar",
-      -- TESTS/nvim/sheets_spec.lua runs each test sheet in a child editor (testing.sheet).
+      -- TESTS/nvim/sheets_spec.lua and sheets_page_spec.lua run each test sheet in a child editor (testing.sheet).
       "nvim",
       -- The browser sheets (TESTS/sheets/*-page.sheet.lua) start their browser driver with node.
       "node",
