@@ -88,6 +88,14 @@ jobs:
       - name: Lint (TypeScript / JS)
         run: npm run lint
 
+      # Informative for now (DOKU-05 of the maintainer's rules): old web
+      # patterns in the client. Version pinned so a new release cannot turn a run red.
+      - name: Legacy web patterns (informative)
+        continue-on-error: true
+        env:
+          DISABLE_TELEMETRY: '1'
+        run: npx -y modern-web-guidance@1.0.4 legacy-scan src/client --json
+
       - name: Type-check client
         run: npm run check:types
 
