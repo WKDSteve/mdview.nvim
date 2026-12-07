@@ -9,11 +9,10 @@ describe('isLocalImageSrc', () => {
     expect(isLocalImageSrc('./assets/photo.png')).toBe(true);
     expect(isLocalImageSrc('../assets/photo.png')).toBe(true);
   });
-  it('leaves scheme/protocol-relative/absolute/data/empty alone', () => {
+  it('leaves scheme/protocol-relative/data/empty alone', () => {
     expect(isLocalImageSrc('https://example.com/x.png')).toBe(false);
     expect(isLocalImageSrc('data:image/png;base64,AAAA')).toBe(false);
     expect(isLocalImageSrc('//cdn.example.com/x.png')).toBe(false);
-    expect(isLocalImageSrc('/root/abs.png')).toBe(false);
     expect(isLocalImageSrc('')).toBe(false);
     expect(isLocalImageSrc(null)).toBe(false);
   });

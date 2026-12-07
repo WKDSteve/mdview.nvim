@@ -100,6 +100,8 @@ In detail in [`RENDERING.md`](RENDERING.md).
 - **Private blocks** — a fence with the info string `private` renders blurred,
   revealed by a click or by `:MDView reveal`.
 - **Local images** — relative `<img src>` is rewritten onto the `/asset` route.
+- **Image display** — inline with a lightbox button, collapsed to the alt text,
+  or off (`:MDView images`).
 - **Blank-line handling** — blank-line gaps as their own spacers.
 
 ## Operating and diagnosing

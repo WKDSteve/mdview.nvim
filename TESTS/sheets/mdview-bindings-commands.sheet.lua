@@ -168,6 +168,14 @@ cmd(
   "turns it off"
 )
 
+cmd(
+  "images collapsed",
+  [[require("mdview.config.browser").defaults.images == "collapsed"
+    and _G.said("[mdview] preview images: collapsed (applies on next :MDView start)", "INFO")]],
+  "sets how images are shown"
+)
+cmd("images inline", [[_G.said("[mdview] preview images: inline", "INFO")]], "and back")
+
 cmd("reveal", [[_G.said("[mdview] no preview session running", "WARN")]], "needs a session")
 cmd("source", [[_G.said("[mdview] no preview session running", "WARN")]], "needs a session")
 cmd("pin", [[_G.said("[mdview] pin: no preview session running", "WARN")]], "needs a session")
@@ -203,6 +211,11 @@ cmd(
   "and hides them again"
 )
 cmd("source", [[_G.control().sourceView == "toggle"]], "asks the tab to switch its view")
+cmd(
+  "images off",
+  [[_G.control().images == "off" and _G.said("[mdview] preview images: off", "INFO")]],
+  "sends the image mode"
+)
 cmd(
   "pin",
   [[require("mdview.core.pin").is_pinned() and _G.said("[mdview] preview pinned to ", "INFO")

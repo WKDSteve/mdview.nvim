@@ -519,6 +519,12 @@ browser.zoom ~
   runtime with |:MDView-zoom| (applies live). A non-default value is carried on
   the browser URL (`?zoom=`) so a reopened tab starts at the same zoom.
 
+browser.images ~
+  How the preview shows images: `"inline"` (default) in place, each with a
+  button that opens it large; `"collapsed"` as their alt text with a button
+  that loads and opens them; `"off"` as alt text only. Carried on the browser
+  URL as `?images=`; switch at runtime with |:MDView-images|.
+
 browser.preserve_blank_lines ~
   Whether a run of two or more blank lines between blocks renders as that much
   vertical space (`true`) or collapses to a single paragraph gap (`false`, the
@@ -852,6 +858,12 @@ pushes a control update over the socket.
   but is blurred by default, so third-party names/numbers stay hidden during a
   screen share. Reveal one block by clicking it, or all with this command.
   Live-only — a freshly opened tab always starts hidden.
+
+:MDView images [mode]                                        *:MDView-images*
+  Sets how the preview shows images (`inline`|`collapsed`|`off`); `toggle` or
+  no argument goes through the three. Sets `browser.images` and pushes it to the
+  open tab, which keeps it across a reload. An image that cannot be shown says
+  why in its place.
 
 :MDView source [action]                                      *:MDView-source*
   Switches the open preview between the rendered document and its Markdown

@@ -227,6 +227,19 @@ describe("launcher.resolve_browser_url", function()
     end)
   end)
 
+  it("images adds the mode unless it is the default", function()
+    with_clean_state(function()
+      bcfg.defaults.open_url = nil
+      state.set_token("t")
+      local before = bcfg.defaults.images
+      bcfg.defaults.images = "inline"
+      assert.is_nil(query_of(launcher.resolve_browser_url({ key = "k" })).images)
+      bcfg.defaults.images = "collapsed"
+      assert.are.equal("collapsed", query_of(launcher.resolve_browser_url({ key = "k" })).images)
+      bcfg.defaults.images = before
+    end)
+  end)
+
   it("overlays adds the ones that are on, sorted, and nothing when all are off", function()
     with_clean_state(function()
       bcfg.defaults.open_url = nil

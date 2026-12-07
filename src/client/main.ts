@@ -18,6 +18,13 @@ import { installClickNav } from './render/clickNav';
 import { pickScrollTarget, fractionInBlock, hasSourcepos } from './render/scrollSync';
 import { markExternalLinks, parseExternalLinkMode } from './render/externalLinks';
 import { resolveLocalImages } from './render/localImages';
+import {
+  applyImages,
+  createLightbox,
+  parseImageMode,
+  readImageMode,
+  writeImageMode,
+} from './render/images';
 import { installLinkHover } from './render/linkHover';
 import { installAnchorJump } from './render/anchorJump';
 import { scrollToBlock } from './render/docModel';
@@ -285,6 +292,11 @@ async function boot() {
   // :MDView blanklines toggles it live). Off (CommonMark default: runs of
   // blank lines collapse to one paragraph gap) unless requested.
   let blankLinesEnabled = parseBlankLines(params.get('blanklines'));
+
+  // Images (?images= from browser.images; :MDView images changes it live, and
+  // the tab keeps that choice across a reload).
+  let imageMode = readImageMode(token, key) ?? parseImageMode(params.get('images'));
+  const lightbox = createLightbox();
 
   // Overlays (?overlays=a,b from browser.overlays; :MDViewOverlay toggles them
   // live). Independent, toggleable layers drawn over the document — see
@@ -574,7 +586,8 @@ async function boot() {
         markExternalLinks(container, externalLinkMode);
         // Relative image targets need the /asset route to actually load —
         // see render/localImages.ts.
-        resolveLocalImages(container, key, token);
+        resolveLocalImages(container, key, token, docPath);
+        applyImages(container, imageMode, lightbox);
         // innerHTML above also wiped any blank-line spacers — reinsert them.
         applyBlankLineSpacing(container, blankLinesEnabled);
         // comrak emits task-list checkboxes disabled; re-enable them each
@@ -672,6 +685,8 @@ async function boot() {
     if (msg.reveal !== undefined && container) {
       // Reveal/hide all private blocks at once (:MDViewReveal).
       container.classList.toggle('mdview-reveal-all', msg.reveal);
+      // A private picture must not stay up in the lightbox once hidden again.
+      if (!msg.reveal) lightbox.close();
     }
     if (msg.cursorBlink !== undefined) {
       // Applied before the mode below, so a message carrying both places the
@@ -729,6 +744,14 @@ async function boot() {
       // `:MDView source`: "toggle" lets the tab decide, its button may have moved.
       if (msg.sourceView === 'toggle') viewSwitch?.toggle();
       else viewSwitch?.set(msg.sourceView);
+    }
+    if (msg.images !== undefined && container) {
+      imageMode = parseImageMode(msg.images);
+      writeImageMode(token ?? '', key ?? '', imageMode);
+      // The source view and plain text files have no images to change.
+      if (viewSwitch?.isSource() !== true && renderedAsMarkdown) {
+        applyImages(container, imageMode, lightbox);
+      }
     }
     if (msg.blankLines !== undefined && container) {
       blankLinesEnabled = msg.blankLines;
@@ -815,6 +838,10 @@ async function boot() {
       // A selection addresses lines of the document it was made in; carrying
       // it into the next one would highlight unrelated text.
       if (changed) {
+        lightbox.close();
+        // Images of the new document may have been asked for before the relay
+        // knew its folder: render once more so they load.
+        if (container?.querySelector('.mdview-img-error')) renderDocument(currentText());
         lastSelection = null;
         if (container) updateSelection(container, null);
       }

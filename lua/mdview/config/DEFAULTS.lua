@@ -51,6 +51,7 @@
 ---@field display_lang_max_tabs integer how many tabs of other display languages `:MDView lang open` allows at once (default 3); each one is a translation request to the engine per document
 ---@field display_lang_engine string|nil engine for the display language (nil: the one configured in language.nvim; no fallback chain when set)
 ---@field transform fun(lines: string[], ctx: mdview.config.TransformCtx, cb: fun(lines: string[]))|nil generic async hook between the buffer and the preview: call cb with exactly as many lines as you got (a result of another length is dropped); it may call back later, the previous text stays visible meanwhile. display_lang is the built-in user of the same pipeline (it runs first, the hook sees its output).
+---@field images "inline"|"collapsed"|"off" how the preview shows images: in place with a button that enlarges them ("inline", default), as their alt text with a button that loads and opens them ("collapsed"), or as alt text only ("off"); switch at runtime with `:MDView images`, passed to the client as ?images= and pushed live
 ---@field preserve_blank_lines boolean show every blank line between blocks as extra vertical space instead of CommonMark's default (any run of blank lines collapses to one paragraph gap); off by default, toggle at runtime with `:MDView blanklines`, passed to the client as ?blanklines=1 and pushed live
 
 ---@class mdview.config.TransformCtx
@@ -306,6 +307,9 @@ return {
     -- collapses to one paragraph gap) is what most people expect. See
     -- :MDView blanklines.
     preserve_blank_lines = false,
+    -- "inline", "collapsed" (alt text, opens on click) or "off". See
+    -- :MDView images.
+    images = "inline",
     -- Off by default, and switched on for as long as you are showing the
     -- document to someone (`:MDView selection`). While editing, every v/V drag
     -- reaching the browser is noise -- the audience would watch you select

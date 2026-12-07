@@ -93,6 +93,31 @@ screen share without keeping them in a separate file.
 - **Module:** `native/wasm-render/src/lib.rs` (`transform_private_blocks`)
 - **Usercmds:** `:MDView reveal [on|off|toggle]` toggles `.mdview-reveal-all` on the whole preview; individual blocks also reveal on click
 
+## Images
+
+`browser.images` / `:MDView images [inline|collapsed|off|toggle]` decides how
+the preview shows images; the tab keeps the choice across a reload.
+
+- `inline` (default): in place. A small button on the picture (shown on hover
+  and keyboard focus) opens it over the page; **1:1** shows its original size,
+  `Esc`, **✕** or a click beside the picture closes it.
+- `collapsed`: the alt text with a button. The picture is loaded only when it
+  is opened.
+- `off`: the alt text only.
+
+A picture inside a link stays a link; its button sits beside the link. A
+blurred private picture is revealed by the first click and only then opens. An
+image that cannot be shown says so in its place: *not found*, *outside the
+document folder* or *unsupported file type*, with the path.
+
+Paths may contain spaces, umlauts or backslashes (a path with spaces needs the
+`![alt](<my file.png>)` form, as CommonMark requires). An absolute path or a
+`file:` URL works when the file lies below the document's folder.
+
+- **Modules:** `src/client/render/images.ts`, `src/client/render/localImages.ts`, `lua/mdview/bindings/usrcmds/images.lua`
+- **Usercmds:** `:MDView images [inline|collapsed|off|toggle]`
+- **Config:** `browser.images` (default `"inline"`)
+
 ## Local image asset serving
 
 The renderer already produces correct `<img>` markup for `![alt](path)` —

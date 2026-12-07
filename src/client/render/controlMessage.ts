@@ -22,6 +22,7 @@ export interface ControlMessage {
   displayLang?: unknown;
   blankLines?: boolean;
   sourceView?: boolean | 'toggle';
+  images?: string;
   /** Non-empty, cut to MAX_NOTICE_LENGTH. */
   notice?: string;
   editBlocks?: boolean;
@@ -71,6 +72,7 @@ export function parseControl(json: string): ControlMessage | null {
   if (typeof raw.zoom === 'number') msg.zoom = raw.zoom;
   if (msg.hasDisplayLang) msg.displayLang = raw.displayLang;
   if (typeof raw.blankLines === 'boolean') msg.blankLines = raw.blankLines;
+  if (typeof raw.images === 'string') msg.images = raw.images;
   if (typeof raw.sourceView === 'boolean' || raw.sourceView === 'toggle') {
     msg.sourceView = raw.sourceView;
   }

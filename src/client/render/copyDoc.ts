@@ -6,6 +6,7 @@
 // source-position spans, highlighter colors, still blurred private blocks,
 // image URLs with the session token), so the copy works on a cleaned clone.
 
+import { PARKED_ATTR } from './images';
 import { SOURCE_CLASS, sourceCopyContent } from './sourceView';
 
 export interface CopyContent {
@@ -21,6 +22,9 @@ const PAGE_ONLY = [
   '.mdview-cursor-bar',
   '.mdview-cursor-caret',
   '.mdview-cursor-block',
+  '.mdview-img-button',
+  '.mdview-img-label',
+  '.mdview-img-error',
   'script',
   'style',
 ].join(',');
@@ -177,6 +181,10 @@ function clean(root: HTMLElement, container: HTMLElement): void {
     el.replaceWith(doc.createTextNode(value));
   });
   root.querySelectorAll('img').forEach(img => {
+    // A picture the page holds back (collapsed, off) is copied like a shown one.
+    const parked = img.getAttribute(PARKED_ATTR);
+    if (parked !== null) img.setAttribute('src', parked);
+    img.removeAttribute('hidden');
     // Only a web or data URL still loads elsewhere.
     if (!/^(https?:|data:)/i.test(img.getAttribute('src') ?? '')) {
       img.replaceWith(doc.createTextNode(img.getAttribute('alt') ?? ''));

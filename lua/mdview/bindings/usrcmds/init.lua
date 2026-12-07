@@ -29,6 +29,7 @@ local sync = require("mdview.bindings.usrcmds.sync")
 local zoom = require("mdview.bindings.usrcmds.zoom")
 local reveal = require("mdview.bindings.usrcmds.reveal")
 local source = require("mdview.bindings.usrcmds.source")
+local images = require("mdview.bindings.usrcmds.images")
 local breadcrumbs = require("mdview.bindings.usrcmds.breadcrumbs")
 local overlay = require("mdview.bindings.usrcmds.overlay")
 local blanklines = require("mdview.bindings.usrcmds.blanklines")
@@ -468,6 +469,23 @@ function M.attach()
       desc = "Switch the preview between the rendered view and the Markdown source",
       run = function(ctx)
         source.run(ctx.args.action)
+      end,
+    },
+
+    {
+      path = { "images" },
+      args = {
+        {
+          name = "mode",
+          type = "STRING",
+          optional = true,
+          values = images.actions,
+          desc = "Show images inline, collapsed to their alt text, or not at all",
+        },
+      },
+      desc = "Show images inline, collapsed or not at all; no argument toggles",
+      run = function(ctx)
+        images.run(ctx.args.mode)
       end,
     },
 

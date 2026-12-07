@@ -154,6 +154,11 @@ local function resolve_browser_url(opts)
     url = url .. "&blanklines=1"
   end
 
+  -- how images are shown (client reads ?images=); "inline" is its default.
+  if browser_defaults.images == "collapsed" or browser_defaults.images == "off" then
+    url = url .. "&images=" .. browser_defaults.images
+  end
+
   -- opt-in WebTransport (HTTP/3). The client feature-detects and falls back
   -- to WebSocket if unsupported or the endpoint doesn't answer, so this is
   -- always safe to pass (see experimental.webtransport in DEFAULTS).

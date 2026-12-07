@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 
 use comrak::nodes::{AstNode, NodeHtmlBlock, NodeValue};
-use comrak::{format_html, markdown_to_html, parse_document, Arena, Options};
+use comrak::{format_html, parse_document, Arena, Options};
 use wasm_bindgen::prelude::*;
 
 fn build_options() -> Options<'static> {
@@ -117,12 +117,44 @@ fn transform_private_blocks<'a>(root: &'a AstNode<'a>, inner_options: &Options) 
         }
     }
     for (node, literal) in targets {
-        let inner = markdown_to_html(&literal, inner_options);
+        let inner = private_inner_html(&literal, inner_options);
         let html = format!("<div data-private>{inner}</div>");
         node.data.borrow_mut().value = NodeValue::HtmlBlock(NodeHtmlBlock {
             block_type: 6, // raw HTML block: emitted verbatim (unsafe_ is on)
             literal: html,
         });
+    }
+}
+
+/// `markdown_to_html` with the local image targets marked, for a private block.
+fn private_inner_html(markdown: &str, options: &Options) -> String {
+    let arena = Arena::new();
+    let root = parse_document(&arena, markdown, options);
+    mark_local_images(root);
+    let mut html = Vec::new();
+    // A Vec writer never fails.
+    let _ = format_html(root, options, &mut html);
+    String::from_utf8(html).unwrap_or_default()
+}
+
+/// A Windows drive path or `file:` image target reads as an unknown URL scheme,
+/// so the sanitizer drops the whole `src` and the page shows an empty icon with
+/// no hint of the path. Keep it as a fragment the client understands
+/// (src/client/render/localImages.ts); a fragment loads nothing by itself.
+fn mark_local_images<'a>(root: &'a AstNode<'a>) {
+    for node in root.descendants() {
+        if let NodeValue::Image(ref mut link) = node.data.borrow_mut().value {
+            let url = link.url.as_str();
+            let drive = url.len() > 2
+                && url.as_bytes()[0].is_ascii_alphabetic()
+                && url.as_bytes()[1] == b':';
+            let file = url
+                .get(..5)
+                .is_some_and(|s| s.eq_ignore_ascii_case("file:"));
+            if drive || file {
+                link.url = format!("#mdview-local:{url}");
+            }
+        }
     }
 }
 
@@ -311,6 +343,7 @@ pub fn render_markdown(input: &str, source_map: bool) -> String {
     let mut inner_options = build_options();
     inner_options.render.sourcepos = false; // nested render: no block positions
     transform_private_blocks(root, &inner_options);
+    mark_local_images(root);
     if source_map {
         annotate_source_positions(root, false);
     }
@@ -367,6 +400,31 @@ pub fn private_line_ranges(input: &str) -> Vec<u32> {
 
 fn mentions_private(html: &str) -> bool {
     html.to_ascii_lowercase().contains("data-private")
+}
+
+#[cfg(test)]
+mod local_image_tests {
+    use super::render_markdown;
+
+    #[test]
+    fn a_drive_or_file_target_keeps_its_path() {
+        for src in [
+            "![a](C:/x/shot.png)",
+            "![a](C:\\x\\shot.png)",
+            "![a](file:///C:/x/shot.png)",
+            "```private\n![a](D:/s.png)\n```",
+        ] {
+            let html = render_markdown(src, false);
+            assert!(html.contains("src=\"#mdview-local:"), "{src}: {html}");
+        }
+    }
+
+    #[test]
+    fn other_targets_and_links_stay_as_they_are() {
+        let html = render_markdown("![a](b.png) ![c](https://x/y.png) [d](C:/e.md)", false);
+        assert!(!html.contains("mdview-local"), "{html}");
+        assert!(html.contains("src=\"b.png\""), "{html}");
+    }
 }
 
 #[cfg(test)]
