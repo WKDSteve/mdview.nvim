@@ -6,6 +6,8 @@
 // source-position spans, highlighter colors, still blurred private blocks,
 // image URLs with the session token), so the copy works on a cleaned clone.
 
+import { SOURCE_CLASS, sourceCopyContent } from './sourceView';
+
 export interface CopyContent {
   html: string;
   text: string;
@@ -284,6 +286,8 @@ function toPlainText(root: HTMLElement): string {
 
 /** HTML and plain text for `range`, or for the whole document when it is null. */
 export function buildCopyContent(container: HTMLElement, range: Range | null): CopyContent {
+  // The source view is copied as the text it shows, not as markup to clean up.
+  if (container.classList.contains(SOURCE_CLASS)) return sourceCopyContent(container, range);
   const root = cloneContent(container, range);
   clean(root, container);
   return { html: root.innerHTML.trim(), text: toPlainText(root) };

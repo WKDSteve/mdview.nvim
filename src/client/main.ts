@@ -47,6 +47,8 @@ import {
   type BlockEditor,
 } from './render/blockEdit';
 import { initToast, showToast } from './render/toast';
+import { renderSource } from './render/sourceView';
+import { installViewSwitch } from './render/viewSwitch';
 import { installCopyMenu } from './render/copyMenu';
 import {
   initOverlays,
@@ -65,7 +67,7 @@ import { parseControl } from './render/controlMessage';
 import { WRITE_BACK_MESSAGES, postJson, writeBackUrl } from './render/writeBack';
 import { sendToggle } from './render/toggleSend';
 import { highlight, parseHighlighter } from './highlight';
-import init, { render_markdown } from './wasm-render/mdview_wasm_render.js';
+import init, { render_markdown, private_line_ranges } from './wasm-render/mdview_wasm_render.js';
 
 // Available visual themes, each a CSS module under ./themes/. Loaded lazily
 // so only the selected one is fetched. Add a theme by dropping a CSS file
@@ -411,7 +413,8 @@ async function boot() {
     blockEditor = installBlockEdit(container, {
       getText: () => lastText,
       getDocument: currentDocument,
-      isEnabled: () => editEnabled,
+      // The source view shows lines, not blocks: nothing to edit there.
+      isEnabled: () => editEnabled && viewSwitch?.isSource() !== true,
       send: sendBlockEdit,
       notify: toast,
       onClose: () => {
@@ -435,6 +438,17 @@ async function boot() {
       },
     });
   }
+
+  // "Rendered | Source" switch (Alt+Shift+S, :MDView source).
+  const viewSwitch = container
+    ? installViewSwitch(container, {
+        token,
+        key,
+        rerender: () => renderDocument(currentText()),
+        blocked: () => (blockEditor?.isEditing() === true ? 'Close the block editor first' : null),
+        notify: toast,
+      })
+    : null;
 
   // Link hover previews — the browser counterpart to markdown.nvim's
   // in-editor hover. Installed once rather than per render: the listeners are
@@ -544,7 +558,12 @@ async function boot() {
     try {
       renderedAsMarkdown = docIsMarkdown;
       renderedPath = docPath;
-      if (docIsMarkdown) {
+      viewSwitch?.setAvailable(docIsMarkdown);
+      if (docIsMarkdown && viewSwitch?.isSource()) {
+        const ranges = private_line_ranges(text);
+        lastText = text;
+        renderSource(container, text, ranges);
+      } else if (docIsMarkdown) {
         // Rendered first: if the renderer throws, the DOM is untouched and
         // `lastText` still names the text that DOM was rendered from.
         const html = render_markdown(text, wantSourceMap);
@@ -706,10 +725,16 @@ async function boot() {
       // whether it is still running. `false` removes the badge.
       applyLangStatus(document, parseLangStatus(msg.displayLang));
     }
+    if (msg.sourceView !== undefined) {
+      // `:MDView source`: "toggle" lets the tab decide, its button may have moved.
+      if (msg.sourceView === 'toggle') viewSwitch?.toggle();
+      else viewSwitch?.set(msg.sourceView);
+    }
     if (msg.blankLines !== undefined && container) {
       blankLinesEnabled = msg.blankLines;
       // Blocks are already in the DOM — just add/remove spacers, no re-render.
-      applyBlankLineSpacing(container, blankLinesEnabled);
+      // The source view has every blank line already.
+      if (viewSwitch?.isSource() !== true) applyBlankLineSpacing(container, blankLinesEnabled);
     }
     if (msg.notice !== undefined) {
       // A short message from Neovim for the person at the preview, e.g. that a

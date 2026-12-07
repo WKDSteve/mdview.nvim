@@ -411,6 +411,36 @@ body {
   user-select: auto;
 }
 
+/* Source view (render/sourceView.ts): one element per line, numbered by CSS so
+   the numbers are never selected. --mdview-line-digits sizes the gutter. */
+#mdview-root.mdview-source-view {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+#mdview-root .mdview-src-line {
+  --mdview-gutter: calc((var(--mdview-line-digits, 3) + 2) * 1ch);
+  position: relative;
+  padding-left: var(--mdview-gutter);
+  font-size: 0.875em;
+  line-height: 1.5;
+  white-space: pre;
+  tab-size: 4;
+}
+#mdview-root.mdview-source-wrap .mdview-src-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#mdview-root .mdview-src-line::before {
+  content: attr(data-line);
+  position: absolute;
+  left: 0;
+  width: calc(var(--mdview-line-digits, 3) * 1ch);
+  text-align: right;
+  white-space: pre;
+  opacity: 0.45;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* Shared overlay layer (browser.overlays / :MDViewOverlay). One fixed layer above
    the document; individual overlays opt back into pointer events. Z-index order:
    in-document markers (5) < overlay layer (20) < badges/pills (10 stay inside
@@ -835,6 +865,44 @@ body {
 
 /* "Copy" button and its menu (render/copyMenu.ts). Both sit on <body>, outside
    #mdview-root, so they carry their own colors. */
+.mdview-view-switch {
+  position: fixed;
+  left: 5.5rem;
+  bottom: 0.75rem;
+  z-index: 30;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  opacity: 0.55;
+}
+.mdview-view-switch:hover,
+.mdview-view-switch:focus-within {
+  opacity: 1;
+}
+.mdview-view-switch button {
+  min-height: 24px;
+  padding: 0.1rem 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #fff;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.mdview-view-switch button[aria-pressed='true'] {
+  background: rgba(255, 255, 255, 0.26);
+  font-weight: 600;
+}
+@media print {
+  .mdview-view-switch {
+    display: none;
+  }
+}
 .mdview-copy-button,
 .mdview-copy-menu {
   font:

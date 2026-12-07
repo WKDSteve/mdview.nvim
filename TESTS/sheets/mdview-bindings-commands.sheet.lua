@@ -169,6 +169,7 @@ cmd(
 )
 
 cmd("reveal", [[_G.said("[mdview] no preview session running", "WARN")]], "needs a session")
+cmd("source", [[_G.said("[mdview] no preview session running", "WARN")]], "needs a session")
 cmd("pin", [[_G.said("[mdview] pin: no preview session running", "WARN")]], "needs a session")
 add({ expect = [[#_G.sent == 0]], note = "nothing reached the relay without a session" })
 
@@ -201,6 +202,7 @@ cmd(
   [[_G.control().reveal == false and _G.said("[mdview] private blocks hidden", "INFO")]],
   "and hides them again"
 )
+cmd("source", [[_G.control().sourceView == "toggle"]], "asks the tab to switch its view")
 cmd(
   "pin",
   [[require("mdview.core.pin").is_pinned() and _G.said("[mdview] preview pinned to ", "INFO")

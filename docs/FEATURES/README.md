@@ -49,6 +49,8 @@ In detail in [`PREVIEW.md`](PREVIEW.md).
 - **Visual selection mirror** — what you select with `v`/`V`/`CTRL-V` is
   highlighted in the preview, for showing a document to other people. Off
   while you edit; `:MDView selection` toggles it.
+- **Source view** — `:MDView source`, a switch in the page or `Alt+Shift+S`
+  shows the Markdown with line numbers instead of the rendered document.
 - **Spotlight mirror** — spotlight.nvim's whole-file highlights are painted
   into the preview in the same colors, live; a no-op without spotlight.nvim.
   `:MDView spotlight` or `browser.spotlight_sync = false` switches it off.

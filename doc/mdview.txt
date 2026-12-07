@@ -853,6 +853,13 @@ pushes a control update over the socket.
   screen share. Reveal one block by clicking it, or all with this command.
   Live-only — a freshly opened tab always starts hidden.
 
+:MDView source [action]                                      *:MDView-source*
+  Switches the open preview between the rendered document and its Markdown
+  source (`on`|`off`|`toggle`, no argument toggles). The page has the same
+  switch at the bottom left and `Alt+Shift+S`; the choice is kept per tab.
+  Copying in the source view gives the Markdown itself. Private blocks stay
+  blurred there until revealed.
+
 :MDView lang [code]                                          *:MDView-lang*
   Shows the preview in another language than the buffer. `<code>` (`en`, `fr`,
   ... tab completed) switches it on, `off` restores the original at once,

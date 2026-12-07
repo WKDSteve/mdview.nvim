@@ -861,6 +861,29 @@ right-click on a link, image or field, opens the browser's own menu.
 
 - **Modules:** `src/client/render/copyDoc.ts` (content), `src/client/render/copyMenu.ts` (button, menu, clipboard)
 
+## Source view
+
+The **Rendered | Source** switch at the bottom left, `Alt+Shift+S`, or
+`:MDView source [on|off|toggle]` shows the Markdown as it is written instead of
+the rendered document. Lines are numbered, long lines wrap (the **Wrap** button
+switches that off), and live edits, the cursor marker and scroll sync keep
+working. Switching keeps the line at the top of the page. The choice is kept per
+tab until the session ends, across a reload.
+
+Selecting and copying in this view gives the Markdown itself; the line numbers
+are never part of it. The content of ` ```private ` blocks (and of raw HTML
+marked `data-private`, there including everything after it) is blurred like in
+the rendered view, left out of a copy while blurred, and revealed by a click or
+by `:MDView reveal`.
+
+Block editing and link clicks belong to the rendered view; the switch waits
+while a block editor is open. For files that are not Markdown there is no
+switch.
+
+- **Modules:** `src/client/render/sourceView.ts` (lines, copy), `src/client/render/viewSwitch.ts` (switch, position),
+  `private_line_ranges` in `native/wasm-render/src/lib.rs`
+- **Command:** `lua/mdview/bindings/usrcmds/source.lua`
+
 ## Link hover previews
 
 Hover a link in the preview tab and a small popup shows what it points at —

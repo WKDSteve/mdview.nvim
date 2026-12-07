@@ -321,6 +321,137 @@ pub fn render_markdown(input: &str, source_map: bool) -> String {
     sanitizer().clean(&html).to_string()
 }
 
+/// The source lines that belong to private content, as flat `[first, last]` pairs
+/// (1-based, inclusive), so the client's source view hides exactly what the
+/// rendered view blurs. Taken from the same parse as the rendering.
+///
+/// A fence with the info string `private` yields its own lines (fences
+/// included). Raw HTML carrying `data-private` may wrap Markdown that parses as
+/// separate blocks, so everything from there to the end counts: hiding too much
+/// is the safe mistake.
+#[wasm_bindgen]
+pub fn private_line_ranges(input: &str) -> Vec<u32> {
+    let arena = Arena::new();
+    let options = build_options();
+    let replaced = replace_front_matter(input);
+    let root = parse_document(&arena, &replaced, &options);
+    let last = input.lines().count() as u32;
+    let mut out = Vec::new();
+    for node in root.descendants() {
+        let data = node.data.borrow();
+        let line = data.sourcepos.start.line;
+        match data.value {
+            NodeValue::CodeBlock(ref cb) if cb.info.trim() == "private" => {
+                out.push(line as u32);
+                out.push(data.sourcepos.end.line as u32);
+            }
+            NodeValue::HtmlBlock(ref html) if mentions_private(&html.literal) => {
+                out.push(line as u32);
+                out.push(last);
+            }
+            NodeValue::HtmlInline(ref html) if mentions_private(html) => {
+                // An inline node has no reliable position of its own: take its block's.
+                let block = node
+                    .ancestors()
+                    .skip(1)
+                    .find(|a| a.data.borrow().value.block());
+                let start = block.map_or(1, |b| b.data.borrow().sourcepos.start.line);
+                out.push(start as u32);
+                out.push(last);
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn mentions_private(html: &str) -> bool {
+    html.to_ascii_lowercase().contains("data-private")
+}
+
+#[cfg(test)]
+mod private_range_tests {
+    use super::private_line_ranges;
+
+    #[test]
+    fn a_private_fence_yields_its_lines() {
+        let src = "a
+
+```private
+secret
+```
+
+b
+
+> - ~~~private
+>   x
+>   ~~~
+";
+        assert_eq!(private_line_ranges(src), vec![3, 5, 9, 11]);
+    }
+
+    #[test]
+    fn an_unclosed_fence_runs_to_the_end() {
+        assert_eq!(
+            private_line_ranges(
+                "```private
+one
+two
+"
+            ),
+            vec![1, 3]
+        );
+    }
+
+    #[test]
+    fn frontmatter_does_not_shift_the_lines() {
+        let src = "---
+key: v
+---
+
+```private
+s
+```
+";
+        assert_eq!(private_line_ranges(src), vec![5, 7]);
+    }
+
+    #[test]
+    fn raw_private_html_hides_the_rest() {
+        let src = "a
+
+<DIV Data-Private>
+
+**s**
+
+</div>
+";
+        assert_eq!(private_line_ranges(src), vec![3, 7]);
+        assert_eq!(
+            private_line_ranges(
+                "x
+
+y <span data-private>s</span>
+z
+"
+            ),
+            vec![3, 4]
+        );
+    }
+
+    #[test]
+    fn other_documents_have_none() {
+        assert!(private_line_ranges(
+            "```lua
+print(1)
+```
+data-private
+"
+        )
+        .is_empty());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::render_markdown;

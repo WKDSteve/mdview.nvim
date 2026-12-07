@@ -28,6 +28,7 @@ local cursor = require("mdview.bindings.usrcmds.cursor")
 local sync = require("mdview.bindings.usrcmds.sync")
 local zoom = require("mdview.bindings.usrcmds.zoom")
 local reveal = require("mdview.bindings.usrcmds.reveal")
+local source = require("mdview.bindings.usrcmds.source")
 local breadcrumbs = require("mdview.bindings.usrcmds.breadcrumbs")
 local overlay = require("mdview.bindings.usrcmds.overlay")
 local blanklines = require("mdview.bindings.usrcmds.blanklines")
@@ -450,6 +451,23 @@ function M.attach()
       desc = "Reveal/hide all private (```private) blocks in the preview",
       run = function(ctx)
         reveal.run(ctx.args.action)
+      end,
+    },
+
+    {
+      path = { "source" },
+      args = {
+        {
+          name = "action",
+          type = "STRING",
+          optional = true,
+          values = source.actions,
+          desc = "Show the Markdown source (on), the rendered view (off), or switch",
+        },
+      },
+      desc = "Switch the preview between the rendered view and the Markdown source",
+      run = function(ctx)
+        source.run(ctx.args.action)
       end,
     },
 
