@@ -213,6 +213,8 @@ local function extract_archive(dir, archive, target)
   local code = fn.jobwait({ job }, DOWNLOAD_TIMEOUT_S * 1000)[1]
   if code == -1 then
     fn.jobstop(job)
+    -- wait for the end: a tar that still writes would refill the directory the caller removes
+    fn.jobwait({ job }, 5000)
   end
   return code == 0
 end
