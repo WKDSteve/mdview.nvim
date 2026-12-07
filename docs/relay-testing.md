@@ -37,9 +37,9 @@ After the first `:MDView start` the binary lives in the install cache:
 
 ```
 # Windows
-$env:LOCALAPPDATA\nvim-data\mdview\bin\v0.1.0\mdview-server_windows_amd64.exe
+$env:LOCALAPPDATA\nvim-data\mdview\bin\<install.version>\mdview-server_windows_amd64.exe
 # Linux/macOS
-~/.local/share/nvim/mdview/bin/v0.1.0/mdview-server_<os>_<arch>
+~/.local/share/nvim/mdview/bin/<install.version>/mdview-server_<os>_<arch>
 ```
 
 Build it straight from the repo and start it with a fixed port + token:
