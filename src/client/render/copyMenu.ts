@@ -67,8 +67,9 @@ const ITEMS: { format: CopyFormat; label: string }[] = [
 export function installCopyMenu(container: HTMLElement, options: CopyMenuOptions): void {
   const doc = container.ownerDocument;
   const write = options.write ?? writeClipboard;
-  // Taken when the menu opens: moving the focus into it may drop the selection.
-  let range: Range | null = null;
+  // The selection, built when the menu opens: moving the focus may drop it, and
+  // a re-render while the menu is open collapses its range.
+  let selected: CopyContent | null = null;
 
   const button = doc.createElement('button');
   button.type = 'button';
@@ -93,7 +94,8 @@ export function installCopyMenu(container: HTMLElement, options: CopyMenuOptions
   };
 
   const open = (x?: number, y?: number): void => {
-    range = selectedRange(container, doc.getSelection());
+    const range = selectedRange(container, doc.getSelection());
+    selected = range ? buildCopyContent(container, range) : null;
     menu.hidden = false;
     button.setAttribute('aria-expanded', 'true');
     menu.classList.toggle('mdview-copy-menu-at-pointer', x !== undefined);
@@ -117,8 +119,8 @@ export function installCopyMenu(container: HTMLElement, options: CopyMenuOptions
     item.dataset.format = format;
     item.textContent = label;
     item.addEventListener('click', () => {
-      const what = range ? 'Selection' : 'Document';
-      const content = buildCopyContent(container, range);
+      const what = selected ? 'Selection' : 'Document';
+      const content = selected ?? buildCopyContent(container, null);
       close();
       if (!content.text) {
         options.notify('Nothing to copy', false);

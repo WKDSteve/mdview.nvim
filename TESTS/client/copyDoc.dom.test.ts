@@ -94,6 +94,70 @@ describe('partial selections', () => {
   });
 });
 
+describe('review findings', () => {
+  const text = (html: string): string => {
+    container.innerHTML = html;
+    return buildCopyContent(container, null).text;
+  };
+
+  it('writes a footnote reference as [1] and drops the way back', () => {
+    expect(
+      text(
+        '<p>100<sup><a href="#fn-1">1</a></sup></p>' +
+          '<ol><li><p>estimated <a href="#fnref-1">↩</a></p></li></ol>',
+      ),
+    ).toBe('100[1]\n\n1. estimated');
+  });
+
+  it('leaves hidden and password values behind', () => {
+    expect(text('<p>a<input type="hidden" value="s1"><input type="password" value="s2"></p>')).toBe(
+      'a',
+    );
+  });
+
+  it('keeps an empty first table cell', () => {
+    expect(text('<table><tr><th></th><th>Q1</th></tr></table>')).toBe('\tQ1');
+  });
+
+  it('adds no empty item after a triple click', () => {
+    container.innerHTML = '<ul><li>one</li><li>two</li></ul>';
+    const [one, two] = Array.from(container.querySelectorAll('li'));
+    const range = document.createRange();
+    range.setStart(one.firstChild!, 0);
+    range.setEnd(two, 0);
+    expect(buildCopyContent(container, range).text).toBe('- one');
+  });
+
+  it('copies only nested items without an empty parent', () => {
+    container.innerHTML = '<ul><li>parent<ul><li>a</li><li>b</li></ul></li></ul>';
+    const range = document.createRange();
+    range.selectNodeContents(container.querySelector('ul ul')!);
+    expect(buildCopyContent(container, range).text).toBe('- a\n- b');
+  });
+
+  it('numbers a long list without searching it for every item', () => {
+    container.innerHTML = `<ol>${'<li>x</li>'.repeat(600)}</ol>`;
+    const from = vi.spyOn(Array, 'from');
+    expect(buildCopyContent(container, null).text.endsWith('600. x')).toBe(true);
+    const listCopies = from.mock.results.filter(r => (r.value as unknown[]).length === 600);
+    from.mockRestore();
+    expect(listCopies.length).toBeLessThan(10);
+  });
+
+  it('still copies the selection after a re-render', () => {
+    const write = vi.fn().mockResolvedValue(undefined);
+    installCopyMenu(container, { write, notify: vi.fn() });
+    const range = document.createRange();
+    range.selectNodeContents(container.querySelector('h2')!);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    document.querySelector<HTMLButtonElement>('.mdview-copy-button')!.click();
+    container.innerHTML = '<p>new</p>';
+    document.querySelector<HTMLButtonElement>('[data-format="plain"]')!.click();
+    expect(write.mock.calls[0][0].text).toBe('Plan');
+  });
+});
+
 describe('copy menu', () => {
   const item = (format: string): HTMLButtonElement =>
     document.querySelector(`.mdview-copy-menu [data-format="${format}"]`)!;

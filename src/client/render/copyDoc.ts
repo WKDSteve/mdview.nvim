@@ -35,9 +35,6 @@ const KEEP_ANCESTORS = new Set(
  * them: a few words out of one item are text, not a one-item list.
  */
 const NEEDS_PARTS: Record<string, string> = {
-  LI: 'ul, ol',
-  OL: 'li',
-  UL: 'li',
   TABLE: 'tr, td, th',
   TBODY: 'tr, td, th',
   THEAD: 'tr, td, th',
@@ -56,6 +53,36 @@ function isHidden(el: Element, container: HTMLElement): boolean {
   return !el.hasAttribute('data-revealed') && !container.classList.contains('mdview-reveal-all');
 }
 
+/**
+ * A triple click ends at offset 0 of the next block, whose empty shell would be
+ * copied too (an extra list marker). Pull the end back before such blocks.
+ */
+function withoutEmptyTail(container: HTMLElement, range: Range): Range {
+  const trimmed = range.cloneRange();
+  while (trimmed.endOffset === 0 && trimmed.endContainer !== container && !trimmed.collapsed) {
+    trimmed.setEndBefore(trimmed.endContainer);
+  }
+  return trimmed;
+}
+
+/** Whether the fragment holds what `tag` needs to be worth wrapping around it. */
+function holdsParts(content: DocumentFragment, tag: string): boolean {
+  const top = Array.from(content.children);
+  // A list wraps items, not another list.
+  if (tag === 'UL' || tag === 'OL') return top.some(el => el.tagName === 'LI');
+  // An item wraps a nested list only next to text of its own.
+  if (tag === 'LI') {
+    return (
+      content.querySelector('ul, ol') !== null &&
+      Array.from(content.childNodes).some(
+        n => !/^(UL|OL)$/.test(n.nodeName) && (n.textContent ?? '').trim() !== '',
+      )
+    );
+  }
+  const parts = NEEDS_PARTS[tag];
+  return !parts || content.querySelector(parts) !== null;
+}
+
 /** A detached copy of the selection, or of the whole document without a range. */
 function cloneContent(container: HTMLElement, range: Range | null): HTMLElement {
   const root = container.ownerDocument.createElement('div');
@@ -63,19 +90,18 @@ function cloneContent(container: HTMLElement, range: Range | null): HTMLElement 
     for (const child of Array.from(container.childNodes)) root.append(child.cloneNode(true));
     return root;
   }
-  let node: Node | null = range.commonAncestorContainer;
-  let content: DocumentFragment = range.cloneContents();
+  const selected = withoutEmptyTail(container, range);
+  let node: Node | null = selected.commonAncestorContainer;
+  let content: DocumentFragment = selected.cloneContents();
   while (node && node !== container) {
     if (node instanceof Element) {
       // A selection inside a blurred block copies nothing of it.
       if (node.hasAttribute('data-private') && isHidden(node, container)) return root;
-      const parts = NEEDS_PARTS[node.tagName];
-      const holdsParts = !parts || content.querySelector(parts) !== null;
-      if (KEEP_ANCESTORS.has(node.tagName) && holdsParts) {
+      if (KEEP_ANCESTORS.has(node.tagName) && holdsParts(content, node.tagName)) {
         const wrapper = node.cloneNode(false) as Element;
         // A numbered list keeps the number of the first selected item.
         if (node.tagName === 'OL') {
-          const first = Array.from(node.children).findIndex(li => range.intersectsNode(li));
+          const first = Array.from(node.children).findIndex(li => selected.intersectsNode(li));
           const start = Number(node.getAttribute('start') ?? 1) + Math.max(0, first);
           if (start !== 1) wrapper.setAttribute('start', String(start));
         }
@@ -108,6 +134,11 @@ function clean(root: HTMLElement, container: HTMLElement): void {
   });
   root.querySelectorAll('input, textarea, select').forEach(el => {
     const field = el as HTMLInputElement;
+    // What the page does not show does not travel.
+    if (field.type === 'hidden' || field.type === 'password') {
+      el.remove();
+      return;
+    }
     let value = field.value;
     if (field.type === 'checkbox' || field.type === 'radio') value = field.checked ? '☑' : '☐';
     el.replaceWith(doc.createTextNode(value));
@@ -117,6 +148,12 @@ function clean(root: HTMLElement, container: HTMLElement): void {
     if (!/^(https?:|data:)/i.test(img.getAttribute('src') ?? '')) {
       img.replaceWith(doc.createTextNode(img.getAttribute('alt') ?? ''));
     }
+  });
+  // Footnotes: the reference reads "[1]", not a digit glued to the word before
+  // it, and the way back to it is dropped.
+  root.querySelectorAll('a[href^="#fnref"]').forEach(a => a.remove());
+  root.querySelectorAll('sup > a[href^="#fn"]').forEach(a => {
+    a.replaceWith(doc.createTextNode(`[${a.textContent}]`));
   });
   root.querySelectorAll('a').forEach(a => {
     // Anchors and relative links lead nowhere outside the preview.
@@ -149,6 +186,15 @@ const BLOCKS = new Set(
 /** The cleaned content as text, with the line structure the page shows. */
 function toPlainText(root: HTMLElement): string {
   const pres: string[] = [];
+  // Item numbers, counted once per list (searching each time is quadratic).
+  const numbers = new Map<Element, number>();
+  const numberOf = (list: Element, item: Element): number => {
+    if (!numbers.has(item)) {
+      const start = Number(list.getAttribute('start') ?? 1);
+      Array.from(list.children).forEach((li, i) => numbers.set(li, start + i));
+    }
+    return numbers.get(item) as number;
+  };
   const walk = (node: Node, depth: number): string => {
     if (node.nodeType === 3) return (node.textContent ?? '').replace(/\s+/g, ' ');
     if (!(node instanceof Element)) return '';
@@ -174,10 +220,7 @@ function toPlainText(root: HTMLElement): string {
       case 'LI': {
         const list = node.parentElement;
         let marker = '- ';
-        if (list?.tagName === 'OL') {
-          const start = Number(list.getAttribute('start') ?? 1);
-          marker = `${start + Array.from(list.children).indexOf(node)}. `;
-        }
+        if (list?.tagName === 'OL') marker = `${numberOf(list, node)}. `;
         // The first paragraph of an item belongs on the marker's line.
         const body = inner(depth + 1)
           .replace(/^\s+|\s+$/g, '')
@@ -192,12 +235,15 @@ function toPlainText(root: HTMLElement): string {
         return BLOCKS.has(node.tagName) ? `\n\n${inner()}\n\n` : inner();
     }
   };
-  return walk(root, 0)
-    .replace(/ *\n */g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-    .replaceAll(INDENT, '  ')
-    .replace(new RegExp(`${PRE}(\\d+)${PRE}`, 'g'), (_, i: string) => pres[Number(i)]);
+  return (
+    walk(root, 0)
+      .replace(/ *\n */g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      // Not trim(): a leading tab is an empty first table cell.
+      .replace(/^[ \n]+|[ \n]+$/g, '')
+      .replaceAll(INDENT, '  ')
+      .replace(new RegExp(`${PRE}(\\d+)${PRE}`, 'g'), (_, i: string) => pres[Number(i)])
+  );
 }
 
 /** HTML and plain text for `range`, or for the whole document when it is null. */
