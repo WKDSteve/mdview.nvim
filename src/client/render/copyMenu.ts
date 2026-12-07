@@ -1,0 +1,170 @@
+// src/client/render/copyMenu.ts
+//
+// The "Copy" button of the preview and the same menu on right-click: the
+// selection, or the whole document, as rich text or as plain text. Shift +
+// right-click keeps the browser's own menu, and so do links, images and fields.
+
+import { buildCopyContent, selectedRange, type CopyContent } from './copyDoc';
+
+export type CopyFormat = 'rich' | 'plain';
+
+/**
+ * Put `content` on the clipboard. The async API needs a secure context
+ * (localhost is one, a LAN address over http is not); there the copy event of
+ * the older command carries the same data.
+ */
+export async function writeClipboard(
+  content: CopyContent,
+  format: CopyFormat,
+  doc: Document = document,
+): Promise<void> {
+  const clipboard = doc.defaultView?.navigator.clipboard;
+  try {
+    if (format === 'plain' && clipboard?.writeText) {
+      await clipboard.writeText(content.text);
+      return;
+    }
+    if (format === 'rich' && clipboard?.write && typeof ClipboardItem !== 'undefined') {
+      await clipboard.write([
+        new ClipboardItem({
+          'text/html': new Blob([content.html], { type: 'text/html' }),
+          'text/plain': new Blob([content.text], { type: 'text/plain' }),
+        }),
+      ]);
+      return;
+    }
+  } catch {
+    /* refused: try the copy event below */
+  }
+  let written = false;
+  const onCopy = (ev: ClipboardEvent): void => {
+    if (!ev.clipboardData) return;
+    if (format === 'rich') ev.clipboardData.setData('text/html', content.html);
+    ev.clipboardData.setData('text/plain', content.text);
+    ev.preventDefault();
+    written = true;
+  };
+  doc.addEventListener('copy', onCopy);
+  try {
+    doc.execCommand('copy');
+  } finally {
+    doc.removeEventListener('copy', onCopy);
+  }
+  if (!written) throw new Error('clipboard unavailable');
+}
+
+export interface CopyMenuOptions {
+  notify: (message: string, ok: boolean) => void;
+  write?: typeof writeClipboard;
+}
+
+const ITEMS: { format: CopyFormat; label: string }[] = [
+  { format: 'rich', label: 'Copy as rich text' },
+  { format: 'plain', label: 'Copy as plain text' },
+];
+
+/** Add the button and the menu for `container`. */
+export function installCopyMenu(container: HTMLElement, options: CopyMenuOptions): void {
+  const doc = container.ownerDocument;
+  const write = options.write ?? writeClipboard;
+  // Taken when the menu opens: moving the focus into it may drop the selection.
+  let range: Range | null = null;
+
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.className = 'mdview-copy-button';
+  button.textContent = 'Copy';
+  button.title = 'Copy the selection or the whole document';
+  button.setAttribute('aria-haspopup', 'menu');
+  button.setAttribute('aria-expanded', 'false');
+
+  const menu = doc.createElement('div');
+  menu.className = 'mdview-copy-menu';
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', 'Copy');
+  menu.hidden = true;
+
+  const close = (): void => {
+    if (menu.hidden) return;
+    const hadFocus = menu.contains(doc.activeElement);
+    menu.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+    if (hadFocus) button.focus({ preventScroll: true });
+  };
+
+  const open = (x?: number, y?: number): void => {
+    range = selectedRange(container, doc.getSelection());
+    menu.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    menu.classList.toggle('mdview-copy-menu-at-pointer', x !== undefined);
+    if (x !== undefined && y !== undefined) {
+      const view = doc.defaultView;
+      const maxX = (view?.innerWidth ?? 0) - menu.offsetWidth - 4;
+      const maxY = (view?.innerHeight ?? 0) - menu.offsetHeight - 4;
+      menu.style.left = `${Math.max(4, Math.min(x, maxX))}px`;
+      menu.style.top = `${Math.max(4, Math.min(y, maxY))}px`;
+    } else {
+      menu.style.removeProperty('left');
+      menu.style.removeProperty('top');
+    }
+    menu.querySelector('button')?.focus({ preventScroll: true });
+  };
+
+  for (const { format, label } of ITEMS) {
+    const item = doc.createElement('button');
+    item.type = 'button';
+    item.setAttribute('role', 'menuitem');
+    item.dataset.format = format;
+    item.textContent = label;
+    item.addEventListener('click', () => {
+      const what = range ? 'Selection' : 'Document';
+      const content = buildCopyContent(container, range);
+      close();
+      if (!content.text) {
+        options.notify('Nothing to copy', false);
+        return;
+      }
+      write(content, format, doc).then(
+        () =>
+          options.notify(`${what} copied as ${format === 'rich' ? 'rich' : 'plain'} text`, true),
+        () => options.notify('Copy failed: the browser refused the clipboard', false),
+      );
+    });
+    menu.append(item);
+  }
+
+  // A press must not collapse the selection that is about to be copied.
+  for (const el of [button, menu]) {
+    el.addEventListener('mousedown', ev => ev.preventDefault());
+  }
+  button.addEventListener('click', () => (menu.hidden ? open() : close()));
+
+  container.addEventListener('contextmenu', ev => {
+    const target = ev.target as Element | null;
+    if (ev.shiftKey || target?.closest?.('a, img, input, textarea, select')) return;
+    ev.preventDefault();
+    open(ev.clientX, ev.clientY);
+  });
+
+  doc.addEventListener('pointerdown', ev => {
+    const target = ev.target as Node;
+    if (!menu.contains(target) && target !== button) close();
+  });
+  doc.addEventListener('keydown', ev => {
+    if (menu.hidden) return;
+    if (ev.key === 'Escape' || ev.key === 'Tab') {
+      if (ev.key === 'Escape') ev.preventDefault();
+      close();
+      return;
+    }
+    if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+    ev.preventDefault();
+    const items = Array.from(menu.querySelectorAll('button'));
+    const at = items.indexOf(doc.activeElement as HTMLButtonElement);
+    const step = ev.key === 'ArrowDown' ? 1 : -1;
+    items[(at + step + items.length) % items.length].focus();
+  });
+  container.addEventListener('scroll', close, { passive: true });
+
+  doc.body.append(button, menu);
+}

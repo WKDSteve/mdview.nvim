@@ -843,6 +843,21 @@ implementation.
 
 - **Module:** `native/server/internal/relay/registry.go`
 
+## Copy as rich text or plain text
+
+The **Copy** button at the bottom left, or a right-click on the document, offers
+*Copy as rich text* and *Copy as plain text*. With a selection the selection is
+copied, otherwise the whole document. Rich text puts HTML and plain text on the
+clipboard, so a ticket field or a mail keeps headings, lists, links, tables and
+code; plain text keeps the line breaks and appends link targets.
+
+Left out of the copy: private blocks that are still blurred, the cursor and
+selection markers, highlighter colors, and local images (their `alt` text stays,
+because the image URL only works in this session). Shift + right-click, or a
+right-click on a link, image or field, opens the browser's own menu.
+
+- **Modules:** `src/client/render/copyDoc.ts` (content), `src/client/render/copyMenu.ts` (button, menu, clipboard)
+
 ## Link hover previews
 
 Hover a link in the preview tab and a small popup shows what it points at —

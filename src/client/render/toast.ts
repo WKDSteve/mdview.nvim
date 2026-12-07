@@ -30,10 +30,11 @@ export function initToast(doc: Document = document): HTMLElement {
   return el;
 }
 
-/** Show `message` for a few seconds. */
-export function showToast(message: string, doc: Document = document): void {
+/** Show `message` for a few seconds; `ok` picks the neutral color over the warning one. */
+export function showToast(message: string, doc: Document = document, ok = false): void {
   const el = initToast(doc);
   el.textContent = message.slice(0, MAX_LENGTH);
+  el.classList.toggle('mdview-toast-ok', ok);
   el.classList.add('mdview-toast-on');
 
   if (timer !== null) clearTimeout(timer);

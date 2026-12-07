@@ -47,6 +47,7 @@ import {
   type BlockEditor,
 } from './render/blockEdit';
 import { initToast, showToast } from './render/toast';
+import { installCopyMenu } from './render/copyMenu';
 import {
   initOverlays,
   setOverlay,
@@ -465,6 +466,13 @@ async function boot() {
         '[data-private]',
       ) as HTMLElement | null;
       if (el && container.contains(el)) el.toggleAttribute('data-revealed');
+    });
+  }
+
+  // "Copy" button and right-click menu: rich or plain text (render/copyDoc.ts).
+  if (container) {
+    installCopyMenu(container, {
+      notify: (message, ok) => showToast(message, document, ok),
     });
   }
 

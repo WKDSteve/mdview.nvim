@@ -933,6 +933,12 @@ filter or folds changed, which the buffer text does not show). Throttled like
 a text change. Returns `false` for a buffer that is no generated view, or
 without a running session.
 
+Copying from the preview ~
+The "Copy" button at the bottom left of the page, or a right-click on the
+document, copies the selection (else the whole document) as rich text or as
+plain text. Both keep the line breaks. Blurred private blocks are left out.
+Shift + right-click opens the browser's own menu.
+
 ==============================================================================
 6. AUTOCOMMANDS                                               *mdview-autocmds*
 
