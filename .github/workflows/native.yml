@@ -48,7 +48,7 @@ jobs:
         run: cargo test
 
       - name: Install wasm-pack
-        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+        run: bash scripts/ci-wasm-pack.sh
 
       - name: Build WASM package
         working-directory: native/wasm-render
@@ -157,7 +157,7 @@ jobs:
           targets: wasm32-unknown-unknown
 
       - name: Install wasm-pack
-        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+        run: bash scripts/ci-wasm-pack.sh
 
       - name: Install dependencies
         run: npm ci
@@ -219,7 +219,7 @@ jobs:
           targets: wasm32-unknown-unknown
 
       - name: Install wasm-pack
-        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
+        run: bash scripts/ci-wasm-pack.sh
 
       - name: Install dependencies
         run: npm ci
