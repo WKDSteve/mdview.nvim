@@ -71,6 +71,29 @@ describe('buildCopyContent', () => {
   });
 });
 
+describe('partial selections', () => {
+  const select = (start: Node, end: Node = start): Range => {
+    const range = document.createRange();
+    range.setStartBefore(start);
+    range.setEndAfter(end);
+    return range;
+  };
+
+  it('copies words out of a list item as text, not as a list', () => {
+    const link = container.querySelector('li a')!;
+    const { html, text } = buildCopyContent(container, select(link));
+    expect(html).not.toMatch(/<(ul|li)/);
+    expect(text).toBe('KB (https://example.com/kb)');
+  });
+
+  it('keeps the numbers of a numbered list and the block with the cursor', () => {
+    container.innerHTML = '<ol class="mdview-cursor-paragraph"><li>a</li><li>b</li><li>c</li></ol>';
+    expect(buildCopyContent(container, null).text).toBe('1. a\n2. b\n3. c');
+    const items = container.querySelectorAll('li');
+    expect(buildCopyContent(container, select(items[1], items[2])).text).toBe('2. b\n3. c');
+  });
+});
+
 describe('copy menu', () => {
   const item = (format: string): HTMLButtonElement =>
     document.querySelector(`.mdview-copy-menu [data-format="${format}"]`)!;

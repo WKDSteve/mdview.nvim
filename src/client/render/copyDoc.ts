@@ -16,7 +16,9 @@ const PAGE_ONLY = [
   '.mdview-blank-spacer',
   '.mdview-block-editor',
   '.mdview-selection-layer',
-  '[class^="mdview-cursor-"]:not(.mdview-cursor-paragraph)',
+  '.mdview-cursor-bar',
+  '.mdview-cursor-caret',
+  '.mdview-cursor-block',
   'script',
   'style',
 ].join(',');
@@ -27,6 +29,20 @@ const KEEP_ANCESTORS = new Set(
     ' ',
   ),
 );
+
+/**
+ * List and table ancestors only wrap a selection that holds whole parts of
+ * them: a few words out of one item are text, not a one-item list.
+ */
+const NEEDS_PARTS: Record<string, string> = {
+  LI: 'ul, ol',
+  OL: 'li',
+  UL: 'li',
+  TABLE: 'tr, td, th',
+  TBODY: 'tr, td, th',
+  THEAD: 'tr, td, th',
+  TR: 'td, th',
+};
 
 /** The selected range when it lies in `container` and covers something. */
 export function selectedRange(container: HTMLElement, selection: Selection | null): Range | null {
@@ -48,15 +64,24 @@ function cloneContent(container: HTMLElement, range: Range | null): HTMLElement 
     return root;
   }
   let node: Node | null = range.commonAncestorContainer;
-  let content: Node = range.cloneContents();
+  let content: DocumentFragment = range.cloneContents();
   while (node && node !== container) {
     if (node instanceof Element) {
       // A selection inside a blurred block copies nothing of it.
       if (node.hasAttribute('data-private') && isHidden(node, container)) return root;
-      if (KEEP_ANCESTORS.has(node.tagName)) {
+      const parts = NEEDS_PARTS[node.tagName];
+      const holdsParts = !parts || content.querySelector(parts) !== null;
+      if (KEEP_ANCESTORS.has(node.tagName) && holdsParts) {
         const wrapper = node.cloneNode(false) as Element;
+        // A numbered list keeps the number of the first selected item.
+        if (node.tagName === 'OL') {
+          const first = Array.from(node.children).findIndex(li => range.intersectsNode(li));
+          const start = Number(node.getAttribute('start') ?? 1) + Math.max(0, first);
+          if (start !== 1) wrapper.setAttribute('start', String(start));
+        }
         wrapper.append(content);
-        content = wrapper;
+        content = container.ownerDocument.createDocumentFragment();
+        content.append(wrapper);
       }
     }
     node = node.parentNode;
@@ -100,7 +125,7 @@ function clean(root: HTMLElement, container: HTMLElement): void {
   root.querySelectorAll('span, mark.spotlight').forEach(unwrap);
   root.querySelectorAll('*').forEach(el => {
     for (const name of el.getAttributeNames()) {
-      if (name === 'class' || name === 'id' || name === 'style' || name.startsWith('data-')) {
+      if (/^(class|id|style|tabindex|data-.*)$/.test(name)) {
         el.removeAttribute(name);
       }
     }
