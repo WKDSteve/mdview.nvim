@@ -44,11 +44,16 @@ export async function writeClipboard(
     ev.preventDefault();
     written = true;
   };
-  doc.addEventListener('copy', onCopy);
+  // Capture and stop: the Ctrl+C handler of `installCopyMenu` must not add to it.
+  const capture = (ev: ClipboardEvent): void => {
+    onCopy(ev);
+    ev.stopImmediatePropagation();
+  };
+  doc.addEventListener('copy', capture, true);
   try {
     doc.execCommand('copy');
   } finally {
-    doc.removeEventListener('copy', onCopy);
+    doc.removeEventListener('copy', capture, true);
   }
   if (!written) throw new Error('clipboard unavailable');
 }
@@ -134,6 +139,19 @@ export function installCopyMenu(container: HTMLElement, options: CopyMenuOptions
     });
     menu.append(item);
   }
+
+  // Ctrl+C and the browser's own "Copy" get the same cleaned content, so a
+  // blurred block or the session token in an image URL never leaves the page.
+  doc.addEventListener('copy', ev => {
+    if (!ev.clipboardData) return;
+    if (doc.activeElement?.matches('input, textarea, select')) return;
+    const range = selectedRange(container, doc.getSelection());
+    if (!range) return;
+    const content = buildCopyContent(container, range);
+    ev.clipboardData.setData('text/html', content.html);
+    ev.clipboardData.setData('text/plain', content.text);
+    ev.preventDefault();
+  });
 
   // A press must not collapse the selection that is about to be copied.
   for (const el of [button, menu]) {

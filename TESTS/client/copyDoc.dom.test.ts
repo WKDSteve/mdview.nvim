@@ -158,6 +158,40 @@ describe('review findings', () => {
   });
 });
 
+describe('Ctrl+C', () => {
+  const press = (): { data: Record<string, string>; handled: boolean } => {
+    const data: Record<string, string> = {};
+    const ev = new Event('copy', { bubbles: true, cancelable: true });
+    Object.assign(ev, {
+      clipboardData: { setData: (type: string, value: string) => (data[type] = value) },
+    });
+    document.body.dispatchEvent(ev);
+    return { data, handled: ev.defaultPrevented };
+  };
+
+  it('copies the cleaned content, also after select all', () => {
+    const own = document.createElement('div');
+    own.innerHTML = '<p>shown</p><div data-private=""><p>secret</p></div>';
+    document.body.replaceChildren(own);
+    installCopyMenu(own, { notify: vi.fn() });
+    window.getSelection()!.selectAllChildren(document.body);
+    const { data, handled } = press();
+    expect(handled).toBe(true);
+    expect(data['text/plain']).toBe('shown');
+    expect(data['text/html']).not.toContain('secret');
+  });
+
+  it('leaves a selection outside the document to the browser', () => {
+    const own = document.createElement('div');
+    const other = document.createElement('p');
+    other.textContent = 'outside';
+    document.body.replaceChildren(own, other);
+    installCopyMenu(own, { notify: vi.fn() });
+    window.getSelection()!.selectAllChildren(other);
+    expect(press().handled).toBe(false);
+  });
+});
+
 describe('copy menu', () => {
   const item = (format: string): HTMLButtonElement =>
     document.querySelector(`.mdview-copy-menu [data-format="${format}"]`)!;

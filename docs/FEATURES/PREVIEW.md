@@ -851,6 +851,9 @@ copied, otherwise the whole document. Rich text puts HTML and plain text on the
 clipboard, so a ticket field or a mail keeps headings, lists, links, tables and
 code; plain text keeps the line breaks and appends link targets.
 
+`Ctrl+C` and the browser's own *Copy* on a selection put the same content on the
+clipboard.
+
 Left out of the copy: private blocks that are still blurred, the cursor and
 selection markers, highlighter colors, and local images (their `alt` text stays,
 because the image URL only works in this session). Shift + right-click, or a

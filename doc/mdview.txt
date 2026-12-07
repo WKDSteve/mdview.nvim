@@ -937,7 +937,8 @@ Copying from the preview ~
 The "Copy" button at the bottom left of the page, or a right-click on the
 document, copies the selection (else the whole document) as rich text or as
 plain text. Both keep the line breaks. Blurred private blocks are left out.
-Shift + right-click opens the browser's own menu.
+Shift + right-click opens the browser's own menu. Ctrl+C on a selection copies
+the same content.
 
 ==============================================================================
 6. AUTOCOMMANDS                                               *mdview-autocmds*

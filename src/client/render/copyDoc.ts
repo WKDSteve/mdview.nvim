@@ -41,12 +41,20 @@ const NEEDS_PARTS: Record<string, string> = {
   TR: 'td, th',
 };
 
-/** The selected range when it lies in `container` and covers something. */
+/**
+ * The selected part of `container`, or null when nothing of it is selected. A
+ * selection reaching beyond it (select all) is cut to the document.
+ */
 export function selectedRange(container: HTMLElement, selection: Selection | null): Range | null {
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
-  const range = selection.getRangeAt(0);
-  if (!container.contains(range.commonAncestorContainer)) return null;
-  return range.cloneRange();
+  const range = selection.getRangeAt(0).cloneRange();
+  if (container.contains(range.commonAncestorContainer)) return range;
+  if (!range.intersectsNode(container)) return null;
+  if (!container.contains(range.startContainer)) range.setStart(container, 0);
+  if (!container.contains(range.endContainer)) {
+    range.setEnd(container, container.childNodes.length);
+  }
+  return range;
 }
 
 function isHidden(el: Element, container: HTMLElement): boolean {
