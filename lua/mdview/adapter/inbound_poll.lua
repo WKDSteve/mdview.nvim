@@ -2,15 +2,17 @@
 -- handrolled-ok: a typing window (is the user still typing), not a throttle
 -- Browser->Neovim polling bridge for the features that need to push events
 -- upstream (Neovim has no WebSocket client, and the relay stays a dumb
--- byte-forwarder). While a session is active it polls, per tick:
---   * GET /nav        (experimental.click_navigate)   — clicked links to open
---   * GET /scrollback (experimental.reverse_scroll)   — browser scroll position
---   * GET /toggle     (sync_checkboxes, default on)   — task-list checkbox ticks
---   * GET /field      (sync_fields, default on)       — text-field write-back
---   * GET /edit       (edit_blocks, default off)      — block edits (source lines)
--- Only the enabled endpoints are polled; the timer runs only if at least one is
--- enabled. curl is already a hard dependency, and every polled event is
--- latency-tolerant enough for a poll.
+-- byte-forwarder). While a session is active it asks once per tick, GET /events,
+-- which empties these queues at once:
+--   * nav        (experimental.click_navigate)   — clicked links to open
+--   * scrollback (experimental.reverse_scroll)   — browser scroll position
+--   * toggle     (sync_checkboxes, default on)   — task-list checkbox ticks
+--   * field      (sync_fields, default on)       — text-field write-back
+--   * edit       (edit_blocks, default off)      — block edits (source lines)
+-- A relay without /events (older than the route) is asked queue by queue, the
+-- enabled ones only. The timer runs only if at least one is enabled. curl is
+-- already a hard dependency, and every polled event is latency-tolerant enough
+-- for a poll.
 
 local uv = vim.uv or vim.loop
 
@@ -35,11 +37,13 @@ local function interval_ms()
   return (type(n) == "number" and n > 0) and n or 250
 end
 local timer = nil
-local nav_inflight = false
-local scroll_inflight = false
-local toggle_inflight = false
-local field_inflight = false
-local edit_inflight = false
+-- Requests under way, by name: a tick does not start a second one.
+---@type table<string, boolean>
+local inflight = {}
+-- The /events URL of a relay that has no such route (older than it): the
+-- queues are then asked one by one. A new relay session has another URL.
+---@type string|nil
+local without_events = nil
 
 ---@internal
 ---@param endpoint string
@@ -129,41 +133,6 @@ local function handle_nav(key, href)
     return
   end
   pcall(vim.cmd.edit, vim.fn.fnameescape(target))
-end
-
----@internal
----@return nil
-local function poll_nav()
-  if nav_inflight then
-    return
-  end
-  nav_inflight = true
-  vim.fn.jobstart({ "curl", "-sS", "--max-time", "2", url_for("nav") }, {
-    stdout_buffered = true,
-    on_stdout = function(_, data)
-      if not data then
-        return
-      end
-      local body = vim.trim(table.concat(data, "\n"))
-      if body == "" or body == "null" then
-        return
-      end
-      local ok, arr = pcall(vim.json.decode, body)
-      if not ok or type(arr) ~= "table" then
-        return
-      end
-      vim.schedule(function()
-        for _, r in ipairs(arr) do
-          if type(r) == "table" then
-            safe("navigation", handle_nav, r.key, r.href)
-          end
-        end
-      end)
-    end,
-    on_exit = function()
-      nav_inflight = false
-    end,
-  })
 end
 
 -- ---- reverse scroll (browser -> nvim) --------------------------------------
@@ -470,37 +439,6 @@ local function handle_scroll(key, ratio)
   pcall(vim.api.nvim_win_set_cursor, win, { line, 0 })
 end
 
----@internal
----@return nil
-local function poll_scroll()
-  if scroll_inflight then
-    return
-  end
-  scroll_inflight = true
-  vim.fn.jobstart({ "curl", "-sS", "--max-time", "2", url_for("scrollback") }, {
-    stdout_buffered = true,
-    on_stdout = function(_, data)
-      if not data then
-        return
-      end
-      local body = vim.trim(table.concat(data, "\n"))
-      if body == "" or body == "null" then
-        return
-      end
-      local ok, obj = pcall(vim.json.decode, body)
-      if not ok or type(obj) ~= "table" or obj.key == nil then
-        return
-      end
-      vim.schedule(function()
-        handle_scroll(obj.key, obj.ratio)
-      end)
-    end,
-    on_exit = function()
-      scroll_inflight = false
-    end,
-  })
-end
-
 -- ---- task-list checkbox toggle (browser -> nvim buffer) --------------------
 
 -- The line with its task marker state neutralised ("[ ]", "[x]", "[X]" alike):
@@ -598,41 +536,6 @@ local function handle_toggle(key, line, checked, doc, expected)
     push_result(buf, key)
     writeback_save.note(buf, key, foreign)
   end)
-end
-
----@internal
----@return nil
-local function poll_toggle()
-  if toggle_inflight then
-    return
-  end
-  toggle_inflight = true
-  vim.fn.jobstart({ "curl", "-sS", "--max-time", "2", url_for("toggle") }, {
-    stdout_buffered = true,
-    on_stdout = function(_, data)
-      if not data then
-        return
-      end
-      local body = vim.trim(table.concat(data, "\n"))
-      if body == "" or body == "null" then
-        return
-      end
-      local ok, arr = pcall(vim.json.decode, body)
-      if not ok or type(arr) ~= "table" then
-        return
-      end
-      vim.schedule(function()
-        for _, r in ipairs(arr) do
-          if type(r) == "table" then
-            safe("checkbox", handle_toggle, r.key, r.line, r.checked, r.doc, r.expected)
-          end
-        end
-      end)
-    end,
-    on_exit = function()
-      toggle_inflight = false
-    end,
-  })
 end
 
 -- ---- text field write-back (browser -> nvim buffer) ------------------------
@@ -882,41 +785,6 @@ local function handle_field(key, name, value, doc)
   end)
 end
 
----@internal
----@return nil
-local function poll_field()
-  if field_inflight then
-    return
-  end
-  field_inflight = true
-  vim.fn.jobstart({ "curl", "-sS", "--max-time", "2", url_for("field") }, {
-    stdout_buffered = true,
-    on_stdout = function(_, data)
-      if not data then
-        return
-      end
-      local body = vim.trim(table.concat(data, "\n"))
-      if body == "" or body == "null" then
-        return
-      end
-      local ok, arr = pcall(vim.json.decode, body)
-      if not ok or type(arr) ~= "table" then
-        return
-      end
-      vim.schedule(function()
-        for _, r in ipairs(arr) do
-          if type(r) == "table" then
-            safe("field", handle_field, r.key, r.name, r.value, r.doc)
-          end
-        end
-      end)
-    end,
-    on_exit = function()
-      field_inflight = false
-    end,
-  })
-end
-
 -- ---- lifecycle -------------------------------------------------------------
 
 -- ---- block edit (browser -> nvim buffer) -----------------------------------
@@ -1023,39 +891,144 @@ local function handle_edit(key, start, end_, expected, text, doc)
   end)
 end
 
+-- ---- the poll ---------------------------------------------------------------
+
+-- The queues, in the order one answer is applied: the write-backs of the
+-- document on screen come before a link click that puts another one there.
+-- Each is named like its own route.
+local KINDS = { "toggle", "field", "edit", "scrollback", "nav" }
+
+-- Is the feature behind each queue switched on?
 ---@internal
+---@return table<string, boolean>
+local function wanted()
+  local exp = experimental()
+  local cfg = require("mdview.config").defaults
+  return {
+    nav = exp.click_navigate == true,
+    scrollback = exp.reverse_scroll == true,
+    toggle = cfg.sync_checkboxes ~= false,
+    field = cfg.sync_fields ~= false,
+    edit = cfg.edit_blocks == true,
+  }
+end
+
+---@internal
+---@param want table<string, boolean>
+---@return boolean
+local function any(want)
+  for _, on in pairs(want) do
+    if on then
+      return true
+    end
+  end
+  return false
+end
+
+-- Apply one entry of a queue.
+---@type table<string, fun(r: table)>
+local apply_entry = {
+  nav = function(r)
+    safe("navigation", handle_nav, r.key, r.href)
+  end,
+  toggle = function(r)
+    safe("checkbox", handle_toggle, r.key, r.line, r.checked, r.doc, r.expected)
+  end,
+  field = function(r)
+    safe("field", handle_field, r.key, r.name, r.value, r.doc)
+  end,
+  edit = function(r)
+    safe("edit", handle_edit, r.key, r.start, r["end"], r.expected, r.text, r.doc)
+  end,
+}
+
+-- Apply what one queue answered: a list of entries, or (scrollback) one
+-- position. Anything else (null, a broken part) is skipped without touching
+-- the other queues.
+---@internal
+---@param kind string
+---@param part any
 ---@return nil
-local function poll_edit()
-  if edit_inflight then
+local function apply(kind, part)
+  if type(part) ~= "table" then
     return
   end
-  edit_inflight = true
-  vim.fn.jobstart({ "curl", "-sS", "--max-time", "2", url_for("edit") }, {
+  if kind == "scrollback" then
+    if part.key ~= nil then
+      safe("scroll", handle_scroll, part.key, part.ratio)
+    end
+    return
+  end
+  for _, r in ipairs(part) do
+    if type(r) == "table" then
+      apply_entry[kind](r)
+    end
+  end
+end
+
+-- Apply the answer of /events: `{ toggle = {..}, field = {..}, ... }`. A queue
+-- whose feature is off is dropped (the relay emptied it with the rest).
+---@internal
+---@param events table
+---@return nil
+local function dispatch(events)
+  local want = wanted()
+  for _, kind in ipairs(KINDS) do
+    if want[kind] then
+      apply(kind, events[kind])
+    end
+  end
+end
+
+-- GET `url` and hand the trimmed body to `on_body` (not called for an empty
+-- one: nothing answered).
+---@internal
+---@param name string
+---@param url string
+---@param on_body fun(body: string)
+---@return nil
+local function request(name, url, on_body)
+  if inflight[name] then
+    return
+  end
+  inflight[name] = true
+  local job = vim.fn.jobstart({ "curl", "-sS", "--max-time", "2", url }, {
     stdout_buffered = true,
     on_stdout = function(_, data)
       if not data then
         return
       end
       local body = vim.trim(table.concat(data, "\n"))
-      if body == "" or body == "null" then
-        return
+      if body ~= "" and body ~= "null" then
+        on_body(body)
       end
-      local ok, arr = pcall(vim.json.decode, body)
-      if not ok or type(arr) ~= "table" then
-        return
-      end
-      vim.schedule(function()
-        for _, r in ipairs(arr) do
-          if type(r) == "table" then
-            safe("edit", handle_edit, r.key, r.start, r["end"], r.expected, r.text, r.doc)
-          end
-        end
-      end)
     end,
     on_exit = function()
-      edit_inflight = false
+      inflight[name] = nil
     end,
   })
+  if type(job) == "number" and job <= 0 then
+    inflight[name] = nil
+  end
+end
+
+-- One request per queue, for a relay without /events.
+---@internal
+---@return nil
+local function poll_each()
+  local want = wanted()
+  for _, kind in ipairs(KINDS) do
+    if want[kind] then
+      request(kind, url_for(kind), function(body)
+        local ok, part = pcall(vim.json.decode, body)
+        if ok then
+          vim.schedule(function()
+            apply(kind, part)
+          end)
+        end
+      end)
+    end
+  end
 end
 
 ---@internal
@@ -1069,26 +1042,27 @@ local function tick()
   if type(vim.g.mdview_server_port) ~= "number" then
     return
   end
-  if vim.fn.executable("curl") ~= 1 then
+  if vim.fn.executable("curl") ~= 1 or not any(wanted()) then
     return
   end
-  local exp = experimental()
-  if exp.click_navigate == true then
-    poll_nav()
+  local url = url_for("events")
+  if url == without_events then
+    poll_each()
+    return
   end
-  if exp.reverse_scroll == true then
-    poll_scroll()
-  end
-  local cfg = require("mdview.config").defaults
-  if cfg.sync_checkboxes ~= false then
-    poll_toggle()
-  end
-  if cfg.sync_fields ~= false then
-    poll_field()
-  end
-  if cfg.edit_blocks == true then
-    poll_edit()
-  end
+  request("events", url, function(body)
+    -- What the relay's file server answers for a route it does not have.
+    if body == "404 page not found" then
+      without_events = url
+      return
+    end
+    local ok, events = pcall(vim.json.decode, body)
+    if ok and type(events) == "table" then
+      vim.schedule(function()
+        dispatch(events)
+      end)
+    end
+  end)
 end
 
 --- Start polling. No-op unless at least one inbound feature is enabled.
@@ -1122,11 +1096,8 @@ function M.stop()
     end
     timer = nil
   end
-  nav_inflight = false
-  scroll_inflight = false
-  toggle_inflight = false
-  field_inflight = false
-  edit_inflight = false
+  inflight = {}
+  without_events = nil
   -- Changes still waiting for the user to stop typing belong to the session that
   -- ended: their closures see the queue is gone and do nothing.
   queues = {}
@@ -1140,6 +1111,8 @@ M._handle_scroll = handle_scroll
 M._handle_toggle = handle_toggle
 M._handle_field = handle_field
 M._handle_edit = handle_edit
+M._dispatch = dispatch
+M._tick = tick
 M._when_not_inserting = when_not_inserting
 -- test seam: pretend the last keystroke happened at `ms` (vim.uv.now() clock)
 ---@param ms integer

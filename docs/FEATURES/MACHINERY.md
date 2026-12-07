@@ -161,14 +161,17 @@ that follows the active buffer renders by) and replayed right after the content.
 ## The polling bridge, browser → Neovim
 
 Neovim has no WebSocket client, and the relay stays a dumb byte forwarder. For
-the return direction (click navigation, reverse scroll) Neovim polls the relay
-every 250 ms — only the endpoints that are enabled, and the timer runs only
-while at least one of them is.
+the return direction (checkbox ticks, field and block edits, link clicks,
+reverse scroll) Neovim polls the relay every 250 ms with **one** request,
+`GET /events`, which empties every queue at once; the timer runs only while at
+least one of those features is on. The single routes (`/nav`, `/toggle`,
+`/field`, `/edit`, `/scrollback`) stay: a plugin newer than the relay (no
+`/events` yet) falls back to them by itself.
 
 Those 250 ms are why some browser-side features do not make sense (PDF page
 rendering in the hover, for instance).
 
-- **Module:** `lua/mdview/adapter/inbound_poll.lua`; server: `relay/nav.go`, `relay/scrollbox.go`
+- **Module:** `lua/mdview/adapter/inbound_poll.lua`; server: `events.go`, `relay/nav.go`, `relay/scrollbox.go`
 
 ## Autocommand lifecycle
 
