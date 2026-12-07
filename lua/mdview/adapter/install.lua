@@ -197,6 +197,26 @@ local function ensure_asset(dir, name)
   return path, nil
 end
 
+-- Unpack dir/archive into dir/target. tar runs inside `dir` and sees only
+-- relative names: GNU tar (Git Bash puts it ahead of Windows' own) reads the
+-- colon of "C:/..." as a remote host. jobstart, not vim.system: Neovim 0.9.
+---@internal
+---@param dir string
+---@param archive string
+---@param target string
+---@return boolean ok
+local function extract_archive(dir, archive, target)
+  local started, job = pcall(fn.jobstart, { "tar", "-xzf", archive, "-C", target }, { cwd = dir })
+  if not started or job <= 0 then
+    return false
+  end
+  local code = fn.jobwait({ job }, DOWNLOAD_TIMEOUT_S * 1000)[1]
+  if code == -1 then
+    fn.jobstop(job)
+  end
+  return code == 0
+end
+
 -- Report whether the platform binary / client bundle for the currently
 -- configured install version are already installed, without downloading or
 -- verifying anything. Read-only — safe to call from :checkhealth.
@@ -254,8 +274,7 @@ function M.ensure_client_bundle()
     return nil, "failed to create client bundle directory: " .. extracted_dir
   end
 
-  fn.system({ "tar", "-xzf", archive_path, "-C", extracted_dir })
-  if vim.v.shell_error ~= 0 then
+  if not extract_archive(dir, CLIENT_ASSET, "client") then
     -- A failed/partial extract (missing tar, disk full, truncated archive)
     -- leaves extracted_dir on disk, empty or half-populated. The isdirectory
     -- check above would accept it as a finished bundle on the next call, the
