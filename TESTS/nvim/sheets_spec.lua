@@ -1,4 +1,4 @@
--- @cache-inputs TESTS/sheets/ TESTS/__snapshots__/
+-- @cache-inputs TESTS/sheets/ TESTS/__snapshots__/ src/client/ native/server/ native/wasm-render/src/
 ---@diagnostic disable: undefined-global
 
 -- The live checks of TESTS/sheets/*.sheet.lua (testing.sheet): each sheet is one case named

@@ -77,7 +77,11 @@ return {
       "tar",
       -- TESTS/nvim/sheets_spec.lua runs each test sheet in a child editor (testing.sheet).
       "nvim",
+      -- The browser sheets (TESTS/sheets/*-page.sheet.lua) start their browser driver with node.
+      "node",
     },
+    -- The `shot` steps of the sheets write their pictures there (gitignored).
+    fs = { "TESTS/sheets/out" },
   },
   -- gated: a failed conformance check makes `scripts/test.sh conformance` exit 1 (docs/CONFORMANCE.md of testing.nvim)
   conformance = { gate = true },
@@ -109,6 +113,13 @@ return {
       -- in this workflow and in native.yml (`name: native`)
       land = { also = { "native" } },
       go = { version_file = "native/server/go.mod", used_by = "the relay build" },
+      -- The browser sheets and their screenshots, on the ubuntu leg: Node, Chromium and the client bundle.
+      node = { version = "22", used_by = "the client build and the browser sheets" },
+      playwright = { version = "1.64.1", used_by = "the browser sheets" },
+      setup = { { run = { "bash", "scripts/ci-client.sh" }, why = "builds the client bundle the browser sheets load" } },
+      artifacts = {
+        { name = "sheet-shots", path = "TESTS/sheets/out/**/*.png", why = "what the pages of the sheets looked like" },
+      },
     },
   },
 }

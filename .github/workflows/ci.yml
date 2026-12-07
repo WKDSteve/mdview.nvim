@@ -6,7 +6,7 @@
 # - every event (a push to main, a pull request, also from a fork): GitHub-hosted runners only, a throwaway VM with a
 #   read-only token and no secrets; nothing runs on the maintainer's machine. The whole profile runs on ubuntu, the
 #   steps that depend on the platform (relay, the suite and conformance) on windows and macOS. The legs pin nvim 0.12.2,
-#   stylua 2.5.2, luacheck 1.2.0.
+#   stylua 2.5.2, luacheck 1.2.0, Node 22.
 # - the result cache (docs/CI-CACHE.md of testing.nvim): the suite reuses the green results of earlier runs; a pull
 #   request only restores it, only a push to main saves it.
 #
@@ -71,7 +71,7 @@ jobs:
       fail-fast: false
       matrix:
         # Every event gets hosted runners: the whole profile on ubuntu, and on windows and macOS the steps that depend
-        # on the platform (stylua and luacheck do not).
+        # on the platform (stylua, luacheck and the client build and the browser sheets do not).
         include: ${{ fromJSON('[{"name":"ubuntu","runs-on":"ubuntu-latest","hosted":true,"steps":""},{"name":"windows","runs-on":"windows-latest","hosted":true,"steps":"--step=relay,suite,conformance"},{"name":"macos","runs-on":"macos-latest","hosted":true,"steps":"--step=relay,suite,conformance"}]') }}
     defaults:
       run:
@@ -118,6 +118,20 @@ jobs:
           echo "d68da17fca0697d9e2fb04201f3884abd259fa558b3a449bccaed47f1390defc  $RUNNER_TEMP/luacheck" | sha256sum -c -
           install -D -m 755 "$RUNNER_TEMP/luacheck" "$HOME/.local/bin/luacheck"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # the browser sheets: playwright-core 1.64.1 and its Chromium, outside the checkout; without them a browser
+      # sheet is a reported skip.
+      - if: matrix.hosted && matrix.steps == ''
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-package-lock playwright-core@1.64.1
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/pw-browsers"
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright-core" install --with-deps chromium
+          echo "TESTING_PLAYWRIGHT_DIR=$RUNNER_TEMP/pw" >> "$GITHUB_ENV"
+          echo "PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        if: matrix.hosted && matrix.steps == ''
+        with:
+          node-version: "22"
       # the relay build: Go at the version of native/server/go.mod (on the hosted macOS image Go is only in the tool
       # cache, not on the PATH).
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
@@ -125,6 +139,12 @@ jobs:
         with:
           go-version-file: "native/server/go.mod"
           cache: false
+      # builds the client bundle the browser sheets load
+      - name: Setup 1 (ci.workflow.setup)
+        if: matrix.hosted && matrix.steps == ''
+        shell: bash
+        run: |
+          bash scripts/ci-client.sh
       # macOS: the runner's TMPDIR lies under /var/folders/.../T/, and a Unix socket below the sandbox of a child editor
       # (an RPC server, a pipe of fzf) then exceeds sun_path (104 bytes, ENOTSOCK). /tmp keeps those paths short. An
       # `env.TMPDIR` of ci.workflow still wins: it is the environment of the pipeline step itself.
@@ -166,5 +186,13 @@ jobs:
           path: |
             ${{ runner.temp }}/ci-report.json
             ${{ runner.temp }}/suite-ir.json
+          if-no-files-found: ignore
+          retention-days: 14
+      # sheet-shots: what the pages of the sheets looked like
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always() && matrix.hosted && matrix.steps == ''
+        with:
+          name: sheet-shots-${{ matrix.name }}
+          path: "TESTS/sheets/out/**/*.png"
           if-no-files-found: ignore
           retention-days: 14
