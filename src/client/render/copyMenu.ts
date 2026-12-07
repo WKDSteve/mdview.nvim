@@ -4,7 +4,7 @@
 // selection, or the whole document, as rich text or as plain text. Shift +
 // right-click keeps the browser's own menu, and so do links, images and fields.
 
-import { buildCopyContent, selectedRange, type CopyContent } from './copyDoc';
+import { buildCopyContent, selectionContent, type CopyContent } from './copyDoc';
 
 export type CopyFormat = 'rich' | 'plain';
 
@@ -99,8 +99,7 @@ export function installCopyMenu(container: HTMLElement, options: CopyMenuOptions
   };
 
   const open = (x?: number, y?: number): void => {
-    const range = selectedRange(container, doc.getSelection());
-    selected = range ? buildCopyContent(container, range) : null;
+    selected = selectionContent(container, doc.getSelection());
     menu.hidden = false;
     button.setAttribute('aria-expanded', 'true');
     menu.classList.toggle('mdview-copy-menu-at-pointer', x !== undefined);
@@ -140,17 +139,24 @@ export function installCopyMenu(container: HTMLElement, options: CopyMenuOptions
     menu.append(item);
   }
 
-  // Ctrl+C and the browser's own "Copy" get the same cleaned content, so a
-  // blurred block or the session token in an image URL never leaves the page.
+  // Ctrl+C, the browser's own "Copy" and dragging a selection out of the page get
+  // the same cleaned content: no blurred block, no image URL with the token.
+  const hand = (data: DataTransfer): boolean => {
+    const content = selectionContent(container, doc.getSelection());
+    if (!content) return false;
+    data.setData('text/html', content.html);
+    data.setData('text/plain', content.text);
+    return true;
+  };
   doc.addEventListener('copy', ev => {
-    if (!ev.clipboardData) return;
-    if (doc.activeElement?.matches('input, textarea, select')) return;
-    const range = selectedRange(container, doc.getSelection());
-    if (!range) return;
-    const content = buildCopyContent(container, range);
-    ev.clipboardData.setData('text/html', content.html);
-    ev.clipboardData.setData('text/plain', content.text);
-    ev.preventDefault();
+    // A text field copies its own text; a focused checkbox has none.
+    if (doc.activeElement?.matches('textarea, input:not([type=checkbox], [type=radio])')) return;
+    if (ev.clipboardData && hand(ev.clipboardData)) ev.preventDefault();
+  });
+  container.addEventListener('dragstart', ev => {
+    if (!ev.dataTransfer || doc.getSelection()?.isCollapsed !== false) return;
+    ev.dataTransfer.clearData();
+    hand(ev.dataTransfer);
   });
 
   // A press must not collapse the selection that is about to be copied.

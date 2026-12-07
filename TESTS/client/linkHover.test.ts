@@ -10,6 +10,24 @@ import {
   installLinkHover,
 } from '../../src/client/render/linkHover';
 
+describe('anchor hover and private blocks', () => {
+  it('shows nothing of a blurred block', () => {
+    vi.useFakeTimers();
+    const root = document.createElement('div');
+    root.innerHTML =
+      '<a href="#kunde">go</a><h1>Kunde</h1><div data-private=""><p>secret</p></div><p>open</p>';
+    document.body.append(root);
+    installLinkHover(root, { key: 'k', token: 't' });
+    root.querySelector('a')!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    vi.advanceTimersByTime(2000);
+    const popup = document.querySelector('.mdview-link-hover')!;
+    expect(popup.textContent).toContain('open');
+    expect(popup.textContent).not.toContain('secret');
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
+});
+
 describe('classifyHref', () => {
   it('classifies in-page anchors', () => {
     expect(classifyHref('#heading')).toBe('anchor');

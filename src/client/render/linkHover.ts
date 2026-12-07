@@ -256,7 +256,13 @@ export function installLinkHover(root: HTMLElement, opts: LinkHoverOptions): () 
         let sib = target.el.nextElementSibling;
         let count = 0;
         while (sib && count < 4 && !/^H[1-6]$/.test(sib.tagName)) {
-          const text = sib.textContent?.trim();
+          // A blurred block stays unread here too (screen sharing).
+          const copy = sib.cloneNode(true) as Element;
+          copy.querySelectorAll('[data-private]:not([data-revealed])').forEach(el => el.remove());
+          const blurred =
+            copy.matches('[data-private]:not([data-revealed])') &&
+            !root.classList.contains('mdview-reveal-all');
+          const text = blurred ? '' : copy.textContent?.trim();
           if (text) {
             parts.push(text);
             count++;

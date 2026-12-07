@@ -41,13 +41,9 @@ const NEEDS_PARTS: Record<string, string> = {
   TR: 'td, th',
 };
 
-/**
- * The selected part of `container`, or null when nothing of it is selected. A
- * selection reaching beyond it (select all) is cut to the document.
- */
-export function selectedRange(container: HTMLElement, selection: Selection | null): Range | null {
-  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
-  const range = selection.getRangeAt(0).cloneRange();
+/** `range` cut to `container`, or null when it does not touch it. */
+function clip(container: HTMLElement, original: Range): Range | null {
+  const range = original.cloneRange();
   if (container.contains(range.commonAncestorContainer)) return range;
   if (!range.intersectsNode(container)) return null;
   if (!container.contains(range.startContainer)) range.setStart(container, 0);
@@ -55,6 +51,28 @@ export function selectedRange(container: HTMLElement, selection: Selection | nul
     range.setEnd(container, container.childNodes.length);
   }
   return range;
+}
+
+/**
+ * The selected parts of `container` as clipboard content, or null when nothing
+ * of it is selected. A selection reaching beyond it (select all) is cut to the
+ * document; Firefox can hold several ranges at once.
+ */
+export function selectionContent(
+  container: HTMLElement,
+  selection: Selection | null,
+): CopyContent | null {
+  if (!selection || selection.isCollapsed) return null;
+  const parts: CopyContent[] = [];
+  for (let i = 0; i < selection.rangeCount; i++) {
+    const range = clip(container, selection.getRangeAt(i));
+    if (range) parts.push(buildCopyContent(container, range));
+  }
+  if (parts.length === 0) return null;
+  return {
+    html: parts.map(p => p.html).join('\n'),
+    text: parts.map(p => p.text).join('\n'),
+  };
 }
 
 function isHidden(el: Element, container: HTMLElement): boolean {
@@ -105,7 +123,8 @@ function cloneContent(container: HTMLElement, range: Range | null): HTMLElement 
     if (node instanceof Element) {
       // A selection inside a blurred block copies nothing of it.
       if (node.hasAttribute('data-private') && isHidden(node, container)) return root;
-      if (KEEP_ANCESTORS.has(node.tagName) && holdsParts(content, node.tagName)) {
+      const partOfLink = node.tagName === 'A' && content.textContent !== node.textContent;
+      if (KEEP_ANCESTORS.has(node.tagName) && !partOfLink && holdsParts(content, node.tagName)) {
         const wrapper = node.cloneNode(false) as Element;
         // A numbered list keeps the number of the first selected item.
         if (node.tagName === 'OL') {
@@ -133,6 +152,10 @@ function clean(root: HTMLElement, container: HTMLElement): void {
   root.querySelectorAll(PAGE_ONLY).forEach(el => el.remove());
   root.querySelectorAll('[data-private]').forEach(el => {
     if (isHidden(el, container)) el.remove();
+  });
+  // A folded block shows its summary only.
+  root.querySelectorAll('details:not([open])').forEach(details => {
+    details.replaceChildren(...Array.from(details.children).filter(c => c.tagName === 'SUMMARY'));
   });
   // Highlighters rebuild code as colored spans; the colors belong to the theme.
   root.querySelectorAll('pre').forEach(pre => {
@@ -188,7 +211,9 @@ const INDENT = '\u0001';
 const PRE = '\u0002';
 
 const BLOCKS = new Set(
-  'ARTICLE BLOCKQUOTE DIV DL FIGURE H1 H2 H3 H4 H5 H6 HR P SECTION TABLE'.split(' '),
+  'ARTICLE BLOCKQUOTE DETAILS DIV DL FIGURE H1 H2 H3 H4 H5 H6 HR P SECTION SUMMARY TABLE'.split(
+    ' ',
+  ),
 );
 
 /** The cleaned content as text, with the line structure the page shows. */
@@ -216,6 +241,9 @@ function toPlainText(root: HTMLElement): string {
       case 'PRE':
         pres.push((node.textContent ?? '').replace(/\n$/, ''));
         return `\n\n${PRE}${pres.length - 1}${PRE}\n\n`;
+      case 'CODE':
+        pres.push(node.textContent ?? '');
+        return `${PRE}${pres.length - 1}${PRE}`;
       case 'A': {
         const label = inner();
         const href = node.getAttribute('href') ?? '';

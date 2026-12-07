@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildCopyContent, selectedRange } from '../../src/client/render/copyDoc';
+import { buildCopyContent, selectionContent } from '../../src/client/render/copyDoc';
 import { installCopyMenu, writeClipboard } from '../../src/client/render/copyMenu';
 
 // The shape the WASM renderer emits: hard line breaks, source-position spans.
@@ -64,7 +64,7 @@ describe('buildCopyContent', () => {
     range.selectNodeContents(container.querySelector('ul')!);
     window.getSelection()!.removeAllRanges();
     window.getSelection()!.addRange(range);
-    const content = buildCopyContent(container, selectedRange(container, window.getSelection()));
+    const content = selectionContent(container, window.getSelection())!;
     expect(content.html.startsWith('<ul>')).toBe(true);
     expect(content.text.startsWith('- a KB')).toBe(true);
     expect(content.text).not.toContain('Plan');
@@ -189,6 +189,63 @@ describe('Ctrl+C', () => {
     installCopyMenu(own, { notify: vi.fn() });
     window.getSelection()!.selectAllChildren(other);
     expect(press().handled).toBe(false);
+  });
+});
+
+describe('second review', () => {
+  it('takes every range of a selection', () => {
+    container.innerHTML = '<p>alpha</p><p>beta</p><p>gamma</p>';
+    const ranges = Array.from(container.querySelectorAll('p'), p => {
+      const range = document.createRange();
+      range.selectNodeContents(p);
+      return range;
+    });
+    const selection = {
+      isCollapsed: false,
+      rangeCount: 2,
+      getRangeAt: (i: number) => ranges[i * 2],
+    } as unknown as Selection;
+    expect(selectionContent(container, selection)!.text).toBe('alpha\ngamma');
+  });
+
+  it('copies part of a link as plain words', () => {
+    container.innerHTML = '<p><a href="https://example.com/abc">example abc</a></p>';
+    const word = container.querySelector('a')!.firstChild!;
+    const range = document.createRange();
+    range.setStart(word, 8);
+    range.setEnd(word, 11);
+    expect(buildCopyContent(container, range).text).toBe('abc');
+  });
+
+  it('keeps the spaces of inline code and skips folded content', () => {
+    container.innerHTML =
+      '<p>run <code>grep "a  b"</code></p><details><summary>more</summary>folded</details>';
+    expect(buildCopyContent(container, null).text).toBe('run grep "a  b"\n\nmore');
+  });
+
+  it('handles Ctrl+C with a focused checkbox, and a dragged selection', () => {
+    const own = document.createElement('div');
+    own.innerHTML = '<p><input type="checkbox"> ok <img src="/asset?token=T" alt="pic"></p>';
+    document.body.replaceChildren(own);
+    installCopyMenu(own, { notify: vi.fn() });
+    own.querySelector('input')!.focus();
+    window.getSelection()!.selectAllChildren(own);
+    for (const [type, key] of [
+      ['copy', 'clipboardData'],
+      ['dragstart', 'dataTransfer'],
+    ]) {
+      const data: Record<string, string> = {};
+      const ev = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(ev, {
+        [key]: {
+          clearData: () => {},
+          setData: (kind: string, value: string) => (data[kind] = value),
+        },
+      });
+      own.firstElementChild!.dispatchEvent(ev);
+      expect(data['text/html']).toContain('pic');
+      expect(data['text/html']).not.toContain('token');
+    }
   });
 });
 
