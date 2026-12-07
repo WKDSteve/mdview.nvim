@@ -123,7 +123,7 @@ local function refusal(err)
   if detail:find("404 page not found", 1, true) then
     return "old_relay",
       "[mdview] keycast: this relay is older than the /keys route, the overlay stays empty. "
-        .. "Set dev.binary_path to a current build until the next release"
+        .. "Raise install.version (or drop your own pin), or set dev.binary_path to a current build"
   end
   return "failed", ("[mdview] keycast: the relay did not take the keys (%s)"):format(detail)
 end

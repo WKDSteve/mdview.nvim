@@ -72,7 +72,7 @@ active buffer. Details: [Preview](docs/FEATURES/PREVIEW.md#two-way-sync).
 > read back. On by default and a no-op without spotlight.nvim; independent of
 > spotlight.nvim's own persistence, so **if a shared screen or a tab left open must
 > not show what you marked, switch it off** with `browser.spotlight_sync = false`
-> or `:MDView spotlight off`. It needs a relay v0.4.0 or newer (see
+> or `:MDView spotlight off` (see
 > [Preview](docs/FEATURES/PREVIEW.md#spotlight-mirror)).
 >
 > **[language.nvim](https://github.com/WKDSteve/language.nvim)** —

@@ -143,7 +143,7 @@ Defaults: >lua
     open_preview_tab = false, -- :MDView start opens an nvim tab, not a browser
 
     shared_relay = {          -- one relay + one tab for all nvim instances
-      enabled        = false, -- opt-in; needs a relay newer than v0.4.3
+      enabled        = false, -- opt-in
       heartbeat_ms   = 2000,  -- how often an instance reports to the relay
       idle_timeout_s = 30,    -- silent this long = gone; none left = relay ends
     },
@@ -291,8 +291,7 @@ shared_relay ~
   the instance whose document the tab shows; with the same file open in two
   instances that is the focused one. |:MDView-stop| and quitting only detach;
   the relay ends, closing the tab, once no instance is attached any more
-  (`idle_timeout_s` without a heartbeat counts as gone). Needs a relay with
-  `--shared` (newer than `v0.4.3`; `dev.binary_path`). Details in
+  (`idle_timeout_s` without a heartbeat counts as gone). Details in
   docs/FEATURES/SHARED_RELAY.md.
 
 open_preview_tab ~
@@ -463,10 +462,7 @@ browser.spotlight_sync ~
   only" ones are pinned to a buffer position the rendered document has no
   counterpart for. The text is matched literally and case-sensitively (unless
   the spotlight ignores case); a spotlight made from a visual selection matches
-  any substring, one made from a word only between word boundaries. Needs a
-  relay with the `/spotlight` route (v0.4.0+); `install.version` pins one that
-  has it, an older pin needs `dev.binary_path` and `dev.web_root` pointed at a
-  local build.
+  any substring, one made from a word only between word boundaries.
 
 browser.spotlight_max_matches ~
   Most matches painted per spotlight in the preview (default `500`), so a token

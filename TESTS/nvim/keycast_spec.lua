@@ -257,6 +257,12 @@ describe("keycast batches", function()
     vim.wait(500, function()
       return refusals() == 1
     end, 5)
+    for _, m in ipairs(msgs) do
+      if m.msg:find("older than the /keys route", 1, true) then
+        -- the release with the route exists: the way out is the pin, not waiting
+        assert.truthy(m.msg:find("install.version", 1, true))
+      end
+    end
     sub:press("k")
     vim.wait(500, function()
       return #sent == 2
