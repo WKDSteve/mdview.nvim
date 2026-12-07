@@ -104,7 +104,13 @@ function M.claim(port, token, url, done)
     vim.uri_encode(query, "rfc2396")
   )
   local started = uv.now()
+  local state = require("mdview.core.state")
+  local session = state.get_token()
   local function ask()
+    -- Stopped (or restarted) while waiting: nobody wants a tab for it now.
+    if state.get_token() ~= session then
+      return
+    end
     local body = require("mdview.adapter.relay_http").request_sync(port, "POST", target, 500)
     local ok, answer = pcall(vim.json.decode, body or "")
     if ok and type(answer) == "table" then

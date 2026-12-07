@@ -90,6 +90,24 @@ describe("the tab of an ended session", function()
     assert.are.equal(1, #requests)
   end)
 
+  it("is dropped when the session ends while it waits", function()
+    local state = require("mdview.core.state")
+    local previous = state.set_token("new-token")
+    orphan.remember("old-token", PORT)
+    answer = '{"taken":false}'
+    local called = false
+    orphan.claim(PORT, "new-token", URL, function()
+      called = true
+    end)
+    state.set_token(nil)
+    vim.wait(1500, function()
+      return called
+    end, 20)
+    state.set_token(previous)
+    assert.is_false(called)
+    assert.are.equal(1, #requests)
+  end)
+
   it("does nothing when it is switched off", function()
     orphan.remember("old-token", PORT)
     bcfg.defaults.reuse_orphan_tab = false
