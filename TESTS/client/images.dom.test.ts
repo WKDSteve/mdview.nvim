@@ -11,6 +11,7 @@ import {
   type Lightbox,
 } from '../../src/client/render/images';
 import { localImagePath, resolveLocalImages } from '../../src/client/render/localImages';
+import { headingAnchors } from '../../src/client/render/linkHover';
 
 const DOC = 'C:/notes/sub/doc.md';
 
@@ -21,7 +22,7 @@ beforeEach(() => {
   document.body.innerHTML = '';
   container = document.createElement('div');
   document.body.append(container);
-  lightbox = { open: vi.fn(), close: vi.fn() };
+  lightbox = { open: vi.fn(), close: vi.fn(), sync: vi.fn() };
 });
 
 function show(html: string, mode: 'inline' | 'collapsed' | 'off' = 'inline'): void {
@@ -136,6 +137,40 @@ describe('image modes', () => {
     expect(lightbox.open).toHaveBeenCalled();
   });
 
+  it.each([
+    '<p><img data-private="" src="s.png" alt="Secret"></p>',
+    '<p><a data-private="" href="u.md"><img src="s.png" alt="Secret"></a></p>',
+    '<p><a href="u.md"><span data-private=""><img src="s.png" alt="Secret"></span></a></p>',
+    '<div data-private=""><p><img src="s.png" alt="Secret"></p></div>',
+  ])('blurs whatever it adds to a private picture: %s', html => {
+    for (const mode of ['inline', 'collapsed', 'off'] as const) {
+      show(html, mode);
+      container.querySelectorAll('.mdview-img-button, .mdview-img-label').forEach(el => {
+        expect(el.closest('[data-private]'), mode).not.toBeNull();
+        expect(`${el.getAttribute('title')} ${el.getAttribute('aria-label')}`).not.toContain(
+          'Secret',
+        );
+      });
+      button()?.click();
+      expect(lightbox.open).not.toHaveBeenCalled();
+      container.querySelector('img')?.dispatchEvent(new Event('error'));
+      const failed = container.querySelector('.mdview-img-error');
+      if (failed) expect(failed.closest('[data-private]'), mode).not.toBeNull();
+    }
+  });
+
+  it('keeps a file name with # and drops a suffix after the extension', () => {
+    expect(localImagePath('shot#1.png')).toBe('shot#1.png');
+    expect(localImagePath('a.png#gh-dark-mode-only')).toBe('a.png');
+  });
+
+  it('leaves heading anchors as the Markdown has them', () => {
+    for (const mode of ['collapsed', 'off'] as const) {
+      show('<h2 data-sourcepos="1:1-1:9"><img src="l.png" alt="logo"> Title</h2>', mode);
+      expect(headingAnchors(container)[0].slug).toBe('title');
+    }
+  });
+
   it('copies what the page shows as an image, not the controls', () => {
     for (const mode of ['inline', 'collapsed', 'off'] as const) {
       show('<p>x <img src="a.png" alt="shot"> <img src="https://x/y.png" alt="web"></p>', mode);
@@ -172,6 +207,18 @@ describe('lightbox', () => {
       this.open = false;
       this.dispatchEvent(new Event('close'));
     };
+  });
+
+  it('closes when the picture is gone or blurred after a render', () => {
+    const box = createLightbox();
+    const dialog = document.querySelector('dialog') as HTMLDialogElement;
+    container.innerHTML = '<p><img src="a.png"></p>';
+    box.open('a.png', 'a');
+    box.sync(container);
+    expect(dialog.open).toBe(true);
+    container.innerHTML = '<div data-private=""><p><img src="a.png"></p></div>';
+    box.sync(container);
+    expect(dialog.open).toBe(false);
   });
 
   it('opens, zooms to the original size and closes by button or click beside', () => {

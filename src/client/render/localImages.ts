@@ -53,7 +53,8 @@ export function localImagePath(src: string | null | undefined): string | null {
   }
   if (s.startsWith('//') || (isExternalHref(s) && !s.startsWith('/'))) return null;
   // `?raw=true` or `#gh-dark-mode-only` belong to the URL, not to the file name.
-  return decode(s.replace(/[?#].*$/, '')).replace(/\\/g, '/');
+  // Only after the extension: `shot#1.png` is a file name.
+  return decode(s.replace(/(\.(png|jpe?g|gif|webp|bmp|svg))[?#].*$/i, '$1')).replace(/\\/g, '/');
 }
 
 /** True for an <img> src that points at a local file. */

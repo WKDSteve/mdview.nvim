@@ -55,7 +55,7 @@ import {
 } from './render/blockEdit';
 import { initToast, showToast } from './render/toast';
 import { renderSource } from './render/sourceView';
-import { installViewSwitch } from './render/viewSwitch';
+import { installViewSwitch, type ViewSwitch } from './render/viewSwitch';
 import { installCopyMenu } from './render/copyMenu';
 import {
   initOverlays,
@@ -413,6 +413,8 @@ async function boot() {
     });
   };
   let blockEditor: BlockEditor | null = null;
+  // Declared before the block editor, which asks about it as it is installed.
+  let viewSwitch: ViewSwitch | null = null;
   // Keeps the newest scroll ping that arrived while an editor was open (see
   // onClose) and the window in which a scroll event is the echo of a ping.
   const scrollFollower = createScrollFollower({
@@ -452,7 +454,7 @@ async function boot() {
   }
 
   // "Rendered | Source" switch (Alt+Shift+S, :MDView source).
-  const viewSwitch = container
+  viewSwitch = container
     ? installViewSwitch(container, {
         token,
         key,
@@ -622,6 +624,8 @@ async function boot() {
       // Same for the visual-selection mirror: the render wiped its layer, and
       // the selection it draws is still the current one.
       if (selectionEnabled && lastSelection) updateSelection(container, lastSelection);
+      // A picture that is gone or blurred now must not stay up in the lightbox.
+      lightbox.sync(container);
       // Overlays derive from the document (headings, positions) — let them
       // refresh against the new content.
       notifyOverlayRender();
@@ -686,7 +690,7 @@ async function boot() {
       // Reveal/hide all private blocks at once (:MDViewReveal).
       container.classList.toggle('mdview-reveal-all', msg.reveal);
       // A private picture must not stay up in the lightbox once hidden again.
-      if (!msg.reveal) lightbox.close();
+      lightbox.sync(container);
     }
     if (msg.cursorBlink !== undefined) {
       // Applied before the mode below, so a message carrying both places the

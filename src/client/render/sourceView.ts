@@ -47,6 +47,17 @@ export function hiddenLines(lines: string[], ranges: ArrayLike<number>): boolean
     }
     for (let line = first; line <= last; line++) hidden[line] = true;
   }
+  // The renderer knows no block inside an unused footnote or an HTML comment,
+  // yet the source shows it: every private fence in the text hides its content.
+  lines.forEach((text, index) => {
+    const fence = PRIVATE_OPENING.exec(text.replace(/\r$/, ''));
+    if (!fence) return;
+    for (let line = index + 1; line < lines.length; line++) {
+      const closing = FENCE_ONLY.exec(lines[line].replace(/\r$/, ''));
+      if (closing && closing[1].startsWith(fence[1])) break;
+      hidden[line] = true;
+    }
+  });
   return hidden;
 }
 

@@ -55,6 +55,13 @@ describe('renderSource', () => {
     expect(hiddenLines(['```private', 'x', 'y'], [1, 3])).toEqual([false, true, true]);
   });
 
+  it('hides a private fence the renderer does not report', () => {
+    const footnote = ['x', '[^n]: note', '    ```private', '    s', '    ```', 'y'];
+    expect(hiddenLines(footnote, [])).toEqual([false, false, false, true, false, false]);
+    const comment = ['<!--', '~~~~private', 's', '~~~', 't', '~~~~', '-->'];
+    expect(hiddenLines(comment, [])).toEqual([false, false, true, true, true, false, false]);
+  });
+
   it('keeps the line mapping scroll sync and the cursor use', () => {
     showSource();
     expect(pickScrollTarget(container, 8)?.el.textContent).toBe('after');

@@ -49,6 +49,15 @@ export function topLevelBlocks(container: HTMLElement): BlockPos[] {
   return out;
 }
 
+/** The text of a heading without what the page added to it (image controls). */
+export function headingText(el: Element): string {
+  const added = '.mdview-img-button, .mdview-img-label, .mdview-img-error';
+  if (!el.querySelector(added)) return (el.textContent ?? '').trim();
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll(added).forEach(node => node.remove());
+  return (copy.textContent ?? '').trim();
+}
+
 /** The document's heading outline, in order. */
 export function headings(container: HTMLElement): HeadingInfo[] {
   const out: HeadingInfo[] = [];
@@ -58,7 +67,7 @@ export function headings(container: HTMLElement): HeadingInfo[] {
       el: b.el,
       line: b.startLine,
       level: b.headingLevel,
-      text: (b.el.textContent ?? '').trim(),
+      text: headingText(b.el),
       index: out.length,
     });
   }

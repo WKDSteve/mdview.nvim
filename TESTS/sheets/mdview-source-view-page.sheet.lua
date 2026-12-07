@@ -122,5 +122,13 @@ return {
     },
     { on = "editor", keys = ":MDView source toggle<CR>" },
     { on = "page", wait = "!" .. SOURCE, timeout = 10000 },
+    { on = "editor", keys = ":MDView edit on<CR>" },
+    {
+      on = "page",
+      wait = "document.getElementById('mdview-root').classList.contains('mdview-edit')",
+      timeout = 10000,
+    },
+    { on = "page", open = "${link}", note = "a tab with block editing on boots" },
+    { on = "page", wait = "!!document.querySelector('h2')", timeout = 15000 },
   },
 }

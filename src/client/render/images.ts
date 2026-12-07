@@ -60,19 +60,20 @@ export function writeImageMode(
   }
 }
 
-/** Whether `el` sits in a private block that is still blurred. */
+/** Whether `el` is, or sits in, private content that is still blurred. */
 function isBlurred(el: Element, container: HTMLElement): boolean {
-  const block = el.closest('[data-private]');
-  return (
-    block !== null &&
-    !block.hasAttribute('data-revealed') &&
-    !container.classList.contains('mdview-reveal-all')
-  );
+  if (container.classList.contains('mdview-reveal-all')) return false;
+  for (let at: Element | null = el; at && at !== container; at = at.parentElement) {
+    if (at.hasAttribute('data-private') && !at.hasAttribute('data-revealed')) return true;
+  }
+  return false;
 }
 
 export interface Lightbox {
   open(src: string, alt: string): void;
   close(): void;
+  /** Close unless `container` still shows the open picture, unblurred. */
+  sync(container: HTMLElement): void;
 }
 
 /** The one dialog the images of the page open in. */
@@ -124,6 +125,16 @@ export function createLightbox(doc: Document = document): Lightbox {
       if (!dialog.open) dialog.showModal();
     },
     close,
+    sync(container) {
+      if (!dialog.open) return;
+      const src = picture.getAttribute('src');
+      const shown = Array.from(container.querySelectorAll('img')).some(
+        img =>
+          (img.getAttribute('src') === src || img.getAttribute(PARKED_ATTR) === src) &&
+          !isBlurred(img, container),
+      );
+      if (!shown) close();
+    },
   };
 }
 
@@ -172,6 +183,14 @@ export function applyImages(container: HTMLElement, mode: ImageMode, lightbox: L
     host.before(box);
     box.append(host);
 
+    // `data-private` may sit on the picture or its link instead of around it:
+    // whatever is added here (label, message, button) must be blurred too.
+    const secret = img.closest('[data-private]') !== null;
+    const shield = (el: HTMLElement): void => {
+      if (secret && !el.parentElement?.closest('[data-private]')) el.dataset.private = '';
+    };
+    shield(box);
+
     const fail = (reason: string): void => {
       box.querySelectorAll(GENERATED).forEach(el => el.remove());
       img.hidden = true;
@@ -187,6 +206,9 @@ export function applyImages(container: HTMLElement, mode: ImageMode, lightbox: L
     }
     if (src === null) return;
 
+    // A tooltip is not blurred: a private picture is not named in one.
+    const named = secret ? 'image' : alt;
+
     const opener = (label: string, name: string): HTMLButtonElement => {
       const el = doc.createElement('button');
       el.type = 'button';
@@ -196,7 +218,7 @@ export function applyImages(container: HTMLElement, mode: ImageMode, lightbox: L
       el.setAttribute('aria-label', name);
       el.addEventListener('click', ev => {
         // Blurred: let the click reach the private block, which reveals it.
-        if (isBlurred(el, container)) return;
+        if (isBlurred(el, container) || isBlurred(img, container)) return;
         ev.preventDefault();
         ev.stopPropagation(); // neither the link nor the block editor
         lightbox.open(src, alt);
@@ -208,11 +230,12 @@ export function applyImages(container: HTMLElement, mode: ImageMode, lightbox: L
       const outer = box.closest('a');
       if (outer) outer.after(el);
       else box.append(el);
+      shield(el);
     };
 
     if (mode === 'inline') {
       img.addEventListener('error', () => fail('not found'), { once: true });
-      addButton(opener('⤢', `Enlarge ${alt}`));
+      addButton(opener('⤢', `Enlarge ${named}`));
       return;
     }
 
@@ -226,9 +249,9 @@ export function applyImages(container: HTMLElement, mode: ImageMode, lightbox: L
     if (link) {
       // The label stays the link; the symbol next to it opens the picture.
       box.append(span('mdview-img-label', alt));
-      addButton(opener('🖼', `Show ${alt}`));
+      addButton(opener('🖼', `Show ${named}`));
     } else {
-      addButton(opener(`🖼 ${alt}`, `Show ${alt}`));
+      addButton(opener(`🖼 ${alt}`, `Show ${named}`));
     }
   });
 }

@@ -24,6 +24,7 @@
 // is inserted as textContent, never innerHTML: /preview returns file
 // contents, which are not trusted markup.
 
+import { headingText } from './docModel';
 import { isExternalHref } from './externalLinks';
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i;
@@ -86,7 +87,7 @@ export function headingAnchors(root: HTMLElement): HeadingAnchor[] {
   const out: HeadingAnchor[] = [];
   const seen = new Map<string, number>();
   for (const el of Array.from(root.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6'))) {
-    const text = (el.textContent ?? '').trim();
+    const text = headingText(el);
     const slug = slugify(text);
     if (slug === '') continue;
     const count = seen.get(slug) ?? 0;

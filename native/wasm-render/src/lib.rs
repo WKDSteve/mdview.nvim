@@ -369,17 +369,34 @@ pub fn private_line_ranges(input: &str) -> Vec<u32> {
     let replaced = replace_front_matter(input);
     let root = parse_document(&arena, &replaced, &options);
     let last = input.lines().count() as u32;
+    // comrak also ends a line at a lone CR, the source view only at LF:
+    // `lf_line[n]` is the LF line comrak's line n+1 is part of.
+    let bytes = input.as_bytes();
+    let mut lf_line = vec![1u32];
+    let mut current = 1u32;
+    for (i, &byte) in bytes.iter().enumerate() {
+        if byte == b'\n' {
+            current += 1;
+            lf_line.push(current);
+        } else if byte == b'\r' && bytes.get(i + 1) != Some(&b'\n') {
+            lf_line.push(current);
+        }
+    }
+    let to_lf = |line: usize| -> u32 {
+        let index = line.saturating_sub(1).min(lf_line.len() - 1);
+        lf_line[index]
+    };
     let mut out = Vec::new();
     for node in root.descendants() {
         let data = node.data.borrow();
         let line = data.sourcepos.start.line;
         match data.value {
             NodeValue::CodeBlock(ref cb) if cb.info.trim() == "private" => {
-                out.push(line as u32);
-                out.push(data.sourcepos.end.line as u32);
+                out.push(to_lf(line));
+                out.push(to_lf(data.sourcepos.end.line));
             }
             NodeValue::HtmlBlock(ref html) if mentions_private(&html.literal) => {
-                out.push(line as u32);
+                out.push(to_lf(line));
                 out.push(last);
             }
             NodeValue::HtmlInline(ref html) if mentions_private(html) => {
@@ -389,7 +406,7 @@ pub fn private_line_ranges(input: &str) -> Vec<u32> {
                     .skip(1)
                     .find(|a| a.data.borrow().value.block());
                 let start = block.map_or(1, |b| b.data.borrow().sourcepos.start.line);
-                out.push(start as u32);
+                out.push(to_lf(start));
                 out.push(last);
             }
             _ => {}
@@ -459,6 +476,12 @@ two
             ),
             vec![1, 3]
         );
+    }
+
+    #[test]
+    fn a_lone_cr_does_not_shift_the_lines() {
+        let src = "a\rb\rc\rd\n\n```private\nSECRET\n```\n\nx\n";
+        assert_eq!(private_line_ranges(src), vec![3, 5]);
     }
 
     #[test]
