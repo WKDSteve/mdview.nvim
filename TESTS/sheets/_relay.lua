@@ -62,7 +62,7 @@ function M.free_port()
   error("no free port of 127.0.0.1 between 20000 and 39999")
 end
 
----@param opts? { experimental?: table, shared?: boolean, idle_timeout_s?: integer, browser?: table }
+---@param opts? { experimental?: table, shared?: boolean, idle_timeout_s?: integer, browser?: table, web_root?: string }
 ---@return boolean
 function M.setup(opts)
   opts = opts or {}
@@ -95,7 +95,8 @@ function M.setup(opts)
   require("mdview").setup({
     deps_popup = false,
     server_port = _G.port,
-    dev = { web_root = web },
+    -- `web_root`: the client bundle of this checkout, for a sheet with a real page (mdview-cursor-band-page)
+    dev = { web_root = opts.web_root or web },
     browser = vim.tbl_extend("force", {
       highlighter = "hljs",
       focus = "nvim",
