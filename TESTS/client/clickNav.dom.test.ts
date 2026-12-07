@@ -6,7 +6,7 @@
 // external links, anchors and modifier-clicks are left to the browser.
 
 import { describe, it, expect, vi } from 'vitest';
-import { installClickNav } from '../../src/client/render/clickNav';
+import { installClickNav, parseLinkClick } from '../../src/client/render/clickNav';
 
 function setup(html: string) {
   const root = document.createElement('div');
@@ -30,7 +30,7 @@ describe('installClickNav (real DOM)', () => {
     const { root, send } = setup('<p><a href="./docs/PoC.md" rel="noopener noreferrer">testlink</a></p>');
     const ev = clickFirstLink(root);
     expect(ev.defaultPrevented).toBe(true);
-    expect(send).toHaveBeenCalledWith('./docs/PoC.md');
+    expect(send).toHaveBeenCalledWith('./docs/PoC.md', 'same');
   });
 
   it('intercepts when the click lands on a child of the anchor', () => {
@@ -39,7 +39,7 @@ describe('installClickNav (real DOM)', () => {
     const ev = new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
     code.dispatchEvent(ev);
     expect(ev.defaultPrevented).toBe(true);
-    expect(send).toHaveBeenCalledWith('sub/x.md');
+    expect(send).toHaveBeenCalledWith('sub/x.md', 'same');
   });
 
   it('leaves external links to the browser', () => {
@@ -49,10 +49,43 @@ describe('installClickNav (real DOM)', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('leaves ctrl/meta-clicks alone (open in new tab)', () => {
+  it('asks for a tab of its own on a ctrl or meta click', () => {
+    for (const mod of [{ ctrlKey: true }, { metaKey: true }]) {
+      const { root, send } = setup('<a href="other.md">x</a>');
+      const ev = clickFirstLink(root, mod);
+      expect(ev.defaultPrevented).toBe(true);
+      expect(send).toHaveBeenCalledWith('other.md', 'new');
+    }
+  });
+
+  it('asks for a tab of its own on a middle click', () => {
     const { root, send } = setup('<a href="other.md">x</a>');
-    const ev = clickFirstLink(root, { ctrlKey: true });
-    expect(ev.defaultPrevented).toBe(false);
+    const ev = new window.MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 });
+    root.querySelector('a')!.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(send).toHaveBeenCalledWith('other.md', 'new');
+  });
+
+  it('swaps the two with link_click = new_tab', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<a href="other.md">x</a>';
+    const send = vi.fn();
+    installClickNav(root, send, parseLinkClick('new_tab'));
+    clickFirstLink(root);
+    clickFirstLink(root, { ctrlKey: true });
+    expect(send.mock.calls).toEqual([
+      ['other.md', 'new'],
+      ['other.md', 'same'],
+    ]);
+  });
+
+  it('leaves shift, alt and right clicks to the browser', () => {
+    const { root, send } = setup('<a href="other.md">x</a>');
+    clickFirstLink(root, { shiftKey: true });
+    clickFirstLink(root, { altKey: true });
+    const right = new window.MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 2 });
+    root.querySelector('a')!.dispatchEvent(right);
+    expect(right.defaultPrevented).toBe(false);
     expect(send).not.toHaveBeenCalled();
   });
 });

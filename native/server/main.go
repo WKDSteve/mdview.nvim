@@ -841,7 +841,11 @@ func handleNav(queue *relay.NavQueue, token string) http.HandlerFunc {
 				http.Error(w, "missing href", http.StatusBadRequest)
 				return
 			}
-			queue.Push(relay.NavRequest{Key: key, Href: href})
+			nav := relay.NavRequest{Key: key, Href: href}
+			if r.URL.Query().Get("intent") == "new" {
+				nav.Intent = "new"
+			}
+			queue.Push(nav)
 			w.WriteHeader(http.StatusNoContent)
 		default:
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)

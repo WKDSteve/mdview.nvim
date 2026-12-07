@@ -29,3 +29,11 @@ func TestNavQueue_DropsOldestAtCapacity(t *testing.T) {
 		t.Fatalf("expected queue capped at %d, got %d", maxNavQueue, got)
 	}
 }
+
+func TestNavQueueKeepsTheIntent(t *testing.T) {
+	q := NewNavQueue()
+	q.Push(NavRequest{Key: "/doc/a.md", Href: "b.md", Intent: "new"})
+	if got := q.Drain(); len(got) != 1 || got[0].Intent != "new" {
+		t.Fatalf("intent lost: %+v", got)
+	}
+}

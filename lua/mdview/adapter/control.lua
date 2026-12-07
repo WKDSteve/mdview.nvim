@@ -10,6 +10,23 @@ local target_key = require("mdview.helper.target_key")
 
 local M = {}
 
+-- Controls that are about how the preview looks, not about the document under
+-- the cursor: the tabs of their own (core/side_tabs) follow them.
+local SIDE_FIELDS =
+  { zoom = true, editBlocks = true, blankLines = true, images = true, overlay = true, overlays = true }
+
+---@internal
+---@param fields table
+---@return boolean
+local function for_side_tabs(fields)
+  for name in pairs(fields) do
+    if not SIDE_FIELDS[name] then
+      return false
+    end
+  end
+  return true
+end
+
 --- Send a live control update to the open preview tab.
 --- No-op when no session is running or no target room can be resolved.
 ---@param fields table # e.g. { cursor = "caret" } or { zoom = 1.2 }
@@ -31,6 +48,13 @@ function M.send(fields, room)
     return false
   end
   ws_client.send_control(key, json)
+  if not (type(room) == "string" and room ~= "") and for_side_tabs(fields) then
+    for _, side in ipairs(require("mdview.core.side_tabs").rooms()) do
+      if side ~= key then
+        ws_client.send_control(side, json)
+      end
+    end
+  end
   -- The tabs of other display languages follow the controls of the preview (zoom, cursor, overlays); the badge of the
   -- display language belongs to one room and is not repeated.
   if fields.displayLang == nil then

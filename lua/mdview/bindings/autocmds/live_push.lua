@@ -96,18 +96,10 @@ M._cancel_pending = cancel_pending -- exposed for teardown (bindings/autocmds/in
 -- ws_client.send_content. Pass { full = true } to force a full snapshot (e.g.
 -- on save or when seeding a freshly opened tab).
 ---@param bufnr integer
----@param opts { full?: boolean, reason?: string, room?: string, explicit?: boolean }|nil # explicit: an `open` of a generated view asked for this push, so the background guard does not hold it back; room: push to this room instead of the current one; reason: "edit"|"save"|"switch"|"enable"|"refresh" (for the display transform)
+---@param opts { full?: boolean, reason?: string, room?: string, explicit?: boolean, side?: boolean }|nil # side: `room` is a tab of its own (core/side_tabs), which a pin does not hold back; explicit: an `open` of a generated view asked for this push, so the background guard does not hold it back; room: push to this room instead of the current one; reason: "edit"|"save"|"switch"|"enable"|"refresh" (for the display transform)
 function M.push_buffer_changes(bufnr, opts)
   if not previewable.is(bufnr) then
     log.debug("skipping buffer, not previewable", nil, "livepush", true)
-    return
-  end
-
-  -- The preview is pinned to a different document (:MDView pin): this
-  -- buffer's content would land in the pinned tab's room and replace what it
-  -- is holding, which is the one thing a pin exists to prevent.
-  if pin.blocks(bufnr) then
-    log.debug("skipping buffer, preview pinned to " .. tostring(pin.get()), nil, "livepush", true)
     return
   end
 
@@ -133,6 +125,27 @@ function M.push_buffer_changes(bufnr, opts)
   -- `opts.room`: bring a tab of another room up to date (a write-back request of
   -- an older tab, see inbound_poll), instead of the room Neovim feeds now.
   local target = opts and opts.room or target_key.resolve(bufnr) or path
+
+  -- Tabs of their own for this document get it too, whatever the main tab does.
+  if not (opts and opts.room) then
+    for _, room in ipairs(require("mdview.core.side_tabs").rooms_for(path)) do
+      if room ~= target then
+        M.push_buffer_changes(
+          bufnr,
+          { room = room, side = true, full = opts and opts.full, reason = opts and opts.reason }
+        )
+      end
+    end
+  end
+
+  -- The preview is pinned to a different document (:MDView pin): this
+  -- buffer's content would land in the pinned tab's room and replace what it
+  -- is holding, which is the one thing a pin exists to prevent.
+  local side = opts and opts.side == true or require("mdview.core.side_tabs").is_side(target)
+  if not side and pin.blocks(bufnr) then
+    log.debug("skipping buffer, preview pinned to " .. tostring(pin.get()), nil, "livepush", true)
+    return
+  end
 
   -- A generated view in the background (its owner refreshed it while the person
   -- works elsewhere) must not take the tab of "reuse" away from the document it
@@ -162,7 +175,7 @@ function M.push_buffer_changes(bufnr, opts)
     -- The answer of a transform comes later (even the first text: language.nvim
     -- never calls back before it has returned) and can land after the buffer is
     -- gone or the preview was pinned to another document meanwhile.
-    if not api.nvim_buf_is_valid(bufnr) or pin.blocks(bufnr) then
+    if not api.nvim_buf_is_valid(bufnr) or (not side and pin.blocks(bufnr)) then
       return
     end
     ws_client.send_content(target, lines, { full = full })
@@ -197,6 +210,7 @@ end
 function M.attach(group)
   log.debug("setting up live push autocmds", nil, "livepush", true)
   M._last_doc = {} -- fresh session: re-announce the document on the first push
+  require("mdview.core.side_tabs").reset()
   cancel_pending()
 
   ---@internal

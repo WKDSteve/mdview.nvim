@@ -10,6 +10,8 @@ import "sync"
 type NavRequest struct {
 	Key  string `json:"key"`
 	Href string `json:"href"`
+	// Intent is "new" when the target should open in a preview tab of its own.
+	Intent string `json:"intent,omitempty"`
 }
 
 // NavQueue is a tiny thread-safe FIFO of pending navigation requests. The

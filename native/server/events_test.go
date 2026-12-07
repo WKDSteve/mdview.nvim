@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/WKDSteve/mdview.nvim/native/server/internal/relay"
@@ -52,5 +53,21 @@ func TestEventsDrainsEveryQueueOnce(t *testing.T) {
 	}
 	if second.Nav != nil || second.Toggle != nil || second.Scrollback != nil {
 		t.Fatalf("the queues were not emptied: %+v", second)
+	}
+}
+
+func TestNavTakesOnlyTheNewIntent(t *testing.T) {
+	queue := relay.NewNavQueue()
+	handler := handleNav(queue, "tok")
+	for _, url := range []string{"/nav?token=tok&key=k&intent=new", "/nav?token=tok&key=k&intent=bogus"} {
+		rec := httptest.NewRecorder()
+		handler(rec, httptest.NewRequest(http.MethodPost, url, strings.NewReader("b.md")))
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("%s: %d", url, rec.Code)
+		}
+	}
+	got := queue.Drain()
+	if len(got) != 2 || got[0].Intent != "new" || got[1].Intent != "" {
+		t.Fatalf("unexpected queue: %+v", got)
 	}
 }

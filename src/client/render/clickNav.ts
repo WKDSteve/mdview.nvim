@@ -28,30 +28,40 @@ export function navTargetFromHref(href: string | null | undefined): string | nul
   return clean === '' ? null : clean;
 }
 
+/** Where a link goes: this tab, or a preview tab of its own. */
+export type LinkIntent = 'same' | 'new';
+
+/** `browser.link_click` (?linkclick=): which of the two a plain click does. */
+export type LinkClick = 'same_tab' | 'new_tab';
+
+export function parseLinkClick(value: string | null | undefined): LinkClick {
+  return value === 'new_tab' ? 'new_tab' : 'same_tab';
+}
+
 /**
- * Install a delegated click handler on `root` that intercepts relative-link
- * clicks and calls `send(target)` with the resolved href, preventing the
- * browser's own navigation. Non-navigable links are left untouched.
+ * Install delegated handlers on `root` that intercept clicks on relative links
+ * and call `send(target, intent)`, preventing the browser's own navigation.
+ * A Ctrl/Cmd or middle click does the other of what a plain click does
+ * (`linkClick`). Shift and Alt clicks and non-navigable links are left alone.
  */
-export function installClickNav(root: HTMLElement, send: (target: string) => void): void {
-  root.addEventListener('click', (ev: MouseEvent) => {
-    // Respect modifier-clicks (open in new tab, etc.) — leave those alone.
-    if (
-      ev.defaultPrevented ||
-      ev.button !== 0 ||
-      ev.metaKey ||
-      ev.ctrlKey ||
-      ev.shiftKey ||
-      ev.altKey
-    ) {
-      return;
-    }
+export function installClickNav(
+  root: HTMLElement,
+  send: (target: string, intent: LinkIntent) => void,
+  linkClick: LinkClick = 'same_tab',
+): void {
+  const handle = (ev: MouseEvent): void => {
+    if (ev.defaultPrevented || ev.shiftKey || ev.altKey) return;
+    // "click" is the primary button; the middle one arrives as "auxclick".
+    if (ev.button !== (ev.type === 'auxclick' ? 1 : 0)) return;
     const el = ev.target as Element | null;
     const anchor = el?.closest?.('a') as HTMLAnchorElement | null;
     if (!anchor) return;
     const target = navTargetFromHref(anchor.getAttribute('href'));
     if (target === null) return;
     ev.preventDefault();
-    send(target);
-  });
+    const modified = ev.button === 1 || ev.ctrlKey || ev.metaKey;
+    send(target, modified !== (linkClick === 'new_tab') ? 'new' : 'same');
+  };
+  root.addEventListener('click', handle);
+  root.addEventListener('auxclick', handle);
 }

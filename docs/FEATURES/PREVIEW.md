@@ -441,8 +441,9 @@ there's no web server behind those paths — it instead sends the href to
 Neovim via the relay's `/nav` queue (polled while a session is active), and
 Neovim opens the target document, which flows back into the preview through
 the normal push path. External links, in-page anchors, and absolute or
-protocol-relative paths are left to the browser untouched; modifier-clicks
-(open in new tab, etc.) are also left alone.
+protocol-relative paths are left to the browser untouched, as are Shift and Alt
+clicks. Ctrl/Cmd and middle click open the target in a
+[tab of its own](#several-tabs).
 
 **In-page anchors jump in the preview.** A click on `[Setup](#setup)` (a table
 of contents, say) scrolls the preview to that heading. The rendered headings
@@ -454,6 +455,30 @@ changed. Module: `src/client/render/anchorJump.ts`.
 
 - **Module:** `src/client/render/clickNav.ts`, `native/server/internal/relay/nav.go`
 - **Config:** `experimental.click_navigate` (default `true` — the one `experimental.*` flag on by default)
+
+## Several tabs
+
+Ctrl/Cmd click or middle click on a relative link opens the target in a
+preview tab of its own (`browser.link_click = "new_tab"` swaps the two). The
+editor keeps its window and buffer; the target is loaded as a listed buffer.
+
+- Such a tab keeps its document: it gets every edit of it, while the main tab
+  goes on following the active buffer. A plain click on a link inside it
+  navigates that tab only.
+- A document that already has a tab gets the current text instead of a second
+  tab (a browser does not let a page be brought to the front from outside).
+- All tabs are editable alike (checkboxes, text fields, and block editing while
+  `:MDView edit` is on). A change goes into the buffer of **that tab's**
+  document, loading it again if you closed it, and is saved like any
+  write-back.
+- Zoom, images, blank lines, overlays and `:MDView edit` reach every tab; the
+  cursor marker, scrolling and selection follow the main tab only. A
+  [pin](#document-pinning) holds the main tab, not these.
+- Needs a relay and client of the same release or newer (see
+  [installation](../installation.md#features-and-the-release-they-need)); an
+  older one follows the link in the same tab.
+
+- **Module:** `lua/mdview/core/side_tabs.lua`, `src/client/render/clickNav.ts`
 
 ## Task-list checkbox sync
 

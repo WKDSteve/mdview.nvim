@@ -14,7 +14,7 @@ import { createTransport } from './transport/transportFactory';
 import { DiffDoc, isEnvelope } from './render/diffDoc';
 import { isMarkdownPath, needsRerenderAfterDocChange, shownPath } from './render/fileKind';
 import { renderPlainText } from './render/plainText';
-import { installClickNav } from './render/clickNav';
+import { installClickNav, parseLinkClick, type LinkIntent } from './render/clickNav';
 import { pickScrollTarget, fractionInBlock, hasSourcepos } from './render/scrollSync';
 import { markExternalLinks, parseExternalLinkMode } from './render/externalLinks';
 import { resolveLocalImages } from './render/localImages';
@@ -324,9 +324,10 @@ async function boot() {
   // POST a document path to Neovim's /nav bridge (used by click-to-navigate and
   // by Back/Forward). Neovim resolves relative paths against the source doc and
   // opens absolute paths directly.
-  const navigateTo = (target: string): void => {
+  const navigateTo = (target: string, intent: LinkIntent = 'same'): void => {
+    const extra = intent === 'new' ? '&intent=new' : '';
     try {
-      void fetch(`/nav?token=${encodeURIComponent(token)}&key=${encodeURIComponent(key)}`, {
+      void fetch(`/nav?token=${encodeURIComponent(token)}&key=${encodeURIComponent(key)}${extra}`, {
         method: 'POST',
         body: target,
         keepalive: true,
@@ -340,10 +341,14 @@ async function boot() {
   // (the Lua side adds ?nav=1 when experimental.click_navigate is on). Neovim
   // opens the target document, which flows back into this tab via the push path.
   if (container && params.get('nav') === '1') {
-    installClickNav(container, (target: string) => {
-      clientLog(`nav: ${target}`);
-      navigateTo(target);
-    });
+    installClickNav(
+      container,
+      (target: string, intent: LinkIntent) => {
+        clientLog(`nav (${intent}): ${target}`);
+        navigateTo(target, intent);
+      },
+      parseLinkClick(params.get('linkclick')),
+    );
   }
 
   // Task-list checkbox sync: ticking a `- [ ]` in the preview POSTs its source

@@ -177,6 +177,10 @@ local function resolve_browser_url(opts)
   -- clicks and POST them to /nav (see experimental.click_navigate).
   if experimental and experimental.click_navigate == true then
     url = url .. "&nav=1"
+    -- which link click opens a tab of its own (client reads ?linkclick=)
+    if browser_defaults.link_click == "new_tab" then
+      url = url .. "&linkclick=new_tab"
+    end
   end
 
   -- opt-in reverse scroll: tells the client to POST its scroll position to

@@ -270,7 +270,14 @@ function M.tab_room()
       return pk
     end
   end
-  return M._tabs[1]
+  -- A tab of its own for one document is not the tab to take over.
+  local side = require("mdview.core.side_tabs")
+  for _, room in ipairs(M._tabs) do
+    if not side.is_side_name(room) then
+      return room
+    end
+  end
+  return nil
 end
 
 --- Take the tab over: push `bufnr` in full into the tab's room and name the

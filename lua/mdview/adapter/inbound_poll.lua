@@ -95,8 +95,9 @@ end
 ---@internal
 ---@param key string
 ---@param href string
+---@param intent string|nil # "new": in a preview tab of its own
 ---@return nil
-local function handle_nav(key, href)
+local function handle_nav(key, href, intent)
   if type(key) ~= "string" or type(href) ~= "string" or href == "" then
     return
   end
@@ -132,7 +133,15 @@ local function handle_nav(key, href)
     notify("[mdview] click-navigate: file not found: " .. target, vim.log.levels.WARN)
     return
   end
-  pcall(vim.cmd.edit, vim.fn.fnameescape(target))
+  local side = require("mdview.core.side_tabs")
+  if intent == "new" then
+    side.open(target, key)
+  elseif side.is_side(key) and (require("mdview.config.browser").defaults.behavior or "reuse") == "reuse" then
+    -- A tab of its own navigates by itself; the editor stays where it is.
+    side.navigate(key, target)
+  else
+    pcall(vim.cmd.edit, vim.fn.fnameescape(target))
+  end
 end
 
 -- ---- reverse scroll (browser -> nvim) --------------------------------------
@@ -188,6 +197,10 @@ local function target_buffer(key, doc)
     return nil, "the document on screen changed; try again"
   end
   local buf = buf_for_key(shown)
+  -- A tab of its own may outlive its buffer: load the document again.
+  if not buf and require("mdview.core.side_tabs").is_side(key) then
+    buf = require("mdview.core.side_tabs").load(shown)
+  end
   if not buf or not vim.api.nvim_buf_is_loaded(buf) then
     return nil, "the document is not loaded"
   end
@@ -381,8 +394,18 @@ end
 ---@return nil
 local function push_result(buf, key)
   local live = require("mdview.bindings.autocmds.live_push")
+  local main = require("mdview.helper.target_key").resolve(buf)
+  local side = require("mdview.core.side_tabs").is_side(key)
+  if side then
+    -- The main tab shows another document: this change is not for it.
+    local shows = main and live.shown_document(main)
+    if shows and shows ~= require("mdview.helper.normalize").path(vim.api.nvim_buf_get_name(buf)) then
+      pcall(live.push_buffer_changes, buf, { full = true, room = key, side = true })
+      return
+    end
+  end
   pcall(live.push_buffer_changes, buf, { full = true })
-  if require("mdview.helper.target_key").resolve(buf) ~= key then
+  if not side and main ~= key then
     pcall(live.push_buffer_changes, buf, { full = true, room = key })
   end
 end
@@ -929,7 +952,7 @@ end
 ---@type table<string, fun(r: table)>
 local apply_entry = {
   nav = function(r)
-    safe("navigation", handle_nav, r.key, r.href)
+    safe("navigation", handle_nav, r.key, r.href, r.intent)
   end,
   toggle = function(r)
     safe("checkbox", handle_toggle, r.key, r.line, r.checked, r.doc, r.expected)
