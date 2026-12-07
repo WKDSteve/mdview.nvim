@@ -7,7 +7,7 @@ return {
   title = ":MDView diagnose during a preview writes the report with the relay's /health answer and opens it",
   engine = "rpc",
   sizes = { { rows = 30, cols = 120 } },
-  fakes = { "mdview-sheet-browser", "cursor", "edit" },
+  fakes = { "mdview-sheet-browser" },
   requires = {
     {
       lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_relay.lua").relay_binary() ~= nil]],

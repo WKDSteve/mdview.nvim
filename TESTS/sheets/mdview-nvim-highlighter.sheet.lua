@@ -17,7 +17,7 @@ return {
   task = "ALL/blaetter-fuer-den-plugin-roadmap-testplan-7-bloecke",
   engine = "rpc",
   sizes = { { rows = 30, cols = 120 } },
-  fakes = { "mdview-sheet-browser", "cursor", "edit" },
+  fakes = { "mdview-sheet-browser" },
   requires = {
     {
       lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_relay.lua").relay_binary() ~= nil]],

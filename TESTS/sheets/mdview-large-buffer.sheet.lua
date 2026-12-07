@@ -9,7 +9,7 @@ return {
   task = "mdview.nvim/abnahme-post-body-ueber-stdin-grosser-puffer-und-idempotente",
   engine = "rpc",
   sizes = { { rows = 30, cols = 120 } },
-  fakes = { "mdview-sheet-browser", "cursor", "edit" },
+  fakes = { "mdview-sheet-browser" },
   requires = {
     {
       lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_relay.lua").relay_binary() ~= nil]],

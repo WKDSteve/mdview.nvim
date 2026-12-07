@@ -9,7 +9,7 @@ return {
   title = ":MDView paragraph on with a tab per document asks the relay for its tabs and switches the highlight on",
   engine = "rpc",
   sizes = { { rows = 30, cols = 120 } },
-  fakes = { "mdview-sheet-browser", "cursor", "edit" },
+  fakes = { "mdview-sheet-browser" },
   requires = {
     {
       lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_relay.lua").relay_binary() ~= nil]],

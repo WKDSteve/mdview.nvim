@@ -14,10 +14,7 @@ return {
   title = ":MDView start previews the buffer through the relay, a ticked checkbox comes back, :MDView stop ends it",
   engine = "rpc",
   sizes = { { rows = 30, cols = 120 } },
-  -- `cursor` and `edit`: on Windows the browser stand-in is a .cmd file, and cmd.exe runs every `&<key>=<value>` of
-  -- the preview URL as a command of its own (`&cursor=caret` started the Cursor editor, `&edit=1` would start
-  -- edit.exe); stand-ins of those names catch them until testing.nvim's stand-in keeps an argument whole.
-  fakes = { "mdview-sheet-browser", "cursor", "edit" },
+  fakes = { "mdview-sheet-browser" },
   requires = {
     {
       lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_relay.lua").relay_binary() ~= nil]],
@@ -39,6 +36,10 @@ return {
       expect = [[table.concat(_G.browser()[1].argv, " "):find("http://localhost:" .. vim.g.mdview_server_port .. "/", 1, true)
         ~= nil]],
       note = "with the URL of the relay's port",
+    },
+    {
+      expect = [[table.concat(_G.browser()[1].argv, " "):find("&cursor=caret", 1, true) ~= nil]],
+      note = "and the URL arrives whole: on Windows the stand-in is a .cmd, and cmd.exe would cut it at every &",
     },
     { keys = "Go- [ ] third task<Esc>", note = "type a third task" },
     { lua = [[_G.t0 = vim.uv.now()]] },
