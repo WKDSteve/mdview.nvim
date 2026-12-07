@@ -868,6 +868,12 @@ pushes a control update over the socket.
   Copying in the source view gives the Markdown itself. Private blocks stay
   blurred there until revealed.
 
+:MDView clickcursor [action]                            *:MDView-clickcursor*
+  A click on text in the preview puts the cursor there (`on`|`off`|`toggle`,
+  no argument toggles; `browser.click_sets_cursor`, off by default). Links,
+  checkboxes, fields and private blocks keep their own click, and while block
+  editing is on a click edits the block.
+
 :MDView lang [code]                                          *:MDView-lang*
   Shows the preview in another language than the buffer. `<code>` (`en`, `fr`,
   ... tab completed) switches it on, `off` restores the original at once,

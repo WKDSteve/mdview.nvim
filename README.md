@@ -41,7 +41,7 @@ buffer.**
 | text, live on every change and on save | **click a block and edit its Markdown source** (`:MDView edit`) |
 | scroll position, cursor and visual selection | **tick a task-list checkbox** |
 | spotlight highlights, fence colors, a translated view | **type into a text field** (`<input>` / `<textarea>`) |
-| the document you switch to | scroll, and follow a link, to move Neovim there (opt-in) |
+| the document you switch to | click on text, scroll, or follow a link to move Neovim there (opt-in) |
 
 Edits from the browser are written into the buffer as **one undo step** (`u`
 takes one back), or into the file in standalone mode. They wait while you type

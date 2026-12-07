@@ -68,7 +68,12 @@ In detail in [`PREVIEW.md`](PREVIEW.md).
 - **Zoom**, **pause/resume** of the scroll sync, **overlays** (a floating TOC),
   **breadcrumbs** (the session outline).
 - **Click to navigate** — clicking a relative link opens the file in Neovim
-  instead of navigating the tab away.
+  instead of navigating the tab away; Ctrl/Cmd or middle click opens it in a
+  preview tab of its own (`browser.link_click`).
+- **Click sets the cursor** — a click on text moves the Neovim cursor there;
+  off by default, `:MDView clickcursor`.
+- **Tab reuse** — the next `:MDView start` takes over the tab of the session
+  that ended instead of opening a second one.
 - **Block editing** — click a heading, paragraph, list item, code block or table
   in the preview to edit its source lines; written back to the buffer as one
   undo step (or to the file, standalone). A stale edit is refused. Off by
