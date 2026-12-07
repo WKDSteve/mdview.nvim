@@ -73,6 +73,7 @@ import { createScrollFollower, parseCursorFields } from './render/scrollFollow';
 import { parseControl } from './render/controlMessage';
 import { WRITE_BACK_MESSAGES, postJson, writeBackUrl } from './render/writeBack';
 import { sendToggle } from './render/toggleSend';
+import { waitForSession } from './render/orphan';
 import { highlight, parseHighlighter } from './highlight';
 import init, { render_markdown, private_line_ranges } from './wasm-render/mdview_wasm_render.js';
 
@@ -819,17 +820,40 @@ async function boot() {
     }
   };
 
+  const showSessionNote = (text: string): void => {
+    if (!container) return;
+    const note = document.createElement('p');
+    note.className = 'mdview-session-note';
+    note.setAttribute('role', 'status');
+    note.textContent = text;
+    container.replaceChildren(note);
+  };
+
   transport.onMessage((rawMessage: string) => {
     if (rawMessage.startsWith(CLOSE_MESSAGE_PREFIX)) {
       // Session stopped — close this tab. window.close() only works for
       // script-opened windows in some browsers; if it's blocked, show a note
       // so the tab isn't left silently stale.
-      clientLog('close signal received; closing tab');
-      window.close();
-      if (container) {
-        container.innerHTML =
-          '<p style="opacity:.6">mdview session stopped — you can close this tab.</p>';
+      const stopped = (): void => {
+        showSessionNote('mdview session stopped — you can close this tab.');
+      };
+      // A tab of its own for one linked document is not taken over.
+      if (params.get('reuse') === '0' || /^tab\d*:/.test(key)) {
+        clientLog('close signal received; closing tab');
+        window.close();
+        stopped();
+        return;
       }
+      // The tab stays for the next :MDView start (browser.reuse_orphan_tab).
+      clientLog('close signal received; waiting for the next session');
+      void transport.close();
+      showSessionNote('Waiting for mdview… (:MDView start takes this tab over)');
+      waitForSession({
+        host: location.host,
+        token,
+        onUrl: query => location.replace(`${location.pathname}${query}`),
+        onGiveUp: stopped,
+      });
       return;
     }
 

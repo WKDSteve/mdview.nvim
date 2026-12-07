@@ -440,6 +440,8 @@ function M.detach()
   M.stop_heartbeat()
   local token = require("mdview.core.state").get_token()
   local port = vim.g.mdview_server_port
+  -- The relay may close the tab once nobody is left: remember the session.
+  require("mdview.core.orphan_tab").remember(token, port)
   M._attached = false
   M._owner = false
   M._tabs = {}

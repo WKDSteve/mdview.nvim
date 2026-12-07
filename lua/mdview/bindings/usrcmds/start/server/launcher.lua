@@ -183,6 +183,11 @@ local function resolve_browser_url(opts)
     end
   end
 
+  -- close the tab with the session instead of keeping it for the next one
+  if browser_defaults.reuse_orphan_tab == false then
+    url = url .. "&reuse=0"
+  end
+
   -- opt-in reverse scroll: tells the client to POST its scroll position to
   -- /scrollback (see experimental.reverse_scroll).
   if experimental and experimental.reverse_scroll == true then
@@ -338,34 +343,55 @@ function M.start(opts)
         -- browser_behavior can route later buffers' content here.
         state.set_preview_key(key)
 
-        local opts_table = {
-          open_mode = browser_defaults.open_mode,
-          focus = browser_defaults.focus,
-          browser_cmd = browser_cmd,
-          browser_args = browser_args,
-          -- stop_on_browser_exit only applies in isolated mode: in
-          -- "default" mode the OS opener returns no process handle,
-          -- so on_exit never fires (the tab lives in the user's
-          -- own browser, which mdview doesn't own).
-          on_exit = function(_, code)
-            log.debug(("browser exited with code %s"):format(tostring(code)), nil, "launcher", true)
-            if browser_defaults.open_mode == "isolated" and browser_defaults.stop_on_browser_exit then
-              schedule(function()
-                require("mdview.bindings.usrcmds.stop").stop()
-              end)
-            end
-          end,
-        }
-        local ok2, handle_or_err = pcall(browser_adapter.open, browser_url, opts_table)
-        if ok2 and handle_or_err then
-          state.set_browser(handle_or_err)
-          log.debug("launcher: browser autostart successful", nil, "launcher", true)
-        else
-          notify(
-            ("[mdview.bindings.usrcmds] browser adapter failed: %s"):format(tostring(handle_or_err)),
-            vim.log.levels.WARN
-          )
+        local function open_tab()
+          local opts_table = {
+            open_mode = browser_defaults.open_mode,
+            focus = browser_defaults.focus,
+            browser_cmd = browser_cmd,
+            browser_args = browser_args,
+            -- stop_on_browser_exit only applies in isolated mode: in
+            -- "default" mode the OS opener returns no process handle,
+            -- so on_exit never fires (the tab lives in the user's
+            -- own browser, which mdview doesn't own).
+            on_exit = function(_, code)
+              log.debug(("browser exited with code %s"):format(tostring(code)), nil, "launcher", true)
+              if browser_defaults.open_mode == "isolated" and browser_defaults.stop_on_browser_exit then
+                schedule(function()
+                  require("mdview.bindings.usrcmds.stop").stop()
+                end)
+              end
+            end,
+          }
+          local ok2, handle_or_err = pcall(browser_adapter.open, browser_url, opts_table)
+          if ok2 and handle_or_err then
+            state.set_browser(handle_or_err)
+            log.debug("launcher: browser autostart successful", nil, "launcher", true)
+          else
+            notify(
+              ("[mdview.bindings.usrcmds] browser adapter failed: %s"):format(tostring(handle_or_err)),
+              vim.log.levels.WARN
+            )
+          end
         end
+
+        -- A tab of an ended session may be waiting on this port: it takes this
+        -- preview over, and no second tab is opened.
+        if opts.browser_url then
+          open_tab()
+          return
+        end
+        require("mdview.core.orphan_tab").claim(
+          vim.g.mdview_server_port or 43219,
+          state.get_token() or "",
+          browser_url,
+          function(taken)
+            if taken then
+              notify("[mdview] reusing the open preview tab", vim.log.levels.INFO)
+            else
+              open_tab()
+            end
+          end
+        )
       end
     end)
   end

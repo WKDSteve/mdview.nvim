@@ -480,6 +480,23 @@ editor keeps its window and buffer; the target is loaded as a listed buffer.
 
 - **Module:** `lua/mdview/core/side_tabs.lua`, `src/client/render/clickNav.ts`
 
+## Reusing the tab of an ended session
+
+After `:MDView stop` or quitting Neovim the tab stays and says it is waiting.
+The next `:MDView start`, from this or another Neovim, takes it over: the tab
+shows the new document and no second one opens. With no waiting tab, a new one
+opens as usual (the start waits at most about a second for one).
+
+- The tab finds the new relay only on the **same port**.
+- It waits 30 minutes, then says the session is gone.
+- The new session token is handed only to a tab on the preview's own origin
+  that shows the token of the ended session. Neovim keeps nothing but a SHA-256
+  of that token (`stdpath("state")/mdview/orphan_tabs`).
+- `browser.reuse_orphan_tab = false` closes the tab with the session. Tabs of
+  linked documents close either way.
+
+- **Module:** `lua/mdview/core/orphan_tab.lua`, `native/server/handoff.go`, `src/client/render/orphan.ts`
+
 ## Task-list checkbox sync
 
 Ticking a GFM task-list checkbox (`- [ ]` / `- [x]`) in the preview writes the

@@ -941,6 +941,8 @@ end
 -- (a guess at the default port could close another instance's tabs).
 ---@return nil
 function M.send_close()
+  -- The tab that gets the signal stays, for the next session to take over.
+  require("mdview.core.orphan_tab").remember(require("mdview.core.state").get_token(), vim.g.mdview_server_port)
   local port = vim.g.mdview_server_port
   if type(port) ~= "number" then
     return

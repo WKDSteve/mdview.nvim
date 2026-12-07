@@ -181,6 +181,7 @@ func main() {
 	}, *token))
 	mux.HandleFunc("/clientlog", handleClientLog(*token))
 	mux.HandleFunc("/ws", handleWS(registry, *token, port))
+	mux.HandleFunc("/handoff", handleHandoff(&handoffHub{}, *token, port))
 	mux.HandleFunc("/attach", handleAttach(clients, registry, *token))
 	mux.HandleFunc("/detach", handleDetach(clients, *token))
 	mux.Handle("/", fileServer)

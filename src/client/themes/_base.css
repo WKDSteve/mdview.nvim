@@ -1069,3 +1069,8 @@ body {
     display: none;
   }
 }
+
+/* "session stopped" / "waiting for mdview" */
+.mdview-session-note {
+  opacity: 0.6;
+}
