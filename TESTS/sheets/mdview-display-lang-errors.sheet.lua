@@ -5,6 +5,7 @@
 -- editor says so once:
 -- * DeepL without a key (no `translate.deepl.api_key`, no $DEEPL_API_KEY)
 -- * the `ai` engine with a provider outside ai.nvim's allow-list (a stand-in ai.nvim; nothing is sent to it)
+-- * the `ai` engine without ai.nvim: no silent fallback to another engine
 -- * an engine that breaks off mid-run (TESTS/sheets/fake_translate.mjs abort: half an answer, exit 1)
 -- * a run in flight cancelled by `:MDView lang off`: the original at once, the engine process ended, no late
 --   translation and no error
@@ -127,6 +128,25 @@ return {
       expect = [[_G.said("allow-list", _G.msg_mark) == 1 and _G.ai_calls == 0 and #_G.asked == _G.asked_mark]],
       note = "said once; nothing went to ai.nvim, and no other engine took the text",
     },
+
+    -- the ai engine without ai.nvim
+    {
+      lua = [[package.loaded["ai"], package.loaded["ai.bulk"] = nil, nil
+      package.preload["ai"] = function() error("module 'ai' not found (sheet: ai.nvim absent)") end
+      _G.switch("ai")]],
+    },
+    {
+      wait = [[_G.said("needs ai.nvim", _G.msg_mark) >= 1]],
+      timeout = 20000,
+      note = "without ai.nvim the ai engine says so",
+    },
+    { wait = [[_G.original_since(_G.mark)]], timeout = 20000, note = "the tab shows the original" },
+    { lua = [[vim.wait(1500)]], timeout = 5000, note = "time for a second message, if one came" },
+    {
+      expect = [[_G.said("needs ai.nvim", _G.msg_mark) == 1 and #_G.asked == _G.asked_mark]],
+      note = "said once; no other engine took the text (no silent fallback)",
+    },
+    { lua = [[package.preload["ai"] = nil]] },
 
     -- an engine that breaks off mid-run
     { lua = [[_G.switch("custom", "abort")]] },
