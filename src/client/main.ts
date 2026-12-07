@@ -74,6 +74,7 @@ import { parseControl } from './render/controlMessage';
 import { WRITE_BACK_MESSAGES, postJson, writeBackUrl } from './render/writeBack';
 import { sendToggle } from './render/toggleSend';
 import { waitForSession } from './render/orphan';
+import { installClickCursor } from './render/clickCursor';
 import { highlight, parseHighlighter } from './highlight';
 import init, { render_markdown, private_line_ranges } from './wasm-render/mdview_wasm_render.js';
 
@@ -285,9 +286,19 @@ async function boot() {
   let selectionEnabled = params.get('sel') === '1';
   let lastSelection: SourceSelection | null = null;
 
-  // Both the caret and the selection mirror are placed from the renderer's
-  // inline source-position spans, so either one turns the source map on.
-  let wantSourceMap = cursorModeNeedsSourceMap(cursorMarkerMode) || selectionEnabled;
+  // A click on the text moves the Neovim cursor (?clickcursor= from
+  // browser.click_sets_cursor; :MDView clickcursor toggles it live).
+  let clickCursorEnabled = params.get('clickcursor') === '1';
+
+  // The caret, the selection mirror and click-to-cursor are placed from the
+  // renderer's inline source-position spans, so any of them turns the source
+  // map on.
+  const needsSourceMap = (): boolean =>
+    cursorModeNeedsSourceMap(cursorMarkerMode) || selectionEnabled || clickCursorEnabled;
+  let wantSourceMap = needsSourceMap();
+  // After a click the ping of the moved cursor must not scroll the page away
+  // from the place that was just clicked.
+  let holdScrollUntil = 0;
 
   // Show-all-blank-lines mode (?blanklines=1 from browser.preserve_blank_lines;
   // :MDView blanklines toggles it live). Off (CommonMark default: runs of
@@ -455,6 +466,26 @@ async function boot() {
         // The scroll ping that was skipped (its block had no position) is
         // applied now, so the preview follows Neovim again.
         scrollFollower.catchUp();
+      },
+    });
+  }
+
+  if (container) {
+    container.classList.toggle('mdview-click-cursor', clickCursorEnabled);
+    installClickCursor(container, {
+      // With block editing on, a click opens the block instead.
+      isEnabled: () => clickCursorEnabled && (!editEnabled || viewSwitch?.isSource() === true),
+      send: point => {
+        holdScrollUntil = Date.now() + 800;
+        lastCursorLine = point.line;
+        lastCursorCol = point.col;
+        updateCursorMarker(container, point.line, point.col, cursorMarkerMode);
+        updateCursorParagraph(container, point.line, cursorParagraphEnabled, lastText);
+        void postJson(
+          fetch,
+          writeBackUrl('/cursor', { token, key, doc: currentDocument() }),
+          point,
+        );
       },
     });
   }
@@ -714,7 +745,7 @@ async function boot() {
     if (msg.cursor !== undefined) {
       const mode = parseCursorMarkerMode(msg.cursor);
       cursorMarkerMode = mode;
-      const needSourceMap = cursorModeNeedsSourceMap(mode) || selectionEnabled;
+      const needSourceMap = needsSourceMap();
       if (needSourceMap !== wantSourceMap) {
         // Toggling caret changes whether the renderer must emit source-position
         // spans, so re-render the current document with the new setting.
@@ -783,6 +814,14 @@ async function boot() {
       if (!editEnabled) blockEditor?.cancel();
       blockEditor?.sync();
     }
+    if (msg.clickCursor !== undefined && container) {
+      clickCursorEnabled = msg.clickCursor;
+      container.classList.toggle('mdview-click-cursor', clickCursorEnabled);
+      if (needsSourceMap() !== wantSourceMap) {
+        wantSourceMap = needsSourceMap();
+        renderDocument(currentText());
+      }
+    }
     if (msg.selectionSync !== undefined && container) {
       // `:MDView selection` switching the mirror on/off for this session. The
       // mirror places its rectangles from the renderer's inline source-position
@@ -794,7 +833,7 @@ async function boot() {
         lastSelection = null;
         updateSelection(container, null);
       }
-      const needSourceMap = selectionEnabled || cursorModeNeedsSourceMap(cursorMarkerMode);
+      const needSourceMap = needsSourceMap();
       if (needSourceMap !== wantSourceMap) {
         wantSourceMap = needSourceMap;
         renderDocument(currentText());
@@ -918,7 +957,7 @@ async function boot() {
       const editing = blockEditor?.isEditing() === true;
       // The scrollTop it sets fires a 'scroll' event; the follower suppresses
       // reverse-scroll sends briefly so it doesn't echo back to Neovim.
-      scrollFollower.receive(rawMessage, editing);
+      if (Date.now() >= holdScrollUntil) scrollFollower.receive(rawMessage, editing);
       // The same ping carries the cursor line (and column) — update the marker.
       const cursor = parseCursorFields(rawMessage.slice(SCROLL_MESSAGE_PREFIX.length));
       if (cursor) {

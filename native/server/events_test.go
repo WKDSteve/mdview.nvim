@@ -17,10 +17,19 @@ func TestEventsDrainsEveryQueueOnce(t *testing.T) {
 		field:  relay.NewFieldQueue(),
 		edit:   relay.NewEditQueue(),
 		scroll: relay.NewScrollBox(),
+		cursor: relay.NewCursorBox(),
 	}
 	src.nav.Push(relay.NavRequest{Key: "/a.md", Href: "b.md"})
 	src.toggle.Push(relay.ToggleRequest{Key: "/a.md", Line: 3, Checked: true})
 	src.scroll.Set(relay.ScrollHint{Key: "/a.md", Ratio: 0.5})
+	cursor := handleCursor(src.cursor, "", "tok")
+	for body, want := range map[string]int{`{"line":0,"col":1}`: 400, `{"line":4,"col":2}`: 204} {
+		rec := httptest.NewRecorder()
+		cursor(rec, httptest.NewRequest(http.MethodPost, "/cursor?token=tok&key=/a.md", strings.NewReader(body)))
+		if rec.Code != want {
+			t.Fatalf("cursor %s: %d", body, rec.Code)
+		}
+	}
 	handler := handleEvents(src, "tok")
 
 	get := func(url string) *httptest.ResponseRecorder {
@@ -43,7 +52,8 @@ func TestEventsDrainsEveryQueueOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(first.Nav) != 1 || len(first.Toggle) != 1 || first.Toggle[0].Line != 3 ||
-		first.Scrollback == nil || first.Scrollback.Ratio != 0.5 {
+		first.Scrollback == nil || first.Scrollback.Ratio != 0.5 ||
+		first.Cursor == nil || first.Cursor.Line != 4 || first.Cursor.Col != 2 {
 		t.Fatalf("unexpected answer: %+v", first)
 	}
 
@@ -51,7 +61,7 @@ func TestEventsDrainsEveryQueueOnce(t *testing.T) {
 	if err := json.Unmarshal(get("/events?token=tok").Body.Bytes(), &second); err != nil {
 		t.Fatal(err)
 	}
-	if second.Nav != nil || second.Toggle != nil || second.Scrollback != nil {
+	if second.Nav != nil || second.Toggle != nil || second.Scrollback != nil || second.Cursor != nil {
 		t.Fatalf("the queues were not emptied: %+v", second)
 	}
 }

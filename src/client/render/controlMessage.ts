@@ -26,6 +26,7 @@ export interface ControlMessage {
   /** Non-empty, cut to MAX_NOTICE_LENGTH. */
   notice?: string;
   editBlocks?: boolean;
+  clickCursor?: boolean;
   selectionSync?: boolean;
   /** True when the key is present at all: `false` clears the highlight. */
   hasSelection: boolean;
@@ -80,6 +81,7 @@ export function parseControl(json: string): ControlMessage | null {
     msg.notice = raw.notice.slice(0, MAX_NOTICE_LENGTH);
   }
   if (typeof raw.editBlocks === 'boolean') msg.editBlocks = raw.editBlocks;
+  if (typeof raw.clickCursor === 'boolean') msg.clickCursor = raw.clickCursor;
   if (typeof raw.selectionSync === 'boolean') msg.selectionSync = raw.selectionSync;
   if (msg.hasSelection) msg.selection = raw.selection;
   return msg;

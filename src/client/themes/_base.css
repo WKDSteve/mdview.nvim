@@ -1074,3 +1074,8 @@ body {
 .mdview-session-note {
   opacity: 0.6;
 }
+
+/* Click sets the Neovim cursor: its marker is the only caret on the page. */
+.mdview-click-cursor {
+  caret-color: transparent;
+}

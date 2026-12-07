@@ -6,6 +6,7 @@
 -- which empties these queues at once:
 --   * nav        (experimental.click_navigate)   — clicked links to open
 --   * scrollback (experimental.reverse_scroll)   — browser scroll position
+--   * cursor     (browser.click_sets_cursor)     — where the preview was clicked
 --   * toggle     (sync_checkboxes, default on)   — task-list checkbox ticks
 --   * field      (sync_fields, default on)       — text-field write-back
 --   * edit       (edit_blocks, default off)      — block edits (source lines)
@@ -460,6 +461,71 @@ local function handle_scroll(key, ratio)
   -- Suppress the outgoing ping this cursor move would otherwise trigger.
   require("mdview.bindings.autocmds.scroll_sync").suppress(250)
   pcall(vim.api.nvim_win_set_cursor, win, { line, 0 })
+end
+
+-- ---- click sets the cursor (browser -> nvim) --------------------------------
+
+-- A window of the current tabpage showing `buf`, else any window showing it,
+-- else an ordinary window to show it in.
+---@internal
+---@param buf integer
+---@return integer|nil win
+local function window_for(buf)
+  local function ordinary(w)
+    return vim.api.nvim_win_get_config(w).relative == "" and vim.bo[vim.api.nvim_win_get_buf(w)].buftype == ""
+  end
+  for _, list in ipairs({ vim.api.nvim_tabpage_list_wins(0), vim.api.nvim_list_wins() }) do
+    for _, w in ipairs(list) do
+      if vim.api.nvim_win_get_buf(w) == buf then
+        return w
+      end
+    end
+  end
+  local current = vim.api.nvim_get_current_win()
+  local candidates = vim.list_extend({ current }, vim.api.nvim_tabpage_list_wins(0))
+  for _, w in ipairs(candidates) do
+    if ordinary(w) then
+      if pcall(vim.api.nvim_win_set_buf, w, buf) then
+        return w
+      end
+    end
+  end
+  return nil
+end
+
+-- Put the cursor where the preview was clicked: 1-based `line`, 0-based byte
+-- column `col`, in the buffer of the document the tab shows.
+---@internal
+---@param key string # the room of the tab
+---@param line integer
+---@param col integer
+---@param doc string|nil
+---@return nil
+local function handle_cursor(key, line, col, doc)
+  if require("mdview.config.browser").defaults.click_sets_cursor ~= true then
+    return
+  end
+  if type(key) ~= "string" or type(line) ~= "number" or type(col) ~= "number" or line < 1 or col < 0 then
+    return
+  end
+  local buf = target_buffer(key, doc)
+  if not buf then
+    return -- the tab is behind, or shows a view without source lines
+  end
+  local win = window_for(buf)
+  if not win then
+    return
+  end
+  line = math.min(math.floor(line), vim.api.nvim_buf_line_count(buf))
+  -- The columns of a translated preview are not the buffer's.
+  if require("mdview.core.display").active() then
+    col = 0
+  end
+  require("mdview.bindings.autocmds.scroll_sync").suppress(250)
+  pcall(vim.api.nvim_win_set_cursor, win, { line, math.floor(col) })
+  pcall(vim.api.nvim_win_call, win, function()
+    vim.cmd("normal! zv")
+  end)
 end
 
 -- ---- task-list checkbox toggle (browser -> nvim buffer) --------------------
@@ -919,7 +985,7 @@ end
 -- The queues, in the order one answer is applied: the write-backs of the
 -- document on screen come before a link click that puts another one there.
 -- Each is named like its own route.
-local KINDS = { "toggle", "field", "edit", "scrollback", "nav" }
+local KINDS = { "toggle", "field", "edit", "cursor", "scrollback", "nav" }
 
 -- Is the feature behind each queue switched on?
 ---@internal
@@ -930,6 +996,7 @@ local function wanted()
   return {
     nav = exp.click_navigate == true,
     scrollback = exp.reverse_scroll == true,
+    cursor = require("mdview.config.browser").defaults.click_sets_cursor == true,
     toggle = cfg.sync_checkboxes ~= false,
     field = cfg.sync_fields ~= false,
     edit = cfg.edit_blocks == true,
@@ -976,9 +1043,16 @@ local function apply(kind, part)
   if type(part) ~= "table" then
     return
   end
+  -- The two single positions; the other queues are lists.
   if kind == "scrollback" then
     if part.key ~= nil then
       safe("scroll", handle_scroll, part.key, part.ratio)
+    end
+    return
+  end
+  if kind == "cursor" then
+    if part.key ~= nil then
+      safe("cursor", handle_cursor, part.key, part.line, part.col, part.doc)
     end
     return
   end
@@ -1041,7 +1115,8 @@ end
 local function poll_each()
   local want = wanted()
   for _, kind in ipairs(KINDS) do
-    if want[kind] then
+    -- (/cursor came with /events: there is no queue to ask here.)
+    if want[kind] and kind ~= "cursor" then
       request(kind, url_for(kind), function(body)
         local ok, part = pcall(vim.json.decode, body)
         if ok then
@@ -1098,7 +1173,8 @@ function M.start()
   local exp = experimental()
   local cfg = require("mdview.config").defaults
   local sync = cfg.sync_checkboxes ~= false or cfg.sync_fields ~= false or cfg.edit_blocks == true
-  if not (exp.click_navigate == true or exp.reverse_scroll == true or sync) then
+  local click = require("mdview.config.browser").defaults.click_sets_cursor == true
+  if not (exp.click_navigate == true or exp.reverse_scroll == true or sync or click) then
     return
   end
   timer = uv.new_timer()
@@ -1134,6 +1210,7 @@ M._handle_scroll = handle_scroll
 M._handle_toggle = handle_toggle
 M._handle_field = handle_field
 M._handle_edit = handle_edit
+M._handle_cursor = handle_cursor
 M._dispatch = dispatch
 M._tick = tick
 M._when_not_inserting = when_not_inserting

@@ -141,6 +141,7 @@ func main() {
 	fieldQueue := relay.NewFieldQueue()
 	editQueue := relay.NewEditQueue()
 	scrollBox := relay.NewScrollBox()
+	cursorBox := relay.NewCursorBox()
 	// nil unless --shared: every room then belongs to whoever polls (one instance).
 	var clients *relay.Clients
 	if *shared && !standalone {
@@ -176,8 +177,9 @@ func main() {
 	mux.HandleFunc("/field", handleField(fieldQueue, watchKey, watchPath, *token))
 	mux.HandleFunc("/edit", handleEdit(editQueue, watchKey, watchPath, *token, *editBlocks))
 	mux.HandleFunc("/scrollback", handleScrollback(scrollBox, *token))
+	mux.HandleFunc("/cursor", handleCursor(cursorBox, watchKey, *token))
 	mux.HandleFunc("/events", handleEvents(eventSources{
-		nav: navQueue, toggle: toggleQueue, field: fieldQueue, edit: editQueue, scroll: scrollBox,
+		nav: navQueue, toggle: toggleQueue, field: fieldQueue, edit: editQueue, scroll: scrollBox, cursor: cursorBox,
 	}, *token))
 	mux.HandleFunc("/clientlog", handleClientLog(*token))
 	mux.HandleFunc("/ws", handleWS(registry, *token, port))

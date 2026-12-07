@@ -12,8 +12,15 @@ local M = {}
 
 -- Controls that are about how the preview looks, not about the document under
 -- the cursor: the tabs of their own (core/side_tabs) follow them.
-local SIDE_FIELDS =
-  { zoom = true, editBlocks = true, blankLines = true, images = true, overlay = true, overlays = true }
+local SIDE_FIELDS = {
+  zoom = true,
+  editBlocks = true,
+  blankLines = true,
+  images = true,
+  overlay = true,
+  overlays = true,
+  clickCursor = true,
+}
 
 ---@internal
 ---@param fields table

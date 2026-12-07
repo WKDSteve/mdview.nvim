@@ -36,6 +36,7 @@ local blanklines = require("mdview.bindings.usrcmds.blanklines")
 local selection = require("mdview.bindings.usrcmds.selection")
 local paragraph = require("mdview.bindings.usrcmds.paragraph")
 local edit = require("mdview.bindings.usrcmds.edit")
+local clickcursor = require("mdview.bindings.usrcmds.clickcursor")
 local write = require("mdview.bindings.usrcmds.write")
 local spotlight = require("mdview.bindings.usrcmds.spotlight")
 local pin = require("mdview.bindings.usrcmds.pin")
@@ -469,6 +470,23 @@ function M.attach()
       desc = "Switch the preview between the rendered view and the Markdown source",
       run = function(ctx)
         source.run(ctx.args.action)
+      end,
+    },
+
+    {
+      path = { "clickcursor" },
+      args = {
+        {
+          name = "action",
+          type = "STRING",
+          optional = true,
+          values = clickcursor.actions,
+          desc = "Let a click in the preview move the cursor, or not",
+        },
+      },
+      desc = "A click in the preview puts the cursor there, or stop; no argument toggles",
+      run = function(ctx)
+        clickcursor.run(ctx.args.action)
       end,
     },
 

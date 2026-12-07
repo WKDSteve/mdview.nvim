@@ -497,6 +497,22 @@ opens as usual (the start waits at most about a second for one).
 
 - **Module:** `lua/mdview/core/orphan_tab.lua`, `native/server/handoff.go`, `src/client/render/orphan.ts`
 
+## Click sets the cursor
+
+With `:MDView clickcursor on` (or `browser.click_sets_cursor = true`) a click
+on text in the preview moves the Neovim cursor to that line and column, and the
+preview's cursor marker moves there with it. Off by default.
+
+- Links, checkboxes, text fields, buttons and blurred private blocks keep their
+  own click. While `:MDView edit` is on, a click edits the block instead.
+  Dragging to select text is no click.
+- Where the page knows no exact column (images, tables), the cursor goes to the
+  start of the block's line. A translated preview sets the line only.
+- If no window shows the document (a [tab of its own](#several-tabs)), it is
+  shown in the current window.
+
+- **Module:** `src/client/render/clickCursor.ts`, `native/server/cursor.go`, `lua/mdview/adapter/inbound_poll.lua` (`handle_cursor`)
+
 ## Task-list checkbox sync
 
 Ticking a GFM task-list checkbox (`- [ ]` / `- [x]`) in the preview writes the

@@ -183,6 +183,11 @@ local function resolve_browser_url(opts)
     end
   end
 
+  -- a click on the text moves the Neovim cursor (client reads ?clickcursor=1)
+  if browser_defaults.click_sets_cursor == true then
+    url = url .. "&clickcursor=1"
+  end
+
   -- close the tab with the session instead of keeping it for the next one
   if browser_defaults.reuse_orphan_tab == false then
     url = url .. "&reuse=0"

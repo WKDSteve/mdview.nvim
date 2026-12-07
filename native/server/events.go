@@ -18,6 +18,7 @@ type eventSources struct {
 	field  *relay.FieldQueue
 	edit   *relay.EditQueue
 	scroll *relay.ScrollBox
+	cursor *relay.CursorBox
 }
 
 // eventsResponse names each part like the single route it replaces; an empty
@@ -28,6 +29,7 @@ type eventsResponse struct {
 	Field      []relay.FieldRequest  `json:"field"`
 	Edit       []relay.EditRequest   `json:"edit"`
 	Scrollback *relay.ScrollHint     `json:"scrollback"`
+	Cursor     *relay.CursorHint     `json:"cursor"`
 }
 
 // handleEvents drains every queue for the poller (on a shared relay: the
@@ -51,6 +53,7 @@ func handleEvents(src eventSources, token string) http.HandlerFunc {
 			Field:      src.field.DrainFor(mine),
 			Edit:       src.edit.DrainFor(mine),
 			Scrollback: src.scroll.TakeFor(mine),
+			Cursor:     src.cursor.TakeFor(mine),
 		})
 	}
 }
