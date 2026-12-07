@@ -118,6 +118,13 @@ jobs:
           echo "d68da17fca0697d9e2fb04201f3884abd259fa558b3a449bccaed47f1390defc  $RUNNER_TEMP/luacheck" | sha256sum -c -
           install -D -m 755 "$RUNNER_TEMP/luacheck" "$HOME/.local/bin/luacheck"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # the relay build: Go at the version of native/server/go.mod (on the hosted macOS image Go is only in the tool
+      # cache, not on the PATH).
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        if: matrix.hosted
+        with:
+          go-version-file: "native/server/go.mod"
+          cache: false
       # macOS: the runner's TMPDIR lies under /var/folders/.../T/, and a Unix socket below the sandbox of a child editor
       # (an RPC server, a pipe of fzf) then exceeds sun_path (104 bytes, ENOTSOCK). /tmp keeps those paths short. An
       # `env.TMPDIR` of ci.workflow still wins: it is the environment of the pipeline step itself.

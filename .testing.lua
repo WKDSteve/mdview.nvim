@@ -91,22 +91,24 @@ return {
     default = "full",
     steps = {
       -- The feature sheets of the preview (TESTS/sheets/_relay.lua) run the relay of this checkout. Without a build
-      -- they are a reported skip, and CI counts the skip of a feature sheet as red. Node and Go come with the hosted
-      -- images; the script finds the Go of the macOS image, which is not on PATH there.
-      relay = { run = { "scripts/relay-build.sh" }, needs = { "node" }, timeout = "10m" },
+      -- they are a reported skip, and CI counts the skip of a feature sheet as red. Node comes with the hosted images;
+      -- Go is set up by `workflow.go` (the macOS image has it only in its tool cache).
+      relay = { run = { "node", "scripts/build-go.mjs" }, needs = { "node" }, timeout = "10m" },
       ["workflow-in-sync"] = { preset = "workflow-in-sync" },
     },
     -- The GitHub workflow, generated: `testing init --workflow=public --force` writes .github/workflows/ci.yml from
     -- this (testing.nvim docs/WORKFLOW-CI.md); the step workflow-in-sync keeps the two together. The Rust, Node, Go
     -- and browser checks and the release on a tag `v*` are hand-written in .github/workflows/native.yml: the
-    -- generator has no Go/Rust setup and no tag trigger, and `testing ci land` waits for ci.yml only.
+    -- generator has no tag trigger. `testing ci land` waits for both (`land.also`).
     workflow = {
       name = "mdview.nvim",
       layout = "hosted",
       -- the steps that depend on the platform: the windows and macOS legs run only these (the relay is built per leg)
       platform = { "relay", "suite", "conformance" },
-      -- `testing ci land`: a check branch ci/** runs the hosted legs, main moves to a commit only once it is green there
-      land = true,
+      -- `testing ci land`: a check branch ci/** runs the hosted legs, main moves to a commit only once it is green there,
+      -- in this workflow and in native.yml (`name: native`)
+      land = { also = { "native" } },
+      go = { version_file = "native/server/go.mod", used_by = "the relay build" },
     },
   },
 }

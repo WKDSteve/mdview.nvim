@@ -1,6 +1,6 @@
 # .github/workflows/native.yml
 # The non-Lua checks of mdview.nvim, hand-written (the Lua part is the generated ci.yml, from ci.workflow in
-# .testing.lua; testing.nvim's generator has no Go/Rust setup and no tag trigger):
+# .testing.lua; testing.nvim's generator has no tag trigger):
 # - Rust: cargo tests (incl. XSS-neutralization checks) + wasm-pack build,
 #   shared with the Node job via an artifact
 # - Node/TypeScript: install, lint, type-check, test, build client
@@ -9,8 +9,8 @@
 # - Release (tag pushes only): cross-compile the relay server, package the
 #   client bundle, publish both to a GitHub Release for mdview.nvim's
 #   install.lua to download
-# Runs on the check branches of `testing ci land` (ci/**) as well, but land waits for ci.yml only: a red run here
-# does not hold main back.
+# Runs on the check branches of `testing ci land` (ci/**) too; land waits for this workflow as well as ci.yml
+# (`ci.workflow.land.also`), so a red run here holds main back.
 
 name: native
 
