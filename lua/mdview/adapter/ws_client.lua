@@ -387,6 +387,10 @@ M.POST_TIMEOUT_S = 30
 ---@type table<string, mdview.ws_client.Lane>
 M._lanes = {}
 
+-- Counts the sessions that were stopped: a push that was out at that moment
+-- finds the relay gone, and that is nothing to report.
+M._epoch = M._epoch or 0
+
 ---@param entry mdview.ws_client.LaneEntry
 local function drop_entry(entry)
   if entry.on_drop then
@@ -414,9 +418,12 @@ local function lane_pump(name)
     lane.busy, lane.token = false, nil
     lane_pump(name)
   end
+  local epoch = M._epoch
   http_post_nonblocking(entry.url, entry.body, function(code, stdout_lines, stderr_lines)
     local ok, err = true, nil
-    if entry.cb then
+    if code ~= 0 and epoch ~= M._epoch then
+      drop_entry(entry)
+    elseif entry.cb then
       ok, err = pcall(entry.cb, code, stdout_lines, stderr_lines)
     end
     release()
@@ -463,6 +470,7 @@ end
 --- already in flight finishes on its own, its exit no longer starts anything.
 ---@return nil
 function M.reset_lanes()
+  M._epoch = M._epoch + 1
   for _, lane in pairs(M._lanes) do
     for _, queued in ipairs(lane.queue) do
       drop_entry(queued)
@@ -518,8 +526,13 @@ local function try_send_pending(path)
           factor = 2,
           max_ms = math.huge,
         })
+        local epoch = M._epoch
         vim.defer_fn(function()
-          try_send_pending(path)
+          if epoch == M._epoch then
+            try_send_pending(path)
+          elseif M._pending[path] == entry then
+            M._pending[path] = nil -- the session this text belonged to is over
+          end
         end, delay)
       else
         M._pending[path] = nil
@@ -824,7 +837,11 @@ function M.send_spotlight(json, cb)
   local port = vim.g.mdview_server_port or DEFAULT_PORT
   local token = require("mdview.core.state").get_token() or ""
   local url = relay_url.base(port) .. "/spotlight?token=" .. vim.uri_encode(token)
+  local epoch = M._epoch
   http_post_nonblocking(url, json, function(code, stdout_lines, stderr_lines)
+    if code ~= 0 and epoch ~= M._epoch then
+      code, stdout_lines = 0, nil -- the session ended while this was out
+    end
     if code == 0 and not stdout_lines then
       cb(true, nil)
       return

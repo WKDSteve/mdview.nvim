@@ -35,6 +35,11 @@ function M.stop(close_browser_override)
     state.set_attached(false)
   end
 
+  -- Pushes still out will fail once the relay is gone, and /close below waits in
+  -- a way that delivers their callbacks: they belong to an ended session now.
+  require("mdview.adapter.ws_client").reset_lanes()
+  require("mdview.adapter.control").reset()
+
   -- Ask preview tabs to close themselves BEFORE killing the relay — the
   -- signal travels over the relay, so it must still be alive. This is the
   -- only way to close a tab in the "default" browser open_mode (no process
