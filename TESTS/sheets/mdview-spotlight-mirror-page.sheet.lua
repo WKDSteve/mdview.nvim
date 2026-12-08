@@ -9,7 +9,8 @@
 -- How the colors look next to the text stays a judgement (the picture).
 --   testing sheets step mdview.spotlight-mirror-page --headed
 -- below .deps/ in CI, else beside the checkout
-local SPOT = [[(function(n) local d = vim.fs.joinpath(vim.fn.getcwd(), ".deps", n) return vim.uv.fs_stat(d) and d or vim.fs.joinpath(vim.fs.dirname(vim.fn.getcwd()), n) end)("spotlight.nvim")]]
+local SPOT =
+  [[(function(n) local d = vim.fs.joinpath(vim.fn.getcwd(), ".deps", n) return vim.uv.fs_stat(d) and d or vim.fs.joinpath(vim.fs.dirname(vim.fn.getcwd()), n) end)("spotlight.nvim")]]
 
 local SETUP = "vim.opt.rtp:prepend("
   .. SPOT
@@ -84,7 +85,10 @@ return {
       lua = [[vim.uv.fs_stat(vim.fn.getcwd() .. "/dist/client/index.html") ~= nil]],
       reason = "the client of this checkout is not built (npm run build)",
     },
-    { lua = "vim.uv.fs_stat(" .. SPOT .. ") ~= nil", reason = "no checkout of spotlight.nvim in .deps/ or beside this one" },
+    {
+      lua = "vim.uv.fs_stat(" .. SPOT .. ") ~= nil",
+      reason = "no checkout of spotlight.nvim in .deps/ or beside this one",
+    },
   },
   steps = {
     { on = "editor", lua = SETUP, timeout = 30000, note = "spotlight.nvim, the relay and the client of this checkout" },

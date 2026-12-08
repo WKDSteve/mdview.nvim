@@ -9,7 +9,8 @@
 -- * `:MDView lang off` shows the original at once; standalone mode refuses while a display language is set
 -- Real engines (DeepL, Claude, Ollama), the feel of the latency and the look in a browser stay a hand run.
 -- below .deps/ in CI, else beside the checkout
-local LANGUAGE = [[(function(n) local d = vim.fs.joinpath(vim.fn.getcwd(), ".deps", n) return vim.uv.fs_stat(d) and d or vim.fs.joinpath(vim.fs.dirname(vim.fn.getcwd()), n) end)("language.nvim")]]
+local LANGUAGE =
+  [[(function(n) local d = vim.fs.joinpath(vim.fn.getcwd(), ".deps", n) return vim.uv.fs_stat(d) and d or vim.fs.joinpath(vim.fs.dirname(vim.fn.getcwd()), n) end)("language.nvim")]]
 
 return {
   id = "mdview.display-lang",
@@ -24,7 +25,10 @@ return {
       reason = "the relay of this checkout is not built (node scripts/build-go.mjs)",
     },
     { lua = [[vim.fn.executable("node") == 1]], reason = "no node for the stand-ins" },
-    { lua = "vim.uv.fs_stat(" .. LANGUAGE .. ") ~= nil", reason = "no checkout of language.nvim in .deps/ or beside this one" },
+    {
+      lua = "vim.uv.fs_stat(" .. LANGUAGE .. ") ~= nil",
+      reason = "no checkout of language.nvim in .deps/ or beside this one",
+    },
   },
   steps = {
     {
