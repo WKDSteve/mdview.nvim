@@ -6,6 +6,7 @@
 @import './_base.css';
 
 :root {
+  color-scheme: dark;
   --md-fg: #adbac7;
   --md-muted: #768390;
   --md-bg: #22272e;

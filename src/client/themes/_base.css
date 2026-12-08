@@ -7,6 +7,18 @@
    every theme has a working set for highlight.js even if it doesn't override
    them; a theme may override any `--code-*` after its @import of this file. */
 
+/* Scrollbars, form fields and dialogs follow the page, not the browser's default.
+   `data-theme` (a pinned `-light`/`-dark` theme) wins, as for the colors. */
+:root {
+  color-scheme: light dark;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
 :root {
   --code-keyword: #cf222e;
   --code-string: #0a3069;
