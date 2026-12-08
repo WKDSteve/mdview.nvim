@@ -54,7 +54,10 @@ return {
     },
     { wait = [[#_G.tab > 0]], timeout = 10000, note = "the tab got the document" },
     {
-      lua = [[local lines = {}
+      -- Treesitter is off for this buffer: it parses all 3 MB again on every key, which held the editor for 3 s per
+      -- typed burst (and past the RPC limit on a loaded machine). The sheet is about the transport.
+      lua = [[pcall(vim.treesitter.stop, 0)
+      local lines = {}
       local row = ("lorem ipsum dolor sit amet "):rep(4)
       for i = 1, 27000 do lines[i] = ("%06d %s"):format(i, row) end
       lines[#lines + 1] = "END-OF-THE-LARGE-BUFFER"
