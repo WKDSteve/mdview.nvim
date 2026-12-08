@@ -319,6 +319,56 @@ describe("relay_http.post_async", function()
     end
   end)
 
+  it("@network get_async asks with a GET and no body", function()
+    local f = fixture(ok_answer('{"a":1}'))
+    local got
+    relay_http.get_async(("http://127.0.0.1:%d/events?token=t"):format(f.port), 2000, function(code, out)
+      got = { code = code, out = out }
+    end)
+    vim.wait(5000, function()
+      return got ~= nil
+    end, 5)
+    f.close()
+    assert.are.equal(0, got.code)
+    assert.are.same({ '{"a":1}' }, got.out)
+    assert.is_truthy(f.requests[1]:find("^GET /events%?token=t HTTP/1%.0\r\n"))
+    assert.is_nil(f.requests[1]:find("Content-Length", 1, true))
+  end)
+
+  it("@network the polls start no process", function()
+    local relay = require("mdview.adapter.relay_http")
+    local ws = fresh("mdview.adapter.ws_client")
+    local f = fixture(ok_answer('{"tabs":["room.md"]}'))
+    local state = require("mdview.core.state")
+    local saved = { jobstart = vim.fn.jobstart, system = vim.system, port = vim.g.mdview_server_port }
+    local token = state.get_token()
+    vim.fn.jobstart = function()
+      error("a process was started")
+    end
+    vim.system = vim.fn.jobstart
+    vim.g.mdview_server_port = f.port
+    state.set_token("t")
+    local rooms, ready
+    local ok, err = pcall(function()
+      assert.is_function(relay.get_async)
+      ws.tab_rooms(function(r)
+        rooms = r or false
+      end)
+      ws.wait_ready(function(r)
+        ready = r
+      end, 3000)
+      vim.wait(5000, function()
+        return rooms ~= nil and ready ~= nil
+      end, 5)
+    end)
+    vim.fn.jobstart, vim.system, vim.g.mdview_server_port = saved.jobstart, saved.system, saved.port
+    state.set_token(token)
+    f.close()
+    assert(ok, err)
+    assert.are.same({ "room.md" }, rooms)
+    assert.is_true(ready)
+  end)
+
   it("@network an empty 204 is a success without lines", function()
     local f = fixture(function()
       return "HTTP/1.0 204 No Content\r\n\r\n"

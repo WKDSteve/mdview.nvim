@@ -5,6 +5,9 @@
 
 ---@diagnostic disable: undefined-global, duplicate-set-field
 
+-- The requests go through the stubbed jobstart here (see the helper).
+dofile(vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h") .. "/helpers/post_over_jobstart.lua")()
+
 local normalize = require("mdview.helper.normalize")
 local inbound = require("mdview.adapter.inbound_poll")
 local live = require("mdview.bindings.autocmds.live_push")

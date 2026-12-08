@@ -379,36 +379,24 @@ local function heartbeat()
   end
   heartbeat_inflight = true
   local sent_at = uv.now()
-  local out = {}
-  local ok, jid = pcall(vim.fn.jobstart, { "curl", "-sS", "--max-time", "2", attach_url(port, token) }, {
-    stdout_buffered = true,
-    on_stdout = function(_, data)
-      out = data or {}
-    end,
-    on_exit = function(_, code)
-      heartbeat_inflight = false
-      vim.schedule(function()
-        local st = code == 0 and M.parse_status(table.concat(out, "\n")) or nil
-        if st then
-          heartbeat_failures = 0
-          heartbeat_ok_once = true
-          M.apply_status(st, sent_at)
-          return
-        end
-        -- Before the first answer the relay this instance spawned may still be
-        -- coming up; only an answer that stops coming means it is gone.
-        if heartbeat_ok_once then
-          heartbeat_failures = heartbeat_failures + 1
-          if heartbeat_failures >= 3 and M._attached then
-            relay_gone()
-          end
-        end
-      end)
-    end,
-  })
-  if not ok or type(jid) ~= "number" or jid <= 0 then
+  require("mdview.adapter.relay_http").get_async(attach_url(port, token), 2000, function(code, lines)
     heartbeat_inflight = false
-  end
+    local st = code == 0 and M.parse_status(table.concat(lines or {}, "\n")) or nil
+    if st then
+      heartbeat_failures = 0
+      heartbeat_ok_once = true
+      M.apply_status(st, sent_at)
+      return
+    end
+    -- Before the first answer the relay this instance spawned may still be
+    -- coming up; only an answer that stops coming means it is gone.
+    if heartbeat_ok_once then
+      heartbeat_failures = heartbeat_failures + 1
+      if heartbeat_failures >= 3 and M._attached then
+        relay_gone()
+      end
+    end
+  end)
 end
 M._heartbeat = heartbeat
 

@@ -1089,24 +1089,13 @@ local function request(name, url, on_body)
     return
   end
   inflight[name] = true
-  local job = vim.fn.jobstart({ "curl", "-sS", "--max-time", "2", url }, {
-    stdout_buffered = true,
-    on_stdout = function(_, data)
-      if not data then
-        return
-      end
-      local body = vim.trim(table.concat(data, "\n"))
-      if body ~= "" and body ~= "null" then
-        on_body(body)
-      end
-    end,
-    on_exit = function()
-      inflight[name] = nil
-    end,
-  })
-  if type(job) == "number" and job <= 0 then
+  require("mdview.adapter.relay_http").get_async(url, 2000, function(_, lines)
     inflight[name] = nil
-  end
+    local body = vim.trim(table.concat(lines or {}, "\n"))
+    if body ~= "" and body ~= "null" then
+      on_body(body)
+    end
+  end)
 end
 
 -- One request per queue, for a relay without /events.
@@ -1140,7 +1129,7 @@ local function tick()
   if type(vim.g.mdview_server_port) ~= "number" then
     return
   end
-  if vim.fn.executable("curl") ~= 1 or not any(wanted()) then
+  if not any(wanted()) then
     return
   end
   local url = url_for("events")

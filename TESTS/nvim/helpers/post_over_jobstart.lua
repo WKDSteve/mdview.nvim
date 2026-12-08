@@ -1,6 +1,7 @@
 ---@module 'tests.nvim.helpers.post_over_jobstart'
--- Puts the pushes of ws_client back onto `vim.fn.jobstart`, for the specs that
--- stub it to record each POST and decide when it ends (order, lanes, failures).
+-- Puts the requests of relay_http (pushes and polls) back onto
+-- `vim.fn.jobstart`, for the specs that stub it to record each one and decide
+-- when it ends (order, lanes, failures).
 -- The transport itself (adapter/relay_http.post_async) is tested in
 -- relay_http_spec. Call once at the top of a spec file (each runs in an editor
 -- of its own).
@@ -16,6 +17,22 @@ local function lines(data)
 end
 
 return function()
+  require("mdview.adapter.relay_http").get_async = function(url, timeout_ms, cb)
+    local out
+    local args = { "curl", "-sS", "--max-time", tostring(timeout_ms / 1000), url }
+    local ok, jid = pcall(vim.fn.jobstart, args, {
+      stdout_buffered = true,
+      on_stdout = function(_, data)
+        out = lines(data)
+      end,
+      on_exit = function(_, code)
+        cb(code, out)
+      end,
+    })
+    if not ok or type(jid) ~= "number" or jid <= 0 then
+      cb(-1, nil)
+    end
+  end
   require("mdview.adapter.relay_http").post_async = function(url, body, timeout_ms, cb)
     local out, err
     local args = { "curl", "-sS", "-X", "POST", url, "--max-time", tostring(timeout_ms / 1000) }

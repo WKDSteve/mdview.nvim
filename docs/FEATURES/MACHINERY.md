@@ -8,14 +8,14 @@ beside it in [`README.md`](README.md) do.
 ## The readiness cache in `ws_client`
 
 `live_push` wraps **every** `TextChanged` in a `wait_ready`. Without a cache
-that would mean one `curl /health` per keystroke. `M._ready` remembers a server
+that would mean one `/health` request per keystroke. `M._ready` remembers a server
 once it has been seen healthy; `M.reset_ready()` drops that on stop/respawn.
 
 Until then, every caller joins **one** health poll (a list of waiters, each with
 its own timeout), and that poll asks nothing before the relay has announced its
 port: the runner clears `vim.g.mdview_server_port` when it spawns a relay and
 sets it from the relay's first line. A guess at the default port 43219 used to
-reach a closed port (a refused connect costs ~2 s per curl on Windows) or
+reach a closed port (a refused connect costs ~2 s on Windows) or
 another instance's relay. The inbound poll waits the same way.
 
 Every request to the relay names `127.0.0.1` (`adapter/relay_url.lua`): with
@@ -29,8 +29,13 @@ The pushes (`/update`, `/diff`, `/control`, `/spans`, `/scroll`, `/keys`, …)
 use such a connection too, without waiting for the answer. Measured on Windows
 over 600 pushes of 10 KB: a `curl` process per push held the editor for 5.7 ms
 in the median and for more than 50 ms in 30 of them (maximum 264 ms), the
-connection for 0.7 ms (maximum 8.9 ms). `curl` is still used for `/health` while
-the relay starts, for the browser-to-Neovim poll and for downloads.
+connection for 0.7 ms (maximum 8.9 ms).
+
+So do the polls: the browser-to-Neovim poll (every 250 ms), the shared relay's
+heartbeat, `/health` while the relay starts and the tab query. Over 400
+requests, starting a `curl` job held the editor for 6.6 ms in the median,
+189 ms at p95 and 492 ms at p99, the connection for 0.25 ms (p99 0.9 ms).
+`curl` is left for downloads only.
 
 - **Module:** `lua/mdview/adapter/ws_client.lua` (`wait_ready`, `reset_ready`, `_ready`)
 - **Why:** the missing `cb(true)` is what made the need for a cache visible in

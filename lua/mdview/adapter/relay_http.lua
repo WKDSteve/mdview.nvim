@@ -1,7 +1,8 @@
 ---@module 'mdview.adapter.relay_http'
 -- Requests to the relay over a plain TCP connection, without curl.
 --
--- `post_async` carries every push. A curl process per push held the editor for
+-- `post_async` carries every push and `get_async` the polls (`/events` every
+-- 250 ms, the heartbeat, `/health`). A curl process per push held the editor for
 -- 6 ms in the median and for more than 50 ms in 5 % of the pushes on Windows
 -- (up to 264 ms); the connection costs under 1 ms.
 --
@@ -110,16 +111,17 @@ local function lines_of(text)
   return #out > 0 and out or nil
 end
 
---- POST `body` to `url` (`http://127.0.0.1:<port>/…`) without blocking.
+--- One request to `url` (`http://127.0.0.1:<port>/…`) without blocking.
 --- `cb(code, stdout_lines, stderr_lines)` runs on the main loop: code 0 when the
 --- relay answered (whatever the status, `stdout_lines` its body), else one of the
 --- `E_*` codes with the reason in `stderr_lines`.
+---@param method "GET"|"POST"
 ---@param url string
----@param body string
+---@param body string|nil # sent with a POST
 ---@param timeout_ms integer
 ---@param cb fun(code: integer, stdout_lines: string[]|nil, stderr_lines: string[]|nil)
 ---@return nil
-function M.post_async(url, body, timeout_ms, cb)
+local function request_async(method, url, body, timeout_ms, cb)
   local uv = vim.uv or vim.loop
   local host, port, target = url:match("^http://([^/:]+):(%d+)(/.*)$")
   -- The body is the user's buffer and the URL carries the session token: the
@@ -161,10 +163,11 @@ function M.post_async(url, body, timeout_ms, cb)
   timer:start(timeout_ms, 0, function()
     finish(M.E_TIMEOUT, "no answer within " .. timeout_ms .. " ms")
   end)
-  local head = (
-    "POST %s HTTP/1.0\r\nHost: %s:%s\r\nContent-Type: text/markdown\r\n"
-    .. "Content-Length: %d\r\nConnection: close\r\n\r\n"
-  ):format(target, host, port, #body)
+  local head = ("%s %s HTTP/1.0\r\nHost: %s:%s\r\nConnection: close\r\n"):format(method, target, host, port)
+  if body then
+    head = head .. ("Content-Type: text/markdown\r\nContent-Length: %d\r\n"):format(#body)
+  end
+  head = head .. "\r\n"
   local ok, rc, cerr = pcall(tcp.connect, tcp, host, tonumber(port), function(connect_err)
     if done then
       return
@@ -182,7 +185,7 @@ function M.post_async(url, body, timeout_ms, cb)
         finish(0)
       end
     end)
-    tcp:write({ head, body }, function(write_err)
+    tcp:write({ head, body or "" }, function(write_err)
       if write_err then
         finish(M.E_SEND, "send failed: " .. write_err)
       end
@@ -191,6 +194,25 @@ function M.post_async(url, body, timeout_ms, cb)
   if not ok or not rc then
     finish(M.E_CONNECT, "could not connect: " .. tostring(ok and cerr or rc))
   end
+end
+
+--- POST `body`; see `request_async` above for `cb`.
+---@param url string
+---@param body string
+---@param timeout_ms integer
+---@param cb fun(code: integer, stdout_lines: string[]|nil, stderr_lines: string[]|nil)
+---@return nil
+function M.post_async(url, body, timeout_ms, cb)
+  request_async("POST", url, body, timeout_ms, cb)
+end
+
+--- GET, the same way.
+---@param url string
+---@param timeout_ms integer
+---@param cb fun(code: integer, stdout_lines: string[]|nil, stderr_lines: string[]|nil)
+---@return nil
+function M.get_async(url, timeout_ms, cb)
+  request_async("GET", url, nil, timeout_ms, cb)
 end
 
 return M

@@ -7,7 +7,6 @@
 -- the independent, multi-consumer payoff that bindings/ or adapter/browser/
 -- get from being split.
 
-local fn = vim.fn
 -- DEP-01: matches the fallback pattern every other module in this repo
 -- already uses -- this repo's stated floor is 0.9+, so a bare vim.uv would
 -- break on Neovim < 0.10.
@@ -106,38 +105,13 @@ local function health_url(port)
   return relay_url.base(port) .. "/health"
 end
 
--- curl is a hard dependency (docs/installation.md); there is no transport
--- without it. Reported as a distinct, non-retryable error rather than as a
--- curl exit code, so wait_ready can fail at once instead of polling until the
--- timeout for a request that was never sent.
-local CURL_MISSING = "curl not found on PATH"
-
--- Exit code handed to a POST callback when curl could not be started at all
--- (jobstart failed); 127 stays reserved for "curl is not installed".
-local JOBSTART_FAILED = -1
-
--- Non-blocking curl GET
+-- One /health request (adapter/relay_http, no process).
 ---@internal
 ---@param url string
----@param cb fun(code:integer, err:string|nil) # err is set only when no request was made
+---@param cb fun(code:integer)
 ---@return nil
 local function http_get(url, cb)
-  if fn.executable("curl") ~= 1 then
-    cb(127, CURL_MISSING)
-    return
-  end
-  local ok, jid = pcall(fn.jobstart, { "curl", "-sS", url }, {
-    stdout_buffered = true,
-    stderr_buffered = true,
-    on_exit = function(_, code, _)
-      cb(code, nil)
-    end,
-  })
-  if not ok or type(jid) ~= "number" or jid <= 0 then
-    -- No on_exit will ever come: report an ordinary failed attempt, so the
-    -- health poll retries until its timeout instead of waiting forever.
-    cb(JOBSTART_FAILED, nil)
-  end
+  require("mdview.adapter.relay_http").get_async(url, 2000, cb)
 end
 
 -- Every caller of wait_ready waiting for the same relay shares ONE health poll:
@@ -209,20 +183,16 @@ local function run_poll()
   poll = function()
     -- Until the relay printed its port (runner.lua) there is nothing to ask: a
     -- guess at the default port reaches a closed port -- a refused connect
-    -- costs ~2 s per curl on Windows -- or the relay of another instance.
-    -- Waiting costs a timer, no process; a missing curl still fails at once.
+    -- costs ~2 s on Windows -- or the relay of another instance.
     local port = vim.g.mdview_server_port
-    if type(port) ~= "number" and fn.executable("curl") == 1 then
+    if type(port) ~= "number" then
       again(M.PORT_WAIT_MS)
       return
     end
     attempt = attempt + 1
 
-    http_get(health_url(port or DEFAULT_PORT), function(code, err)
-      if err then
-        notify("[mdview] server health-check impossible: " .. err, vim.log.levels.ERROR)
-        answer_all(false)
-      elseif code == 0 then
+    http_get(health_url(port), function(code)
+      if code == 0 then
         M._ready = true
         log.debug(
           string.format("server ready after %d ms, attempt %d", uv.now() - start_time, attempt),
@@ -952,33 +922,21 @@ end
 -- them. Every relay answers `GET /attach` with its status (the shared relay
 -- uses it as the heartbeat); without a `client` parameter the request is no
 -- heartbeat and changes nothing. Non-blocking: `cb(rooms)` runs on the main
--- loop, `cb(nil)` when the relay gave no usable answer (curl missing, an older
+-- loop, `cb(nil)` when the relay gave no usable answer (an older
 -- relay without the endpoint, no session).
 ---@param cb fun(rooms: string[]|nil)
 ---@return nil
 function M.tab_rooms(cb)
   local token = require("mdview.core.state").get_token()
-  if fn.executable("curl") ~= 1 or type(token) ~= "string" or token == "" then
+  if type(token) ~= "string" or token == "" then
     cb(nil)
     return
   end
   local port = vim.g.mdview_server_port or DEFAULT_PORT
   local url = relay_url.base(port) .. "/attach?token=" .. vim.uri_encode(token)
-  local out = {}
-  local ok, jid = pcall(fn.jobstart, { "curl", "-sS", "--max-time", "2", url }, {
-    stdout_buffered = true,
-    on_stdout = function(_, data)
-      out = data or {}
-    end,
-    on_exit = function(_, code)
-      vim.schedule(function()
-        cb(code == 0 and M.parse_tab_rooms(table.concat(out, "\n")) or nil)
-      end)
-    end,
-  })
-  if not ok or type(jid) ~= "number" or jid <= 0 then
-    cb(nil)
-  end
+  require("mdview.adapter.relay_http").get_async(url, 2000, function(code, lines)
+    cb(code == 0 and M.parse_tab_rooms(table.concat(lines or {}, "\n")) or nil)
+  end)
 end
 
 return M

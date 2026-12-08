@@ -14,6 +14,9 @@
 
 ---@diagnostic disable: undefined-global, duplicate-set-field
 
+-- The requests go through the stubbed jobstart here (see the helper).
+dofile(vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h") .. "/helpers/post_over_jobstart.lua")()
+
 local function fresh(name)
   local saved = package.loaded[name]
   package.loaded[name] = nil
@@ -101,27 +104,6 @@ describe("ws_client.wait_ready before the relay announced its port", function()
       end, 10)
       assert.is_false(result)
       assert.are.equal(0, #calls, "never ask the default port: " .. vim.inspect(calls))
-    end)
-  end)
-
-  it("still fails at once when curl is missing", function()
-    with_recorder(function(calls)
-      local ws = fresh("mdview.adapter.ws_client")
-      vim.g.mdview_server_port = nil
-      local executable = vim.fn.executable
-      vim.fn.executable = function(name)
-        if name == "curl" then
-          return 0
-        end
-        return executable(name)
-      end
-      local result = "pending"
-      ws.wait_ready(function(ok)
-        result = ok
-      end, 5000)
-      vim.fn.executable = executable
-      assert.is_false(result)
-      assert.are.equal(0, #calls)
     end)
   end)
 end)
