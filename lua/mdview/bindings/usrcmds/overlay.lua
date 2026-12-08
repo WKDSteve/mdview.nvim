@@ -23,6 +23,7 @@ local M = {}
 M.known = {
   toc = { desc = "floating outline with the current section highlighted" },
   keycast = { desc = "the keys pressed in Neovim as a fading pill (needs ui.nvim)" },
+  magnifier = { desc = "the block under the cursor shown larger (focus zoom)" },
 }
 
 --- Registered overlay names, sorted (drives completion).
@@ -104,6 +105,9 @@ function M.run(name, action)
     end
   end
   states[name] = on
+  if name == "magnifier" and on then
+    require("mdview.core.features").check("magnifier")
+  end
   if name == "keycast" then
     local keycast = require("mdview.core.keycast")
     -- During a session "on" means capturing; when the capture could not start

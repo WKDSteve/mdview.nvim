@@ -562,6 +562,7 @@ async function boot() {
     log: clientLog,
     onDrawn: () => {
       if (!container || blockEditor?.isEditing() === true) return;
+      notifyOverlayRender();
       if (lastCursorLine >= 0) {
         updateCursorMarker(
           container,
@@ -573,7 +574,6 @@ async function boot() {
       }
       if (selectionEnabled && lastSelection) updateSelection(container, lastSelection);
       spotlight?.reapply();
-      notifyOverlayRender();
     },
   });
   window
@@ -682,6 +682,9 @@ async function boot() {
       // them off until the highlighter has finished; the repaint above is for
       // the code blocks it rebuilds, which takes the painted ranges with it.
       spotlight?.reapply();
+      // Overlays derive from the document (headings, positions): let them
+      // refresh against the new content, before anything is measured.
+      notifyOverlayRender();
       // The render above wiped the cursor marker element; re-place it. For a
       // plain-text document there's no data-sourcepos, so this is a no-op
       // (see cursorMarker.ts's pickScrollTarget fallback).
@@ -699,9 +702,6 @@ async function boot() {
       if (selectionEnabled && lastSelection) updateSelection(container, lastSelection);
       // A picture that is gone or blurred now must not stay up in the lightbox.
       lightbox.sync(container);
-      // Overlays derive from the document (headings, positions) — let them
-      // refresh against the new content.
-      notifyOverlayRender();
       if (firstRender) {
         firstRender = false;
         clientLog(`first render ok (${text.length} bytes)`);
@@ -999,6 +999,8 @@ async function boot() {
       if (cursor) {
         lastCursorLine = cursor.line;
         lastCursorCol = cursor.col;
+        // Before the marker: an overlay may resize the block it measures.
+        notifyOverlayCursor(cursor.line, lastCursorCol >= 0 ? lastCursorCol : 0);
         if (!editing) {
           updateCursorMarker(
             container,
@@ -1008,7 +1010,6 @@ async function boot() {
           );
           updateCursorParagraph(container, cursor.line, cursorParagraphEnabled, lastText);
         }
-        notifyOverlayCursor(cursor.line, lastCursorCol >= 0 ? lastCursorCol : 0);
       }
       return;
     }

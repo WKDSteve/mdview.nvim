@@ -354,9 +354,10 @@ used. A non-number is refused, as before.
 ## Overlays (floating table of contents)
 
 `:MDView overlay <name> [on|off|toggle]` mounts/unmounts a named overlay on
-top of the rendered preview without a reload — two overlays ship: `toc`, a
+top of the rendered preview without a reload — three overlays ship: `toc`, a
 floating outline with the current section highlighted as the cursor/scroll
-position moves, and `keycast` (below). `:MDView overlay list` (or a bare
+position moves, `magnifier` (focus zoom: the block under the cursor is shown
+larger, for whoever watches a shared tab), and `keycast` (below). `:MDView overlay list` (or a bare
 `:MDView overlay`) reports every known overlay and whether it's currently on.
 An overlay switched on without a session, or set in `setup()`, shows in the
 next tab (`?overlays=`). The

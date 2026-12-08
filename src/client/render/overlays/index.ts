@@ -7,9 +7,11 @@
 import { registerOverlay } from './manager';
 import { tocOverlay } from './toc';
 import { keycastOverlay } from './keycast';
+import { magnifierOverlay } from './magnifier';
 
 registerOverlay(tocOverlay);
 registerOverlay(keycastOverlay);
+registerOverlay(magnifierOverlay);
 
 export {
   initOverlays,

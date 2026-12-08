@@ -1105,3 +1105,17 @@ body {
   margin-bottom: 0.75em;
   font-weight: 600;
 }
+
+/* Focus zoom (render/overlays/magnifier.ts). A transform, so nothing around the
+   block moves; above its neighbors, below the overlay layer. */
+#mdview-root .mdview-magnified {
+  transform: scale(1.15);
+  transform-origin: left center;
+  position: relative;
+  z-index: 2;
+  background-color: var(--md-bg);
+  box-shadow:
+    0 0 0 6px var(--md-bg),
+    0 4px 18px 6px rgb(0 0 0 / 18%);
+  border-radius: 4px;
+}

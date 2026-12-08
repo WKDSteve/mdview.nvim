@@ -15,6 +15,8 @@ const active = new Map<string, Overlay>();
 
 let layerEl: HTMLElement | null = null;
 let ctx: OverlayCtx | null = null;
+// So an overlay switched on later starts where the cursor is.
+let lastCursor: [number, number] | null = null;
 
 /** Register an overlay implementation so it can be toggled by name. */
 export function registerOverlay(overlay: Overlay): void {
@@ -62,6 +64,7 @@ export function setOverlay(name: string, on: boolean): void {
     try {
       overlay.mount(ctx);
       active.set(name, overlay);
+      if (lastCursor) overlay.onCursor?.(...lastCursor);
     } catch {
       /* a broken overlay must never take the preview down */
     }
@@ -84,6 +87,7 @@ export function setOverlays(states: Record<string, boolean>): void {
 
 /** Cursor ping: the Neovim cursor moved to line/col. */
 export function notifyCursor(line: number, col: number): void {
+  lastCursor = [line, col];
   for (const o of active.values()) {
     try {
       o.onCursor?.(line, col);
@@ -120,4 +124,5 @@ export function resetOverlays(): void {
   layerEl?.remove();
   layerEl = null;
   ctx = null;
+  lastCursor = null;
 }
