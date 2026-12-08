@@ -114,7 +114,11 @@ export function createLightbox(doc: Document = document): Lightbox {
   dialog.addEventListener('click', ev => {
     if (ev.target === dialog || ev.target === stage) close();
   });
-  dialog.addEventListener('close', () => picture.removeAttribute('src'));
+  // The browser delivers `close` later (with the next frame): by then the
+  // lightbox may show the next picture, which must keep its address.
+  dialog.addEventListener('close', () => {
+    if (!dialog.open) picture.removeAttribute('src');
+  });
   doc.body.append(dialog);
 
   return {

@@ -221,6 +221,19 @@ describe('lightbox', () => {
     expect(dialog.open).toBe(false);
   });
 
+  it('keeps the picture when the close event of the one before arrives late', () => {
+    const box = createLightbox();
+    const dialog = document.querySelector('dialog') as HTMLDialogElement;
+    box.open('a.png', 'a');
+    HTMLDialogElement.prototype.close = function () {
+      this.open = false; // the event comes with the next frame
+    };
+    box.close();
+    box.open('b.png', 'b');
+    dialog.dispatchEvent(new Event('close'));
+    expect(dialog.querySelector('img')?.getAttribute('src')).toBe('b.png');
+  });
+
   it('opens, zooms to the original size and closes by button or click beside', () => {
     const box = createLightbox();
     const dialog = document.querySelector('dialog') as HTMLDialogElement;
