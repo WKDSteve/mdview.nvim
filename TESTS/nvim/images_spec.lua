@@ -12,10 +12,18 @@ local images = require("mdview.bindings.usrcmds.images")
 
 local orig = { notify = vim.notify, send = control.send, value = bcfg.defaults.images }
 
+-- Whether this machine has a local client build must not change what is said here
+-- (features_spec.lua tests that warning).
+local features = require("mdview.core.features")
+local real_check = features.check
+
 describe(":MDView images", function()
   local sent, messages
 
   before_each(function()
+    features.check = function()
+      return true
+    end
     sent, messages = {}, {}
     vim.notify = function(msg)
       messages[#messages + 1] = msg
@@ -29,6 +37,7 @@ describe(":MDView images", function()
   end)
 
   after_each(function()
+    features.check = real_check
     state.set_server(nil)
     bcfg.defaults.images = orig.value
     vim.notify = orig.notify

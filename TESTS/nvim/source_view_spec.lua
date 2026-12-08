@@ -12,10 +12,18 @@ local source = require("mdview.bindings.usrcmds.source")
 
 local orig = { notify = vim.notify, send = control.send }
 
+-- Whether this machine has a local client build must not change what is said here
+-- (features_spec.lua tests that warning).
+local features = require("mdview.core.features")
+local real_check = features.check
+
 describe(":MDView source", function()
   local sent, messages, delivered
 
   before_each(function()
+    features.check = function()
+      return true
+    end
     sent, messages, delivered = {}, {}, true
     vim.notify = function(msg)
       messages[#messages + 1] = msg
@@ -28,6 +36,7 @@ describe(":MDView source", function()
   end)
 
   after_each(function()
+    features.check = real_check
     state.set_server(nil)
     vim.notify = orig.notify
     control.send = orig.send
