@@ -5,6 +5,9 @@
 
 ---@diagnostic disable: undefined-global
 
+-- The pushes go through the stubbed jobstart here (see the helper).
+dofile(vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h") .. "/helpers/post_over_jobstart.lua")()
+
 -- setup() is done once by the harness; enable line_diff directly for this spec.
 local config = require("mdview.config")
 local orig_line_diff = config.defaults.experimental.line_diff

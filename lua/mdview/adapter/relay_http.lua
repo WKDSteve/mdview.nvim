@@ -1,7 +1,11 @@
 ---@module 'mdview.adapter.relay_http'
--- A short request to the relay over a plain TCP connection, without curl.
+-- Requests to the relay over a plain TCP connection, without curl.
 --
--- For the few requests that must finish before the caller goes on -- the close
+-- `post_async` carries every push. A curl process per push held the editor for
+-- 6 ms in the median and for more than 50 ms in 5 % of the pushes on Windows
+-- (up to 264 ms); the connection costs under 1 ms.
+--
+-- `request_sync` is for the few requests that must finish before the caller goes on -- the close
 -- signal and the detach right before the relay or Neovim goes away, the probe
 -- of a shared relay on `:MDView start`. With curl each of them cost a process
 -- start on the editor thread: on Windows 150-450 ms under load, even when the
@@ -87,6 +91,103 @@ function M.request_sync(port, method, target, timeout_ms)
     return nil, "no HTTP answer"
   end
   return body, nil
+end
+
+--- curl's exit codes, which the callers of a push already speak.
+M.E_CONNECT = 7
+M.E_TIMEOUT = 28
+M.E_EMPTY = 52
+M.E_SEND = 55
+M.E_URL = 3
+
+---@param text string
+---@return string[]|nil # the non-empty lines, as a curl job collected them
+local function lines_of(text)
+  local out = {}
+  for line in text:gmatch("[^\r\n]+") do
+    out[#out + 1] = line
+  end
+  return #out > 0 and out or nil
+end
+
+--- POST `body` to `url` (`http://127.0.0.1:<port>/…`) without blocking.
+--- `cb(code, stdout_lines, stderr_lines)` runs on the main loop: code 0 when the
+--- relay answered (whatever the status, `stdout_lines` its body), else one of the
+--- `E_*` codes with the reason in `stderr_lines`.
+---@param url string
+---@param body string
+---@param timeout_ms integer
+---@param cb fun(code: integer, stdout_lines: string[]|nil, stderr_lines: string[]|nil)
+---@return nil
+function M.post_async(url, body, timeout_ms, cb)
+  local uv = vim.uv or vim.loop
+  local host, port, target = url:match("^http://([^/:]+):(%d+)(/.*)$")
+  local tcp = host and uv.new_tcp()
+  local timer = tcp and uv.new_timer()
+  local chunks = {}
+  local done = false
+
+  local function finish(code, reason)
+    if done then
+      return
+    end
+    done = true
+    if timer and not timer:is_closing() then
+      timer:close()
+    end
+    if tcp and not tcp:is_closing() then
+      tcp:close()
+    end
+    local answer = table.concat(chunks)
+    local head, payload = answer:match("^(.-)\r\n\r\n(.*)$")
+    if head and head:match("^HTTP/1%.%d %d%d%d") then
+      -- An answer that came is the answer, even when the send side broke after.
+      code, reason = 0, nil
+    elseif code == 0 then
+      code, reason = M.E_EMPTY, "empty reply from the relay"
+    end
+    vim.schedule(function()
+      cb(code, code == 0 and lines_of(payload) or nil, reason and { reason } or nil)
+    end)
+  end
+
+  if not (tcp and timer) then
+    finish(M.E_URL, "cannot send to " .. tostring(url))
+    return
+  end
+  timer:start(timeout_ms, 0, function()
+    finish(M.E_TIMEOUT, "no answer within " .. timeout_ms .. " ms")
+  end)
+  local head = (
+    "POST %s HTTP/1.0\r\nHost: %s:%s\r\nContent-Type: text/markdown\r\n"
+    .. "Content-Length: %d\r\nConnection: close\r\n\r\n"
+  ):format(target, host, port, #body)
+  local ok, rc, cerr = pcall(tcp.connect, tcp, host, tonumber(port), function(connect_err)
+    if done then
+      return
+    end
+    if connect_err then
+      finish(M.E_CONNECT, "could not connect: " .. connect_err)
+      return
+    end
+    tcp:read_start(function(read_err, data)
+      if read_err then
+        finish(M.E_EMPTY, read_err)
+      elseif data then
+        chunks[#chunks + 1] = data
+      else
+        finish(0)
+      end
+    end)
+    tcp:write({ head, body }, function(write_err)
+      if write_err then
+        finish(M.E_SEND, "send failed: " .. write_err)
+      end
+    end)
+  end)
+  if not ok or not rc then
+    finish(M.E_CONNECT, "could not connect: " .. tostring(ok and cerr or rc))
+  end
 end
 
 return M

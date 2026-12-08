@@ -254,3 +254,70 @@ describe("the on-demand reports ask /health without a process", function()
     assert.are.equal(1, #relay.requests)
   end)
 end)
+
+describe("relay_http.post_async", function()
+  local relay_http = fresh("mdview.adapter.relay_http")
+
+  local function post(url, body, timeout_ms)
+    local got
+    relay_http.post_async(url, body, timeout_ms or 2000, function(code, out, err)
+      got = { code = code, out = out, err = err, fast = vim.in_fast_event() }
+    end)
+    assert.is_nil(got, "the call must not wait for the answer")
+    vim.wait(5000, function()
+      return got ~= nil
+    end, 5)
+    assert.is_table(got, "no callback")
+    assert.is_false(got.fast, "the callback runs on the main loop")
+    return got
+  end
+
+  it("@network sends the whole body and hands back the answer's lines", function()
+    local body = string.rep("x", 200000) .. "END"
+    local seen = ""
+    local server = assert(uv.new_tcp())
+    assert(server:bind("127.0.0.1", 0))
+    local client
+    server:listen(1, function()
+      client = assert(uv.new_tcp())
+      server:accept(client)
+      client:read_start(function(_, data)
+        seen = seen .. (data or "")
+        if seen:sub(-3) == "END" then
+          client:write("HTTP/1.0 409 Conflict\r\nContent-Length: 6\r\n\r\nstale\n", function()
+            client:close()
+          end)
+        end
+      end)
+    end)
+    local got = post(("http://127.0.0.1:%d/update?key=k&token=t"):format(server:getsockname().port), body)
+    server:close()
+    assert.are.equal(0, got.code)
+    assert.are.same({ "stale" }, got.out)
+    assert.is_truthy(seen:find("^POST /update%?key=k&token=t HTTP/1%.0\r\n"))
+    assert.is_truthy(seen:find("Content-Length: " .. #body, 1, true))
+    assert.are.equal(body, seen:sub(-#body))
+  end)
+
+  it("@network reports a silent relay after the limit and a closed port at once", function()
+    local f = fixture(function()
+      return nil
+    end)
+    local silent = post(("http://127.0.0.1:%d/update"):format(f.port), "a", 100)
+    f.close()
+    assert.are.equal(relay_http.E_TIMEOUT, silent.code)
+    local closed = post("http://127.0.0.1:1/update", "a")
+    assert.are.equal(relay_http.E_CONNECT, closed.code)
+    assert.is_truthy(closed.err[1])
+  end)
+
+  it("@network an empty 204 is a success without lines", function()
+    local f = fixture(function()
+      return "HTTP/1.0 204 No Content\r\n\r\n"
+    end)
+    local got = post(("http://127.0.0.1:%d/control"):format(f.port), "{}")
+    f.close()
+    assert.are.equal(0, got.code)
+    assert.is_nil(got.out)
+  end)
+end)

@@ -14,6 +14,9 @@
 
 ---@diagnostic disable: undefined-global, duplicate-set-field
 
+-- The pushes go through the stubbed jobstart here (see the helper).
+dofile(vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h") .. "/helpers/post_over_jobstart.lua")()
+
 -- Private instances: other specs replace functions on the shared modules.
 local function fresh(name)
   local saved = package.loaded[name]

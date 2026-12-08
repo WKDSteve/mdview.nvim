@@ -74,16 +74,22 @@ describe("ws_client.wait_ready without curl", function()
   end)
 end)
 
-describe("ws_client.send_markdown without curl", function()
-  it("reports the missing curl as a failed POST and never touches a shell", function()
-    without_curl(function(echoed)
-      ws.send_markdown("C:/spec/no-curl.md", "$(rm -rf ~) `id`", { immediate = true })
-      -- the failure notice is scheduled, not echoed inline
-      vim.wait(200, function()
-        return #echoed > 0
+describe("ws_client pushes", function()
+  it("@network need no curl and start no process", function()
+    without_curl(function()
+      local got
+      vim.g.mdview_server_port = 1 -- nothing listens there
+      ws.send_spotlight('{"type":"spotlight"}', function(ok, err)
+        got = { ok, err }
       end)
-      assert(#echoed > 0, "expected a failure message")
-      assert(echoed[1]:find("curl not found", 1, true), "expected the missing-curl reason, got: " .. echoed[1])
+      vim.wait(5000, function()
+        return got ~= nil
+      end, 10)
+      vim.g.mdview_server_port = nil
+
+      assert.is_table(got, "a relay that is not there must still answer the callback")
+      assert.is_false(got[1])
+      assert(tostring(got[2]):find("could not connect", 1, true), "unexpected detail: " .. tostring(got[2]))
     end)
   end)
 end)
@@ -117,58 +123,6 @@ local function with_failing_jobstart(start, fn)
   end
 end
 
---- The argument after `--data-binary` in a POST's argv: `@-` (stdin) when nothing goes through a file.
----@param argv string[]
----@return string
-local function body_source_of(argv)
-  for i, a in ipairs(argv) do
-    if a == "--data-binary" then
-      return argv[i + 1]
-    end
-  end
-  error("no --data-binary in " .. vim.inspect(argv))
-end
-
-describe("ws_client.send_spotlight when curl cannot be started", function()
-  local cases = {
-    { "returns -1", -1 },
-    { "returns 0", 0 },
-    {
-      "throws",
-      function()
-        error("E475: Invalid value for argument cmd: 'curl' is not executable")
-      end,
-    },
-  }
-
-  for _, case in ipairs(cases) do
-    it("answers cb(false, ...) at once when jobstart " .. case[1], function()
-      with_failing_jobstart(case[2], function(args)
-        local got
-        ws.send_spotlight('{"type":"spotlight"}', function(ok, err)
-          got = { ok, err }
-        end)
-
-        assert.is_table(got, "the callback must not be left waiting for an on_exit that never comes")
-        assert.is_false(got[1])
-        assert(tostring(got[2]):find("could not start curl", 1, true), "unexpected detail: " .. tostring(got[2]))
-        assert.are.equal(1, #args)
-        assert.are.equal("@-", body_source_of(args[1]), "the body goes over stdin, not into a file")
-      end)
-    end)
-  end
-
-  it("still reports a started job's exit through the callback", function()
-    with_failing_jobstart(7, function()
-      local got
-      ws.send_spotlight('{"type":"spotlight"}', function(ok)
-        got = ok
-      end)
-      assert.is_nil(got) -- 7 is a valid job id: the answer comes with on_exit
-    end)
-  end)
-end)
-
 describe("ws_client.wait_ready when curl cannot be started", function()
   it("gives up with cb(false) after the timeout instead of waiting for ever", function()
     with_failing_jobstart(-1, function()
@@ -186,11 +140,8 @@ describe("ws_client.wait_ready when curl cannot be started", function()
   end)
 end)
 
-describe("ws_client POST body over stdin, real curl", function()
-  it("a body of several MB arrives whole, with no temp file made", function()
-    if vim.fn.executable("curl") ~= 1 then
-      return pending("curl is not installed")
-    end
+describe("ws_client POST body, real connection", function()
+  it("@network a body of several MB arrives whole, with no temp file made", function()
     local uv = vim.uv
     local size = 6 * 1024 * 1024
     local body = string.rep("0123456789abcdef", size / 16)
@@ -245,7 +196,7 @@ describe("ws_client POST body over stdin, real curl", function()
     local after = #vim.fn.glob(vim.fn.fnamemodify(vim.fn.tempname(), ":h") .. "/*", false, true)
     server:close()
 
-    assert.is_true(done, "no answer from curl")
+    assert.is_true(done, "no answer: " .. vim.inspect(got))
     assert.is_true(result[1], tostring(result[2]))
     assert.are.equal(size, got.length)
     assert.are.equal(size, got.bytes)

@@ -4,7 +4,7 @@
 -- is the project root. The directory is in the spec's @cache-inputs.
 --
 -- Unlike the binding sheets (_bindings.lua), nothing of the transport is replaced: these sheets exist so that
--- `testing perf` sees the processes a preview really starts -- the relay, the curl of every push, the curl of the
+-- `testing perf` sees the processes a preview really starts -- the relay, the curl of the
 -- browser->Neovim poll (inbound_poll, every 250 ms) and the short blocking curls of /health, /close and /attach.
 --
 -- * The relay is the one built inside this checkout (`node scripts/build-go.mjs` or `npm run build:go` writes

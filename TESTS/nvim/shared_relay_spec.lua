@@ -7,6 +7,9 @@
 
 ---@diagnostic disable: undefined-global, duplicate-set-field
 
+-- The pushes go through the stubbed jobstart here (see the helper).
+dofile(vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h") .. "/helpers/post_over_jobstart.lua")()
+
 local shared = require("mdview.adapter.shared_relay")
 local ws = require("mdview.adapter.ws_client")
 local state = require("mdview.core.state")

@@ -12,6 +12,9 @@
 
 ---@diagnostic disable: undefined-global, duplicate-set-field
 
+-- The pushes go through the stubbed jobstart here (see the helper).
+dofile(vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h") .. "/helpers/post_over_jobstart.lua")()
+
 -- A private instance: line_diff_transport_spec.lua stubs ws.send_markdown on
 -- the shared module while it runs, and this spec needs the real one.
 local shared = package.loaded["mdview.adapter.ws_client"]
@@ -317,26 +320,11 @@ describe("ws_client keys lane (keycast)", function()
     assert.are.equal(2, #started, "nothing left to send")
   end)
 
-  it("the typed keys go through curl's stdin, never into a temp file, with a time limit", function()
+  it("a batch of keys has a time limit of its own", function()
     ws.send_keys('{"text":":w<CR>"}')
-    local cmd = started[1].cmd
-    local joined = table.concat(cmd, " ")
-    assert.truthy(joined:find("--data-binary @- ", 1, true), joined)
-    assert.is_nil(joined:find("@[A-Za-z]:") or joined:find("@/"), "no @<file> argument: " .. joined)
+    local joined = table.concat(started[1].cmd, " ")
     assert.truthy(joined:find("--max-time " .. ws.KEYS_MAX_TIME_S, 1, true), joined)
     assert.are.equal('{"text":":w<CR>"}', started[1].body)
-    assert.are.equal("stdin", started[1].closed)
-  end)
-
-  it("no POST puts its body into a temp file: every one reads curl's stdin", function()
-    ws.send_keys('{"text":"x"}')
-    ws.send_control("room", '{"selection":false}')
-    for _, job in ipairs(started) do
-      local joined = table.concat(job.cmd, " ")
-      assert.truthy(joined:find("--data-binary @- ", 1, true), joined)
-      assert.is_nil(joined:find("@[A-Za-z]:") or joined:find("@/"), joined)
-      assert.are.equal("stdin", job.closed)
-    end
   end)
 
   it("reports the outcome of a batch: ok, or the relay's answer", function()

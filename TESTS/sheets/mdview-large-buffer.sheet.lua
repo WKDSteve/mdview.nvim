@@ -1,6 +1,6 @@
 -- A large unsaved buffer reaches a tab whole, and typing leaves no files in the temp folder (task
--- mdview.nvim/abnahme-post-body-ueber-stdin-grosser-puffer-und-idempotente, mdview.nvim@28eec6c: every POST body goes
--- through curl's stdin). The real relay of this checkout (TESTS/sheets/_relay.lua); the tab is the stand-in
+-- mdview.nvim/abnahme-post-body-ueber-stdin-grosser-puffer-und-idempotente, mdview.nvim@28eec6c: POST bodies never go
+-- through a temp file). The real relay of this checkout (TESTS/sheets/_relay.lua); the tab is the stand-in
 -- TESTS/sheets/tab_standin.mjs, joined to the room of the document over /ws as the page does, so what a tab gets is
 -- read as bytes. The document gets about 3 MB of text it never saved (far beyond a command line), ending in a marker; then three lines are typed.
 return {

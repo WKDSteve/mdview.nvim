@@ -391,7 +391,7 @@ preview, so the audience sees what is typed. `:MDView overlay keycast off` (or
 a command — Neovim marks nothing about such a read — so it is shown. Switch
 the overlay off (`:MDView overlay keycast off`) before typing a password into
 such a plugin. The keys go to the loopback relay and the preview tabs only,
-never anywhere else; curl gets them on its stdin, so they never land in a
+never anywhere else; they go over the loopback connection, never into a
 file, and the relay does not keep them: a tab opened or reloaded later shows
 nothing typed before.
 
@@ -404,7 +404,7 @@ says the overlay is unavailable and captures nothing.
 **Cost.** `vim.on_key` is attached only while the overlay is on *and* a
 session runs, and detached when either ends. Keys are sent in batches — at
 most one POST to `/keys` every 120 ms while typing, carrying the whole
-current line, one curl at a time (a newer line replaces one still waiting) —
+current line, one request at a time (a newer line replaces one still waiting) —
 never one request per keystroke.
 
 - **Module:** `lua/mdview/core/keycast.lua`, `src/client/render/overlays/keycast.ts`

@@ -333,94 +333,42 @@ local function control_url_for(path)
   return endpoint_url_for("control", path)
 end
 
--- Collects stdout/stderr lines and returns them to the callback so caller
--- (try_send_pending) can log the server response body (and quickly detect empty replies).
--- Helper: execute an HTTP POST using curl via jobstart.
+-- Helper: one HTTP POST to the relay (adapter/relay_http, no process).
 -- Callback signature: cb(exit_code:number, stdout_lines:string[]|nil, stderr_lines:string[]|nil)
 --
--- The body travels over curl's stdin and an argv list, never through a shell and
--- never through a file: it is the user's buffer text (possibly unsaved), and a
--- shell would run any `$(...)` or backtick span in it, while a temp file would
--- leave it on the disk (for good when curl hangs or Neovim dies). Without curl the POST fails explicitly (a missing tool
--- is a failure, not a success with no response). The same goes for a curl that
--- cannot be started (jobstart answers 0 or -1, or throws): no `on_exit` will ever
--- come, so the callback is invoked right away with exit code JOBSTART_FAILED --
--- a caller that waits on it (the spotlight mirror holds a request back while one
--- is in flight) must not wait forever.
+-- The body is the user's buffer text (possibly unsaved): it goes over the
+-- loopback connection and nowhere else, never through a shell, a file or an
+-- argv. A POST that cannot be made reports so through `cb`, so a caller that
+-- waits on it (the spotlight mirror holds a request back while one is in flight)
+-- never waits for ever.
 ---@internal
 ---@param url URL # target URL for the POST request
 ---@param body string # request body content
 ---@param cb fun(exit_code: integer, stdout_lines: string[]|nil, stderr_lines: string[]|nil)? # optional callback invoked on completion
----@param opts? { max_time?: integer } # max_time: curl's --max-time in seconds
----@return integer|nil # job ID if curl was started, nil when it was not (cb has been called already)
+---@param opts? { max_time?: integer } # max_time: the limit in seconds
+---@return nil
 local function http_post_nonblocking(url, body, cb, opts)
-  cb = cb or function() end
-  opts = opts or {}
-  if fn.executable("curl") ~= 1 then
-    cb(127, nil, { CURL_MISSING })
-    return nil
-  end
-
-  local stdout_acc = {}
-  local stderr_acc = {}
-
-  local args = { "-sS", "-X", "POST", url, "--data-binary", "@-" }
-  if opts.max_time then
-    vim.list_extend(args, { "--max-time", tostring(opts.max_time) })
-  end
-  vim.list_extend(args, { "-H", "Content-Type: text/markdown" })
-  local ok_start, jid = pcall(fn.jobstart, vim.list_extend({ "curl" }, args), {
-    stdout_buffered = true,
-    stderr_buffered = true,
-    on_stdout = function(_, data, _)
-      if data and #data > 0 then
-        for _, line in ipairs(data) do
-          if line and line ~= "" then
-            table.insert(stdout_acc, line)
-          end
-        end
-      end
-    end,
-    on_stderr = function(_, data, _)
-      if data and #data > 0 then
-        for _, line in ipairs(data) do
-          if line and line ~= "" then
-            table.insert(stderr_acc, line)
-          end
-        end
-      end
-    end,
-    on_exit = function(_, code, _)
-      -- pass collected stdout/stderr to callback
-      cb(code, (#stdout_acc > 0) and stdout_acc or nil, (#stderr_acc > 0) and stderr_acc or nil)
-    end,
-  })
-  if not ok_start or type(jid) ~= "number" or jid <= 0 then
-    local reason = ok_start and ("jobstart returned " .. tostring(jid)) or tostring(jid)
-    cb(JOBSTART_FAILED, nil, { "could not start curl: " .. reason })
-    return nil
-  end
-  -- The body goes through the pipe; closing stdin is curl's end of input.
-  pcall(fn.chansend, jid, body)
-  pcall(fn.chanclose, jid, "stdin")
-  return jid
+  local limit = ((opts and opts.max_time) or M.POST_TIMEOUT_S) * 1000
+  require("mdview.adapter.relay_http").post_async(url, body, limit, cb or function() end)
 end
 
 -- ---------------------------------------------------------------------------
--- Ordered lanes. Every POST is its own curl process, and two processes started
--- a few milliseconds apart reach the relay in whichever order Windows (and its
--- virus scanner) happens to finish starting them. For the room's content that
+-- Ordered lanes. Every POST has a connection of its own, and two sent a few
+-- milliseconds apart reach the relay's handlers in either order. For the room's content that
 -- can leave an older text as the relay's LastPayload; for /control a stale
 -- `{"selection":false}` can land after the new selection. So the posts of one
--- room and one channel go through a lane: at most one curl in flight, the rest
+-- room and one channel go through a lane: at most one POST in flight, the rest
 -- queued in order. While queued, a full state replaces what it supersedes, so
--- a burst costs two curls (the one in flight and the newest), not one per push.
+-- a burst costs two POSTs (the one in flight and the newest), not one per push.
 -- ---------------------------------------------------------------------------
 
--- A curl that neither answers nor exits must not hold its lane for ever: after
+-- A POST that gets no answer must not hold its lane for ever: after
 -- this long the next entry goes out anyway (the relay is local; a healthy POST
 -- takes milliseconds, a slow first start a few hundred).
 M.LANE_STALL_MS = M.LANE_STALL_MS or 5000
+
+-- The limit of one POST without a `max_time` of its own.
+M.POST_TIMEOUT_S = 30
 
 ---@class mdview.ws_client.LaneEntry
 ---@field url string
@@ -429,7 +377,7 @@ M.LANE_STALL_MS = M.LANE_STALL_MS or 5000
 ---@field supersedes boolean|nil # a full state: every entry queued before it is dropped
 ---@field merge_key string|nil # a queued entry with the same merge_key is dropped in favour of this one
 ---@field on_drop fun()|nil # called when the entry is dropped without being sent
----@field max_time integer|nil # curl --max-time, in seconds
+---@field max_time integer|nil # the limit of this POST, in seconds
 
 ---@class mdview.ws_client.Lane
 ---@field busy boolean
@@ -680,7 +628,7 @@ function M.send_scroll(path, line, total, viewfrac, col)
   end
   -- Through a lane per room: an older position landing after a newer one
   -- would jump the tab back. Each position is the whole state, so a queued
-  -- one is superseded -- holding `j` costs two curls, not one per line.
+  -- one is superseded -- holding `j` costs two POSTs, not one per line.
   lane_post(lane_name("scroll", path), { url = scroll_url_for(path), body = body, supersedes = true })
   -- The tabs of other display languages show the same lines: they scroll with it.
   for _, follower in ipairs(require("mdview.core.lang_rooms").followers(path)) do
@@ -860,7 +808,7 @@ end
 --- Unlike every other sidecar this takes no room key: the spotlights belong to
 --- the editor, not to a document, and apply to whatever each tab is showing.
 ---
---- `cb` reports whether the relay took it. `curl -sS` exits 0 on an HTTP error
+--- `cb` reports whether the relay took it. a POST reports code 0 on an HTTP error
 --- too, so success is "exit 0 AND an empty body" -- a relay older than the
 --- `/spotlight` route answers its static file server's "404 page not found",
 --- which the caller reports once as the actionable thing it is.
@@ -881,22 +829,23 @@ function M.send_spotlight(json, cb)
       cb(true, nil)
       return
     end
-    local detail = table.concat(stdout_lines or stderr_lines or { "curl exit " .. tostring(code) }, " "):sub(1, 200)
+    local detail =
+      table.concat(stdout_lines or stderr_lines or { "POST failed, code " .. tostring(code) }, " "):sub(1, 200)
     cb(false, detail)
   end)
 end
 
--- How long one keycast POST may take before curl gives up (the relay is local).
+-- How long one keycast POST may take (the relay is local).
 M.KEYS_MAX_TIME_S = 2
 
 -- Public: send a keycast batch (JSON, e.g. {"text":":w<CR>"}) to every tab
 -- (/keys, no room key: the keys are the editor's). It goes through a lane of its
--- own: at most one curl in flight, and a newer batch replaces the one waiting
--- (each carries the whole line), so a held key costs one curl at a time, never
--- a pile of them, and an older line never overtakes a newer one. The body goes
--- to curl's stdin, so the typed keys never land in a temp file, and curl gives
--- up after KEYS_MAX_TIME_S. cb(ok, err) reports the outcome of a batch that was
--- sent (a replaced one gets no answer); err is the relay's answer or curl's.
+-- own: at most one POST in flight, and a newer batch replaces the one waiting
+-- (each carries the whole line), so a held key costs one POST at a time, never
+-- a pile of them, and an older line never overtakes a newer one. The typed keys
+-- go over the connection only, never into a temp file, with a limit of
+-- KEYS_MAX_TIME_S. cb(ok, err) reports the outcome of a batch that was sent (a
+-- replaced one gets no answer); err is the relay's answer or the connection's.
 ---@param json string
 ---@param cb? fun(ok: boolean, err: string|nil)
 ---@return nil
@@ -919,7 +868,8 @@ function M.send_keys(json, cb)
         cb(true, nil)
         return
       end
-      local detail = table.concat(stdout_lines or stderr_lines or { "curl exit " .. tostring(code) }, " "):sub(1, 200)
+      local detail =
+        table.concat(stdout_lines or stderr_lines or { "POST failed, code " .. tostring(code) }, " "):sub(1, 200)
       cb(false, detail)
     end,
   })

@@ -32,7 +32,7 @@ return {
     prompt = "error",
     deprecation = "error",
     scheduled_error = "error",
-    -- The process guard is on: the plugin shells out to curl (see guard_allow.spawn).
+    -- The process guard is on: the plugin shells out to curl for /health and the poll (see guard_allow.spawn).
     process_net = "error",
     -- The suite leaves no state behind: the specs that open buffers, windows or tab pages put the
     -- editor back through TESTS/nvim/helpers/ui_reset.lua after each case, and the ones that attach
@@ -66,7 +66,7 @@ return {
   },
   -- What the specs may do on purpose.
   guard_allow = {
-    -- ws_client pushes buffer content with `curl -X POST` to the local relay; the specs exercise
+    -- ws_client asks the local relay with `curl` (/health, /attach); the specs exercise
     -- that transport against a port without a server, so the spawn is the behavior under test.
     spawn = {
       "curl",

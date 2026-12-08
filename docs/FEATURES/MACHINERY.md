@@ -25,13 +25,20 @@ that must finish before the caller goes on (`/close`, `/detach`, the shared
 use a plain loopback connection (`adapter/relay_http.lua`) instead of a curl
 process, whose start alone blocks the editor for 150-450 ms on Windows.
 
+The pushes (`/update`, `/diff`, `/control`, `/spans`, `/scroll`, `/keys`, …)
+use such a connection too, without waiting for the answer. Measured on Windows
+over 600 pushes of 10 KB: a `curl` process per push held the editor for 5.7 ms
+in the median and for more than 50 ms in 30 of them (maximum 264 ms), the
+connection for 0.7 ms (maximum 8.9 ms). `curl` is still used for `/health` while
+the relay starts, for the browser-to-Neovim poll and for downloads.
+
 - **Module:** `lua/mdview/adapter/ws_client.lua` (`wait_ready`, `reset_ready`, `_ready`)
 - **Why:** the missing `cb(true)` is what made the need for a cache visible in
   the first place.
 
 ## Trailing throttle for live pushes
 
-Every push starts a `curl` process. Fast edits collapse into **one trailing**
+Every push sends the buffer to the relay. Fast edits collapse into **one trailing**
 push rather than one per keystroke.
 
 Important, and easy to get wrong: unlike the scroll-sync throttle, which simply
@@ -44,18 +51,18 @@ window is *deferred*, not dropped.
 
 ## Ordered lanes per room
 
-Two `curl` processes started a few milliseconds apart reach the relay in either
-order (measured on Windows: 3 of 60 back-to-back pairs arrived swapped). For a
+Two POSTs sent a few milliseconds apart go over connections of their own and can
+be handled in either order. For a
 room's content that could leave an older text as the relay's last payload, for
 `/control` a stale `{"selection":false}` could land after the new selection.
 So the content posts of one room (`/update` and `/diff`) share one lane, and its
-`/control` posts another: at most one `curl` in flight per lane, the rest
+`/control` posts another: at most one POST in flight per lane, the rest
 queued in order. A queued full text is replaced by a newer one (a burst costs
 the post in flight plus the newest), a queued selection by a newer selection;
 other controls are partial and all go out. `/spans` (stored and replayed to
 joining tabs) and `/scroll` have a lane each, where a queued payload is replaced
 by a newer one; `/doc` (browser history) has a lane where every switch goes out
-in order. A `curl` that never exits frees its lane after `LANE_STALL_MS` (5 s).
+in order. A POST that gets no answer frees its lane after `LANE_STALL_MS` (5 s).
 
 - **Module:** `lua/mdview/adapter/ws_client.lua` (`lane_post`, `reset_lanes`)
 
