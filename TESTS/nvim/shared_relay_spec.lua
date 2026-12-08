@@ -205,6 +205,46 @@ describe("shared_relay", function()
     end
   end)
 
+  it("takes over once the tab is known when the focus came before it, unless it left again", function()
+    local orig_takeover, orig_beat = shared.takeover, shared._heartbeat
+    local took, beats = 0, 0
+    shared.takeover = function()
+      if not shared.tab_room() then
+        return false
+      end
+      took = took + 1
+      return true
+    end
+    shared._heartbeat = function()
+      beats = beats + 1
+    end
+    local group = vim.api.nvim_create_augroup("MdviewSharedSpec", { clear = true })
+    local ok, err = pcall(function()
+      attach_as_non_owner({})
+      shared.attach_autocmds(group)
+      vim.api.nvim_exec_autocmds("FocusGained", { group = group })
+      assert.are.equal(0, took)
+      assert.are.equal(1, beats, "asks the relay right away")
+      shared.apply_status({ tabs = {}, owners = {} }, vim.uv.now())
+      assert.are.equal(0, took)
+      shared.apply_status({ tabs = { ROOM }, owners = { [ROOM] = "nvim-other" } }, vim.uv.now())
+      assert.are.equal(1, took)
+      shared.apply_status({ tabs = { ROOM }, owners = { [ROOM] = "nvim-other" } }, vim.uv.now())
+      assert.are.equal(1, took, "once")
+
+      shared._tabs = {}
+      vim.api.nvim_exec_autocmds("FocusGained", { group = group })
+      vim.api.nvim_exec_autocmds("FocusLost", { group = group })
+      shared.apply_status({ tabs = { ROOM }, owners = {} }, vim.uv.now())
+      assert.are.equal(1, took, "the focus is somewhere else by now")
+    end)
+    shared.takeover, shared._heartbeat = orig_takeover, orig_beat
+    pcall(vim.api.nvim_del_augroup_by_id, group)
+    if not ok then
+      error(err, 0)
+    end
+  end)
+
   it("takes a discovery file whose relay process is gone for stale without asking its port", function()
     local file = vim.fn.tempname() .. ".json"
     local orig_path, orig_probe, orig_alive = shared.discovery_path, shared._probe, shared._pid_alive

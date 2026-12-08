@@ -45,6 +45,9 @@ M._owner = false
 M._claimed_at = 0
 --- The rooms with a connected tab, from the last /attach answer.
 M._tabs = {}
+--- The focus came before the tab's room was known (a tab that was just opened is
+--- reported by the next /attach answer): take over once it is.
+M._want_focus = false
 
 local heartbeat_timer = nil
 local heartbeat_inflight = false
@@ -331,6 +334,11 @@ function M.apply_status(st, sent_at)
   if room and state.get_preview_key() ~= room then
     state.set_preview_key(room)
   end
+  if room and M._want_focus then
+    M._want_focus = false
+    M.takeover()
+    return
+  end
   -- `<=`: uv.now() is the loop's cached clock, so a heartbeat sent in the same
   -- loop iteration as the takeover carries the same stamp and may still have
   -- left before it.
@@ -445,6 +453,7 @@ function M.detach()
   M._attached = false
   M._owner = false
   M._tabs = {}
+  M._want_focus = false
   if type(token) ~= "string" or type(port) ~= "number" then
     return
   end
@@ -475,7 +484,14 @@ function M.attach_autocmds(group)
   autocmd.create({ "FocusGained", "CursorMoved", "CursorMovedI", "InsertEnter", "BufEnter" }, function(args)
     if M._attached and (args.event == "FocusGained" or not M._owner) then
       M.takeover(args.buf)
+      if args.event == "FocusGained" and not M.tab_room() then
+        M._want_focus = true
+        M._heartbeat() -- ask now instead of waiting for the next beat
+      end
     end
+  end, opts)
+  autocmd.create({ "FocusLost" }, function()
+    M._want_focus = false
   end, opts)
 end
 
@@ -487,6 +503,7 @@ function M._reset()
   M._owner = false
   M._claimed_at = 0
   M._tabs = {}
+  M._want_focus = false
   heartbeat_failures = 0
   heartbeat_ok_once = false
 end
