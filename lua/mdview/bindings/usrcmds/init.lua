@@ -41,6 +41,7 @@ local write = require("mdview.bindings.usrcmds.write")
 local spotlight = require("mdview.bindings.usrcmds.spotlight")
 local pin = require("mdview.bindings.usrcmds.pin")
 local lang = require("mdview.bindings.usrcmds.lang")
+local views = require("mdview.core.views")
 
 local M = {}
 
@@ -129,6 +130,22 @@ function M.attach()
       desc = "Preview via the relay's own file watcher, with no Neovim in the chain",
       run = function(ctx)
         standalone.run(ctx.args.file, ctx.flags["no-browser"], ctx.flags.theme)
+      end,
+    },
+
+    {
+      path = { "view" },
+      args = {
+        {
+          name = "name",
+          type = "STRING",
+          values = views.names(),
+          desc = "Which built-in view to show",
+        },
+      },
+      desc = "Preview a built-in view: the tasks dashboard or the last test run",
+      run = function(ctx)
+        views.open(ctx.args.name)
       end,
     },
 

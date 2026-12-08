@@ -9,6 +9,20 @@ log, a table, anything, and the browser shows what the callback returns.
 The first user is casedesk.nvim's log reading copy: the browser view follows the
 filter and the folds of the copy in Neovim.
 
+## Built-in views
+
+`:MDView view tasks` and `:MDView view testing` use this contract themselves
+(`lua/mdview/core/views.lua`).
+
+| View | Shows | Needs |
+| --- | --- | --- |
+| `tasks` | the open tasks of the vault: a count per area, then the 15 most urgent of each; a click opens the task file | tasks.nvim |
+| `testing` | the last recorded run of the working directory: counts and failures; a click opens the spec at the line | testing.nvim |
+
+They read stored data and run nothing; `r` in the view's buffer renders it
+again. Only titles, case names and first failure lines are shown, escaped, so a
+task's text never becomes Markdown.
+
 ## The contract
 
 ```lua
