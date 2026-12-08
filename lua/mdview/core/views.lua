@@ -193,11 +193,14 @@ function M.available(name)
 end
 
 --- Leave the view's own little split: a file opened from there would get its
---- three lines. The tallest other window of the tab takes it.
+--- three lines. The tallest other window of the tab takes it. Without events:
+--- the preview follows the buffers that are entered, and the one shown there is
+--- not what was clicked.
 ---@param view_buf integer|nil
+---@return boolean left
 local function leave_view_window(view_buf)
   if not view_buf or vim.api.nvim_get_current_buf() ~= view_buf then
-    return
+    return false
   end
   local best, best_height = nil, 0
   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
@@ -207,9 +210,11 @@ local function leave_view_window(view_buf)
       best, best_height = win, height
     end
   end
-  if best then
-    vim.api.nvim_set_current_win(best)
+  if not best then
+    return false
   end
+  vim.cmd(("noautocmd call nvim_set_current_win(%d)"):format(best))
+  return true
 end
 
 --- Open a clicked link of the view in a window of this editor.
@@ -222,8 +227,14 @@ function M._clicked(spec, ctx, target)
   if not file or vim.fn.filereadable(file) ~= 1 then
     return
   end
-  leave_view_window(ctx.buf)
-  vim.cmd.split(vim.fn.fnameescape(file))
+  if leave_view_window(ctx.buf) then
+    vim.cmd("noautocmd split")
+    local buf = vim.fn.bufadd(file)
+    vim.bo[buf].buflisted = true
+    vim.cmd.buffer(buf)
+  else
+    vim.cmd.split(vim.fn.fnameescape(file))
+  end
   if line then
     pcall(vim.api.nvim_win_set_cursor, 0, { line, 0 })
   end

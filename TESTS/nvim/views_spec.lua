@@ -145,11 +145,24 @@ describe("generated views", function()
     local small = vim.api.nvim_get_current_win()
     local big_height = vim.api.nvim_win_get_height(big)
 
+    -- the preview follows the buffers that are entered: the document of the big
+    -- window must not be one of them
+    local entered = {}
+    local group = vim.api.nvim_create_augroup("views_spec_entered", { clear = true })
+    vim.api.nvim_create_autocmd("BufEnter", {
+      group = group,
+      callback = function(args)
+        entered[#entered + 1] = args.buf
+      end,
+    })
+
     views._clicked({
       open_target = function()
         return file, 2
       end,
     }, { buf = view_buf }, "x")
+    vim.api.nvim_del_augroup_by_id(group)
+    assert.are.same({ vim.api.nvim_get_current_buf() }, entered)
 
     local opened = vim.api.nvim_get_current_win()
     local height, line = vim.api.nvim_win_get_height(opened), vim.api.nvim_win_get_cursor(opened)[1]

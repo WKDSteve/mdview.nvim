@@ -65,6 +65,13 @@ return {
       timeout = 10000,
       note = "the click opens the file at the line",
     },
+    { on = "editor", lua = [[vim.wait(1500)]], note = "time for a push to reach the page" },
+    {
+      on = "page",
+      wait = "document.querySelector('#mdview-root')?.textContent.includes('adds wrong')",
+      timeout = 2000,
+      note = "the tab of the view still shows the view (a Lua file has no preview)",
+    },
     { on = "editor", lua = [[_G.failure = "subtracts wrong"
       vim.api.nvim_set_current_win(_G.view_win)]] },
     { on = "editor", keys = "r" },
