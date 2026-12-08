@@ -122,7 +122,9 @@ end
 function M.post_async(url, body, timeout_ms, cb)
   local uv = vim.uv or vim.loop
   local host, port, target = url:match("^http://([^/:]+):(%d+)(/.*)$")
-  local tcp = host and uv.new_tcp()
+  -- The body is the user's buffer and the URL carries the session token: the
+  -- loopback address only, whatever the caller hands in.
+  local tcp = host == require("mdview.adapter.relay_url").HOST and uv.new_tcp()
   local timer = tcp and uv.new_timer()
   local chunks = {}
   local done = false
@@ -152,7 +154,8 @@ function M.post_async(url, body, timeout_ms, cb)
   end
 
   if not (tcp and timer) then
-    finish(M.E_URL, "cannot send to " .. tostring(url))
+    -- Without the query: it holds the token, and this line is logged.
+    finish(M.E_URL, "cannot send to " .. (tostring(url):gsub("%?.*$", "")))
     return
   end
   timer:start(timeout_ms, 0, function()

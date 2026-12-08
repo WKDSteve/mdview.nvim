@@ -311,6 +311,14 @@ describe("relay_http.post_async", function()
     assert.is_truthy(closed.err[1])
   end)
 
+  it("refuses any host but the loopback address, and keeps the token out of the reason", function()
+    for _, url in ipairs({ "http://192.0.2.1:80/update?key=k&token=sekret", "http://[::1]:80/update?token=sekret" }) do
+      local got = post(url, "a", 100)
+      assert.are.equal(relay_http.E_URL, got.code)
+      assert.is_nil(got.err[1]:find("sekret", 1, true))
+    end
+  end)
+
   it("@network an empty 204 is a success without lines", function()
     local f = fixture(function()
       return "HTTP/1.0 204 No Content\r\n\r\n"
