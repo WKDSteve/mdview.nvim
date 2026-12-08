@@ -90,12 +90,14 @@ export function isDarkBackground(el: Element): boolean {
 // source decides. Deliberately wide: an address needs `//`, a scheme, or an
 // escape that spells one of these.
 const ADDRESS = /\/\/|\\|https?:|[#&](?:x0*(?:2f|3a|5c)|0*(?:47|58|92)|sol|colon|bsol);/i;
-const IMAGE_NODE = /@\{[\s\S]*\bimg\b/i;
 const NOT_LOADED = 'not drawn, it can load a picture (images are not shown)';
 
 export function canLoad(source: string): boolean {
   // A URL parser drops tabs and line breaks.
-  return ADDRESS.test(source.replace(/[\t\r\n]/g, '')) || IMAGE_NODE.test(source);
+  if (ADDRESS.test(source.replace(/[\t\r\n]/g, ''))) return true;
+  // `img` anywhere after the first `@{`: one pass, however many there are.
+  const shape = source.indexOf('@{');
+  return shape >= 0 && /\bimg\b/i.test(source.slice(shape));
 }
 
 type Drawing = { id: string; svg: string } | { error: string };
