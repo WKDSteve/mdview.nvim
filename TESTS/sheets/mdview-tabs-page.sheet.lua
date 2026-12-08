@@ -18,7 +18,7 @@ require("mdview.adapter.browser").open = function(url)
   _G.opened[#_G.opened + 1] = url
   return { open_mode = "default" }, nil
 end
-vim.fn.writefile({ "# Tabs", "", "some words to click here", "", "[other](other.md)" }, _G.fixture .. "/doc.md")
+vim.fn.writefile({ "# Tabs", "", "some words to click here", "", "[other](other.md)", "", '<input name="n">' }, _G.fixture .. "/doc.md")
 vim.fn.writefile({ "# Other" }, _G.fixture .. "/other.md")
 assert(_G.open_doc())]]
 
@@ -73,6 +73,11 @@ return {
       on = "page",
       wait = "!!document.querySelector('#mdview-root.mdview-click-cursor p span[data-sp]')",
       timeout = 10000,
+    },
+    {
+      on = "page",
+      expect = "getComputedStyle(document.querySelector('#mdview-root input')).caretColor !== 'rgba(0, 0, 0, 0)'",
+      note = "a text field keeps its caret",
     },
     { on = "page", expect = CLICK_WORD, note = "click the word" },
     {

@@ -128,6 +128,7 @@ function M.push_buffer_changes(bufnr, opts)
 
   -- Tabs of their own for this document get it too, whatever the main tab does.
   if not (opts and opts.room) then
+    require("mdview.core.side_tabs").prune()
     for _, room in ipairs(require("mdview.core.side_tabs").rooms_for(path)) do
       if room ~= target then
         M.push_buffer_changes(

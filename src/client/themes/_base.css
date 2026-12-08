@@ -1079,3 +1079,7 @@ body {
 .mdview-click-cursor {
   caret-color: transparent;
 }
+/* ...but where one types, the browser's caret stays. */
+.mdview-click-cursor :is(input, textarea, [contenteditable]) {
+  caret-color: auto;
+}

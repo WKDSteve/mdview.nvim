@@ -133,6 +133,29 @@ describe("a preview tab of its own for a link", function()
     assert.are.same({ ROOM }, side.rooms_for(OTHER))
   end)
 
+  it("opens it as a tab that no later session takes over", function()
+    inbound._handle_nav(MAIN, "other.md", "new")
+    assert.is_truthy(opened[1]:find("&reuse=0", 1, true), opened[1])
+  end)
+
+  it("forgets a tab that stayed gone, and keeps one that came back", function()
+    inbound._handle_nav(MAIN, "other.md", "new")
+    side._opening = {}
+    local every = side._prune_ms
+    side._prune_ms = 0
+    tabs = {}
+    side.prune()
+    tabs = { ROOM }
+    side.prune()
+    tabs = {}
+    side.prune()
+    local after_one_miss = side.is_side(ROOM)
+    side.prune()
+    side._prune_ms = every
+    assert.is_true(after_one_miss)
+    assert.is_false(side.is_side(ROOM))
+  end)
+
   it("does not open a second tab for a document that has one", function()
     inbound._handle_nav(MAIN, "other.md", "new")
     tabs = { MAIN, ROOM }

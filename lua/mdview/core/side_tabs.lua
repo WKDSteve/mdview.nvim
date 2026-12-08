@@ -21,11 +21,47 @@ M._rooms = {}
 ---@type table<string, integer>
 M._opening = {}
 local OPENING_MS = 5000
+-- Tabs that were closed are forgotten: a room with no tab at two looks in a
+-- row, this far apart.
+M._prune_ms = 10000
+local looked_at = nil
+---@type table<string, boolean>
+local missed = {}
 
 ---@return nil
 function M.reset()
   M._rooms = {}
   M._opening = {}
+  looked_at, missed = nil, {}
+end
+
+--- Forget the rooms whose tab is gone, so edits are not pushed to them for the
+--- rest of the session. Asks the relay at most every `_prune_ms`.
+---@return nil
+function M.prune()
+  if next(M._rooms) == nil then
+    return
+  end
+  local now = (vim.uv or vim.loop).now()
+  if looked_at and now - looked_at < M._prune_ms then
+    return
+  end
+  looked_at = now
+  require("mdview.adapter.ws_client").tab_rooms(function(tabs)
+    if not tabs then
+      return
+    end
+    for room in pairs(M._rooms) do
+      local opening = M._opening[room] and now - M._opening[room] < OPENING_MS
+      if opening or vim.tbl_contains(tabs, room) then
+        missed[room] = nil
+      elseif missed[room] then
+        M._rooms[room], M._opening[room], missed[room] = nil, nil, nil
+      else
+        missed[room] = true
+      end
+    end
+  end)
 end
 
 --- Is `room` a tab this module opened?
@@ -149,6 +185,10 @@ local function start_browser(room)
   local browser = require("mdview.config.browser").defaults
   local launcher = require("mdview.bindings.usrcmds.start.server.launcher")
   local url = launcher.resolve_browser_url({ key = room })
+  -- A tab for one linked document is never taken over by a later session.
+  if not url:find("&reuse=0", 1, true) then
+    url = url .. "&reuse=0"
+  end
   if browser.require_display and not launcher.has_display() then
     notify("[mdview] no display available, open the tab yourself: " .. url, vim.log.levels.WARN)
     return
