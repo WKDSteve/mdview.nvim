@@ -214,6 +214,7 @@ function M.open(code, opts)
     browser_cmd = browser_defaults.resolved_browser_cmd,
     browser_args = browser_defaults.browser_args,
   }
+  require("mdview.adapter.control").await_tab(key)
   local ok, handle = pcall(require("mdview.adapter.browser").open, url, browser_opts)
   if not ok or not handle then
     return false, "failed to open the browser: " .. tostring(handle)

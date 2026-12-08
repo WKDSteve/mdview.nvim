@@ -195,6 +195,7 @@ local function start_browser(room)
   end
   -- No handle is kept and nothing stops the session when this one ends: the
   -- session belongs to the main tab.
+  require("mdview.adapter.control").await_tab(room)
   local ok, handle = pcall(require("mdview.adapter.browser").open, url, {
     open_mode = browser.open_mode,
     focus = browser.focus,

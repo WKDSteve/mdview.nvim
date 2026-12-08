@@ -34,6 +34,80 @@ local function for_side_tabs(fields)
   return true
 end
 
+-- A tab that was just opened is not connected yet, and the relay does not keep
+-- controls for later. What is sent in that window is kept and sent again once
+-- the relay reports the tab.
+M.AWAIT_POLL_MS = 300
+M.AWAIT_LIMIT_MS = 20000
+local KEPT = 50
+
+---@type table<string, { sent: string[], till: integer, polling: boolean }>
+local awaiting = {}
+
+local function now()
+  return (vim.uv or vim.loop).now()
+end
+
+---@param room string
+---@param entry { sent: string[], till: integer, polling: boolean }
+local function poll(room, entry)
+  vim.defer_fn(function()
+    if awaiting[room] ~= entry then
+      return
+    end
+    if not require("mdview.core.state").get_server() or now() > entry.till then
+      awaiting[room] = nil
+      return
+    end
+    ws_client.tab_rooms(function(rooms)
+      if awaiting[room] ~= entry then
+        return
+      end
+      if rooms and vim.tbl_contains(rooms, room) then
+        awaiting[room] = nil
+        for _, json in ipairs(entry.sent) do
+          ws_client.send_control(room, json)
+        end
+      else
+        poll(room, entry)
+      end
+    end)
+  end, M.AWAIT_POLL_MS)
+end
+
+--- A browser tab for `room` is being opened.
+---@param room string|nil
+---@return nil
+function M.await_tab(room)
+  if type(room) == "string" and room ~= "" then
+    awaiting[room] = { sent = {}, till = now() + M.AWAIT_LIMIT_MS, polling = false }
+  end
+end
+
+---@param room string
+---@param json string
+local function deliver(room, json)
+  ws_client.send_control(room, json)
+  local entry = awaiting[room]
+  if not entry then
+    return
+  end
+  entry.sent[#entry.sent + 1] = json
+  if #entry.sent > KEPT then
+    table.remove(entry.sent, 1)
+  end
+  if not entry.polling then
+    entry.polling = true
+    poll(room, entry)
+  end
+end
+
+--- Forget the tabs being waited for (:MDView stop).
+---@return nil
+function M.reset()
+  awaiting = {}
+end
+
 --- Send a live control update to the open preview tab.
 --- No-op when no session is running or no target room can be resolved.
 ---@param fields table # e.g. { cursor = "caret" } or { zoom = 1.2 }
@@ -54,11 +128,11 @@ function M.send(fields, room)
   if not ok or type(json) ~= "string" then
     return false
   end
-  ws_client.send_control(key, json)
+  deliver(key, json)
   if not (type(room) == "string" and room ~= "") and for_side_tabs(fields) then
     for _, side in ipairs(require("mdview.core.side_tabs").rooms()) do
       if side ~= key then
-        ws_client.send_control(side, json)
+        deliver(side, json)
       end
     end
   end
@@ -66,7 +140,7 @@ function M.send(fields, room)
   -- display language belongs to one room and is not repeated.
   if fields.displayLang == nil then
     for _, follower in ipairs(require("mdview.core.lang_rooms").followers(key)) do
-      ws_client.send_control(follower, json)
+      deliver(follower, json)
     end
   end
   return true

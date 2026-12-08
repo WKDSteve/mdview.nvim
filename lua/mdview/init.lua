@@ -173,6 +173,7 @@ function open_tab(buf, key, opts)
     end,
   }
 
+  require("mdview.adapter.control").await_tab(key)
   local ok, handle_or_err = pcall(browser_adapter.open, browser_url, browser_opts)
   if ok and handle_or_err then
     state.set_browser(handle_or_err)

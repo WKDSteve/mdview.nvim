@@ -347,6 +347,7 @@ function M.start(opts)
         -- Record which room the visible tab watches so the "reuse"
         -- browser_behavior can route later buffers' content here.
         state.set_preview_key(key)
+        require("mdview.adapter.control").await_tab(key)
 
         local function open_tab()
           local opts_table = {
