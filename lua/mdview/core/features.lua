@@ -65,6 +65,15 @@ M.list = {
     end,
   },
   { id = "mermaid", label = "```mermaid blocks as diagrams", since = "v0.4.9", client = true },
+  {
+    id = "nvim_theme",
+    label = "a Neovim colorscheme as preview theme",
+    since = "v0.4.9",
+    client = true,
+    used = function(browser)
+      return type(browser.theme) == "string" and browser.theme:match("^nvim") ~= nil
+    end,
+  },
   -- On by default, so not announced at every start: without it a new tab opens,
   -- as before.
   { id = "tab_reuse", label = "reusing the tab of an ended session", since = "v0.4.8", relay = true, client = true },

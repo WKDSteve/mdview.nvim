@@ -15,6 +15,7 @@ import { DiffDoc, isEnvelope } from './render/diffDoc';
 import { isMarkdownPath, needsRerenderAfterDocChange, shownPath } from './render/fileKind';
 import { renderPlainText } from './render/plainText';
 import { createMermaidView } from './render/mermaid';
+import { parseNvimTheme, applyNvimTheme } from './themes/nvimPalette';
 import { installClickNav, parseLinkClick, type LinkIntent } from './render/clickNav';
 import { pickScrollTarget, fractionInBlock, hasSourcepos } from './render/scrollSync';
 import { markExternalLinks, parseExternalLinkMode } from './render/externalLinks';
@@ -96,6 +97,13 @@ const THEME_LOADERS: Record<string, () => Promise<unknown>> = {
 // without it, the theme follows the OS prefers-color-scheme.
 async function applyTheme(params: URLSearchParams): Promise<void> {
   const requested = params.get('theme') || 'github';
+  const palette = parseNvimTheme(requested);
+  if (palette) {
+    // The colors are inline on <html>, so they win over the base theme's.
+    applyNvimTheme(palette, document.documentElement);
+    await THEME_LOADERS.plain();
+    return;
+  }
   const suffixed = requested.match(/^(.*)-(light|dark)$/);
   const base = suffixed ? suffixed[1] : requested;
   if (suffixed) {

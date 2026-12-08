@@ -118,9 +118,15 @@ end
 ---   :MDView standalone
 ---   :MDView standalone notes.md
 ---   :MDView standalone notes.md --no-browser
+---   :MDView standalone notes.md --theme=nvim
 ---@param file_arg string|nil # path from the route's `file` arg
 ---@param no_browser boolean|nil # true when --no-browser was passed
-function M.run(file_arg, no_browser)
+---@param theme_arg string|nil # --theme: the look of this preview only
+function M.run(file_arg, no_browser, theme_arg)
+  if theme_arg and not require("mdview.bindings.usrcmds.theme").is_known(theme_arg) then
+    notify(("[mdview] standalone: unknown theme %q"):format(theme_arg), vim.log.levels.ERROR)
+    return
+  end
   -- The relay reads the file itself, so there is no Lua side that could
   -- translate it. Previewing the original while the config says otherwise
   -- would be a quiet lie; refuse and say how to proceed.
@@ -196,7 +202,7 @@ function M.run(file_arg, no_browser)
     -- whose whole point is opening the preview yourself (or from another device).
     local token = require("mdview.helper.gen_token")()
     local port = (defaults.server_port or 43219) + 100
-    local theme = tostring(browser_defaults.theme or "github")
+    local theme = require("mdview.core.nvim_theme").url_value(tostring(theme_arg or browser_defaults.theme or "github"))
     local highlighter = tostring(browser_defaults.highlighter or "hljs")
 
     local args = {

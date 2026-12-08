@@ -31,7 +31,7 @@
 ---@field open_url string|nil static override URL always used instead of the computed key/token URL
 ---@field require_display boolean don't auto-open a browser without a GUI/DISPLAY available (see mdview-security)
 ---@field stop_on_browser_exit boolean run :MDView stop when the opened browser process exits (isolated mode only)
----@field theme string preview theme passed to the client as ?theme= — one of "github", "dark-dimmed", "plain", "tokyonight", "catppuccin" (optionally suffixed "-light"/"-dark" to pin the color scheme); see src/client/themes/
+---@field theme string preview theme passed to the client as ?theme= — one of "github", "dark-dimmed", "plain", "tokyonight", "catppuccin" (optionally suffixed "-light"/"-dark" to pin the color scheme), or "nvim" (the colors of the running colorscheme) / "nvim:<name>" (of another installed one), taken when the preview opens; see src/client/themes/
 ---@field highlighter "hljs"|"shiki"|"nvim"|"none" code-fence syntax highlighter: "hljs" (highlight.js, light, default), "shiki" (exact VSCode/TextMate themes, heavier), "nvim" (Neovim's own colors, read out of color_my_ascii.nvim and pushed over /spans -- the preview then matches the buffer exactly; blocks it does not paint fall through to highlight.js), or "none"
 ---@field focus "browser"|"nvim" whether the opened tab may take keyboard focus ("browser", default) or focus stays in Neovim ("nvim" — clean on macOS, best-effort on Windows, no-op on Linux); default open_mode only
 ---@field external_links "new_tab"|"same_tab" open external links (http/mailto/absolute) in a new tab ("new_tab", default — keeps the preview tab) or in place ("same_tab")

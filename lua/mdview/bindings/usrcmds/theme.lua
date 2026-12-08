@@ -20,10 +20,17 @@ local M = {}
 ---@type string[]
 M.known = { "github", "dark-dimmed", "plain", "tokyonight", "catppuccin" }
 
----@internal
+--- What completion offers; "nvim:<colorscheme>" is accepted too. (Not listed:
+--- collecting every installed colorscheme would run at plugin setup.)
+---@type string[]
+M.completion = vim.list_extend({ "nvim" }, M.known)
+
 ---@param name string
 ---@return boolean
-local function is_known(name)
+function M.is_known(name)
+  if require("mdview.core.nvim_theme").parse(name) then
+    return true
+  end
   local base = name:match("^(.-)-light$") or name:match("^(.-)-dark$") or name
   for _, k in ipairs(M.known) do
     if k == base then
@@ -45,9 +52,9 @@ function M.run(name)
     return
   end
 
-  if not is_known(name) then
+  if not M.is_known(name) then
     notify(
-      ("[mdview] unknown theme %q — known: %s (optionally suffixed -light/-dark)"):format(
+      ("[mdview] unknown theme %q — known: %s (optionally suffixed -light/-dark), nvim, nvim:<colorscheme>"):format(
         name,
         table.concat(M.known, ", ")
       ),

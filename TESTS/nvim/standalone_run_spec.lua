@@ -119,6 +119,18 @@ describe("standalone.run", function()
     assert.is_true(messages_matching(vim.log.levels.INFO, "&token="))
   end)
 
+  it("--theme decides the look of this preview only, an unknown one starts nothing", function()
+    standalone.run(nil, false, "catppuccin-light")
+    vim.wait(1000, function()
+      return #spawned > 0
+    end, 10)
+    local a = spawned[1].args
+    assert.are.same({ "--theme", "catppuccin-light" }, { a[9], a[10] })
+    standalone.run(nil, false, "nope")
+    assert.are.equal(1, #spawned)
+    assert.is_true(messages_matching(vim.log.levels.ERROR, "unknown theme"))
+  end)
+
   it("a relay without --watch is refused with the version hint, nothing is spawned", function()
     usage_for_probe = "Usage:\n  -port int\n"
     run(nil, false)

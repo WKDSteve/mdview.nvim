@@ -169,6 +169,22 @@ try {
   const top = await page.evaluate(() => document.getElementById('mdview-root').scrollTop);
   check(Math.abs(top - 300) < 5, `the scroll position stays (${top})`);
   await page.screenshot({ path: resolve(outDir, 'mermaid-dark.png') });
+
+  // A Neovim palette in ?theme= wins over the base theme, and the diagrams follow its dark background.
+  const palette = ['nvim', 'c0caf5', '1a1b26', ...Array(8).fill('565f89'), 'ff9e64'].join('_');
+  const themed = await browser.newPage({ viewport: { width: 900, height: 900 }, colorScheme: 'light' });
+  await themed.goto(`${base}/?key=${encodeURIComponent(key)}&token=${token}&theme=${palette}`);
+  await themed.waitForSelector('pre.mdview-mermaid svg', { timeout: 30000 });
+  await themed.waitForTimeout(1500);
+  const look = await themed.evaluate(() => ({
+    bg: getComputedStyle(document.body).backgroundColor,
+    heading: getComputedStyle(document.querySelector('#mdview-root h1')).color,
+    fill: getComputedStyle(document.querySelector('pre.mdview-mermaid svg .node rect')).fill,
+  }));
+  check(look.bg === 'rgb(26, 27, 38)', `the background is the palette's (${look.bg})`);
+  check(look.heading === 'rgb(255, 158, 100)', `headings take the Title color (${look.heading})`);
+  check(look.fill === dark.fill, `the diagram is dark on it (${look.fill})`);
+  await themed.screenshot({ path: resolve(outDir, 'nvim-theme.png') });
   console.log(`screenshot: ${resolve(outDir, 'mermaid.png')}`);
 } catch (e) {
   failures.push(String(e));

@@ -124,10 +124,11 @@ function M.attach()
           bool = true,
           desc = "Do not open a browser tab; the URL is shown in a notification",
         },
+        { name = "theme", desc = "Theme of this preview only (a theme name, nvim or nvim:<colorscheme>)" },
       },
       desc = "Preview via the relay's own file watcher, with no Neovim in the chain",
       run = function(ctx)
-        standalone.run(ctx.args.file, ctx.flags["no-browser"])
+        standalone.run(ctx.args.file, ctx.flags["no-browser"], ctx.flags.theme)
       end,
     },
 
@@ -171,8 +172,8 @@ function M.attach()
           name = "name",
           type = "STRING",
           optional = true,
-          values = theme.known,
-          desc = "Preview theme, optionally with a -light or -dark suffix",
+          values = theme.completion,
+          desc = "Preview theme (-light/-dark), nvim or nvim:<colorscheme>",
         },
       },
       desc = "Switch the preview theme (optionally -light/-dark); no argument reports the current theme",

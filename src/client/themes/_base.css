@@ -698,6 +698,8 @@ body {
 #mdview-root h4,
 #mdview-root h5,
 #mdview-root h6 {
+  /* set by a Neovim colorscheme only (themes/nvimPalette.ts) */
+  color: var(--md-heading, inherit);
   margin-top: 24px;
   margin-bottom: 16px;
   font-weight: 600;

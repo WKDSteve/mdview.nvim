@@ -139,7 +139,17 @@ Five bundled preview themes (`github`, `dark-dimmed`, `plain`, `tokyonight`,
 scheme rather than follow the browser/OS preference. Switchable at runtime
 without reopening the tab.
 
-- **Module:** `src/client/themes/*.css`, `lua/mdview/bindings/usrcmds/theme.lua`
+`nvim` takes the colors of the running colorscheme (from `Normal`, `Comment`,
+`Title`, `WinSeparator`, `NormalFloat`, `Visual` and the link group),
+`nvim:<name>` those of another installed one, which is read in a headless Neovim
+so the editor's colors are not switched. The colors are taken when the preview
+opens; after `:colorscheme`, `:MDView theme nvim` opens it again.
+
+**Who decides the look:** `browser.theme` for `:MDView start`, the last
+`:MDView theme <name>` after that, and for [standalone](../standalone.md) the
+`--theme=` of that call, else `browser.theme`.
+
+- **Module:** `src/client/themes/*.css`, `src/client/themes/nvimPalette.ts`, `lua/mdview/core/nvim_theme.lua`
 - **Usercmds:** `:MDView theme [name]` (no argument reports the current theme)
 - **Config:** `browser.theme` (default `"github"`)
 

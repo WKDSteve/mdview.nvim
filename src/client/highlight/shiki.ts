@@ -22,7 +22,10 @@ const DECORATION_PREFIX = 'mdview-';
 function shikiTheme(): string {
   const params = new URLSearchParams(window.location.search);
   const requested = (params.get('theme') || 'github').toLowerCase();
-  const light = requested.endsWith('-light');
+  // A Neovim palette says light or dark on <html> (themes/nvimPalette.ts).
+  const light = requested.startsWith('nvim_')
+    ? document.documentElement.getAttribute('data-theme') === 'light'
+    : requested.endsWith('-light');
   const base = requested.replace(/-(light|dark)$/, '');
   const map: Record<string, string> = {
     github: light ? 'github-light' : 'github-dark',

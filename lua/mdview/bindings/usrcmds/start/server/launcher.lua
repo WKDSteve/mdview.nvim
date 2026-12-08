@@ -92,7 +92,7 @@ local function resolve_browser_url(opts)
   local browser_defaults = require("mdview.config.browser").defaults
   local theme = browser_defaults.theme
   if type(theme) == "string" and theme ~= "" then
-    url = url .. "&theme=" .. vim.uri_encode(theme)
+    url = url .. "&theme=" .. vim.uri_encode(require("mdview.core.nvim_theme").url_value(theme))
   end
 
   -- pass the code-fence highlighter choice (client reads ?hl=; lazy-loaded)

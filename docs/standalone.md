@@ -22,6 +22,7 @@ when you just want it rendered and kept open.**
 :MDView standalone                 " current buffer's file
 :MDView standalone README.md
 :MDView standalone README.md --no-browser
+:MDView standalone README.md --theme=nvim
 ```
 
 Hands the file to the relay binary's own watch mode and steps out entirely. The
@@ -46,6 +47,10 @@ relay port and the Vite dev port, so it can sit alongside a normal session.
 
 With `--no-browser`, mdview prints the preview URL in the notification — that's
 how you open it yourself, or from another device on the same machine.
+
+`--theme=` sets the look of this preview only (a theme name, `nvim` for your
+colorscheme, or `nvim:<name>`); without it `browser.theme` decides. See
+[Themes](FEATURES/RENDERING.md#themes).
 
 ### Editing in the preview
 
