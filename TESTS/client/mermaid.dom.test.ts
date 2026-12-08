@@ -7,6 +7,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createMermaidView, mermaidConfig, type MermaidApi } from '../../src/client/render/mermaid';
 import { buildCopyContent } from '../../src/client/render/copyDoc';
+import { buildPosIndex } from '../../src/client/render/sourcePos';
 
 function standIn() {
   const rendered: string[] = [];
@@ -147,5 +148,14 @@ describe('mermaid blocks', () => {
     expect(copy.html).not.toContain('<svg');
     expect(copy.text).not.toContain('secret');
     expect(copy.html).not.toContain('secret');
+  });
+
+  it('is no code block for cursor, selection and highlighter', async () => {
+    const view = createMermaidView({ load: standIn().load });
+    render(block('graph A') + `<pre data-sourcepos="5:1-7:3"><code>x</code></pre>`);
+    view.apply(root);
+    expect(buildPosIndex(root).blocks.map(b => b.firstLine)).toEqual([6]);
+    await view.idle();
+    expect(buildPosIndex(root).blocks.map(b => b.firstLine)).toEqual([6]);
   });
 });

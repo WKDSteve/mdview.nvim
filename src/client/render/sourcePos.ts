@@ -70,6 +70,9 @@ export function buildPosIndex(container: HTMLElement): PosIndex {
 
   const blocks: CodeBlock[] = [];
   container.querySelectorAll<HTMLElement>('pre[data-sourcepos]').forEach(pre => {
+    // A mermaid block shows a picture, not its source lines (render/mermaid.ts):
+    // its text is the SVG's labels and styles, nothing a column can point into.
+    if (pre.classList.contains('mdview-mermaid')) return;
     const range = blockLines(pre);
     if (!range) return;
     const lines = (pre.textContent ?? '').split('\n');
