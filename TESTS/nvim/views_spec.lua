@@ -135,4 +135,34 @@ describe("generated views", function()
     assert.are.equal(wins + 1, #vim.api.nvim_list_wins())
     vim.api.nvim_buf_delete(asked.bufnr, { force = true })
   end)
+
+  it("a click from the view's own split opens the file in the big window", function()
+    local file = vim.fn.tempname() .. ".md"
+    vim.fn.writefile({ "one", "two" }, file)
+    local big = vim.api.nvim_get_current_win()
+    local view_buf = vim.api.nvim_create_buf(false, true)
+    vim.cmd(("botright 3split | buffer %d"):format(view_buf))
+    local small = vim.api.nvim_get_current_win()
+    local big_height = vim.api.nvim_win_get_height(big)
+
+    views._clicked({
+      open_target = function()
+        return file, 2
+      end,
+    }, { buf = view_buf }, "x")
+
+    local opened = vim.api.nvim_get_current_win()
+    local height, line = vim.api.nvim_win_get_height(opened), vim.api.nvim_win_get_cursor(opened)[1]
+    local small_height = vim.api.nvim_win_get_height(small)
+    local file_buf = vim.api.nvim_win_get_buf(opened)
+    vim.api.nvim_win_close(opened, true)
+    vim.api.nvim_win_close(small, true)
+    vim.api.nvim_buf_delete(file_buf, { force = true })
+    vim.api.nvim_buf_delete(view_buf, { force = true })
+    vim.fn.delete(file)
+
+    assert.are.equal(2, line)
+    assert.is_true(height >= math.floor(big_height / 2) - 1, ("a file of %d lines"):format(height))
+    assert.are.equal(3, small_height)
+  end)
 end)

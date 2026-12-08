@@ -192,6 +192,26 @@ function M.available(name)
   return spec ~= nil and (pcall(require, spec.module))
 end
 
+--- Leave the view's own little split: a file opened from there would get its
+--- three lines. The tallest other window of the tab takes it.
+---@param view_buf integer|nil
+local function leave_view_window(view_buf)
+  if not view_buf or vim.api.nvim_get_current_buf() ~= view_buf then
+    return
+  end
+  local best, best_height = nil, 0
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local height = vim.api.nvim_win_get_height(win)
+    local floating = vim.api.nvim_win_get_config(win).relative ~= ""
+    if not floating and vim.api.nvim_win_get_buf(win) ~= view_buf and height > best_height then
+      best, best_height = win, height
+    end
+  end
+  if best then
+    vim.api.nvim_set_current_win(best)
+  end
+end
+
 --- Open a clicked link of the view in a window of this editor.
 ---@internal
 ---@param spec mdview.ViewSpec
@@ -202,6 +222,7 @@ function M._clicked(spec, ctx, target)
   if not file or vim.fn.filereadable(file) ~= 1 then
     return
   end
+  leave_view_window(ctx.buf)
   vim.cmd.split(vim.fn.fnameescape(file))
   if line then
     pcall(vim.api.nvim_win_set_cursor, 0, { line, 0 })
@@ -244,7 +265,7 @@ function M.open(name)
   vim.bo[buf].modifiable = false
   vim.cmd(("botright 3split | buffer %d"):format(buf))
 
-  local ctx = { root = (vim.uv or vim.loop).cwd() }
+  local ctx = { root = (vim.uv or vim.loop).cwd(), buf = buf }
   vim.keymap.set("n", "r", function()
     require("mdview").refresh(buf)
   end, { buffer = buf, desc = "mdview: render the view again" })
