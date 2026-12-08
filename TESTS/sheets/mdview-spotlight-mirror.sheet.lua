@@ -8,7 +8,8 @@
 -- * `:MDView spotlight off` sends the empty state
 -- * the cursor band (`cursor_marker = "line"`) follows j and k: the tab gets the line of the cursor
 -- How the colors look on the page and how the lag feels stay a hand run.
-local SPOT = [[vim.fs.joinpath(vim.fs.dirname(vim.fn.getcwd()), "spotlight.nvim")]]
+-- below .deps/ in CI, else beside the checkout
+local SPOT = [[(function(n) local d = vim.fs.joinpath(vim.fn.getcwd(), ".deps", n) return vim.uv.fs_stat(d) and d or vim.fs.joinpath(vim.fs.dirname(vim.fn.getcwd()), n) end)("spotlight.nvim")]]
 
 return {
   id = "mdview.spotlight-mirror",
@@ -23,7 +24,7 @@ return {
       reason = "the relay of this checkout is not built (node scripts/build-go.mjs)",
     },
     { lua = [[vim.fn.executable("node") == 1]], reason = "no node for the tab stand-in" },
-    { lua = "vim.uv.fs_stat(" .. SPOT .. ") ~= nil", reason = "no checkout of spotlight.nvim beside this one" },
+    { lua = "vim.uv.fs_stat(" .. SPOT .. ") ~= nil", reason = "no checkout of spotlight.nvim in .deps/ or beside this one" },
   },
   steps = {
     {

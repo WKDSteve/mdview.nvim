@@ -17,10 +17,9 @@ describe("test sheets with a page", function()
         assert(s, err)
         local res = sheet.check(s, { root = root })
         -- The leg of CI that has Playwright also builds the relay and the client: a skip there is a broken setup,
-        -- not a machine without them. The one exception is a sheet that wants another plugin beside the checkout.
+        -- not a machine without them (the neighbor plugins are checked out below .deps/ too).
         if res.status == "skip" and vim.env.CI and vim.env.TESTING_PLAYWRIGHT_DIR then
-          local why = tostring(res.skipped)
-          assert(why:find("no checkout of", 1, true), "a page sheet did not run in CI: " .. why)
+          error("a page sheet did not run in CI: " .. tostring(res.skipped))
         end
       end)
     end

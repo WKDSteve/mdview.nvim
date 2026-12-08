@@ -117,6 +117,21 @@ return {
       node = { version = "22", used_by = "the client build and the browser sheets" },
       playwright = { version = "1.64.1", used_by = "the browser sheets" },
       setup = { { run = { "bash", "scripts/ci-client.sh" }, why = "builds the client bundle the browser sheets load" } },
+      -- The neighbor plugins some sheets drive. spotlight.nvim and language.nvim have no `ci-verified` branch, so they
+      -- are pinned to a commit their own CI passed; raise the pin when a sheet needs something newer.
+      checkouts = {
+        {
+          repo = "WKDSteve/spotlight.nvim",
+          ref = "dcfac709e12d0cef22419134d2b208eb632f3d06",
+          why = "the spotlight-mirror sheets",
+        },
+        {
+          repo = "WKDSteve/language.nvim",
+          ref = "ecbac4092385638e0a0faaa80fda24a03a4ce8b7",
+          why = "the display-language sheets",
+        },
+        { repo = "WKDSteve/color_my_ascii.nvim", ref = "ci-verified", why = "the nvim highlighter sheet" },
+      },
       artifacts = {
         { name = "sheet-shots", path = "TESTS/sheets/out/**/*.png", why = "what the pages of the sheets looked like" },
       },

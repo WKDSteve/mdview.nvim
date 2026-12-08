@@ -9,7 +9,8 @@
 -- it has no GET for them. So the sheet records the payload where mdview hands it to the transport
 -- (`ws_client.send_spans`, `ws_client.send_markdown`) and passes every call on to the real relay. The colours in a
 -- browser stay with a person (`judge`).
-local CMA = "vim.fs.joinpath(vim.fs.dirname(vim.fn.getcwd()), 'color_my_ascii.nvim')"
+-- below .deps/ in CI, else beside the checkout
+local CMA = [[(function(n) local d = vim.fs.joinpath(vim.fn.getcwd(), ".deps", n) return vim.uv.fs_stat(d) and d or vim.fs.joinpath(vim.fs.dirname(vim.fn.getcwd()), n) end)('color_my_ascii.nvim')]]
 
 return {
   id = "mdview.nvim-highlighter",
