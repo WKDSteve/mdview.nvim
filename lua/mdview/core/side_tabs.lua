@@ -89,6 +89,17 @@ function M.load(path)
   return buf
 end
 
+-- The path as the buffer of the document has it: Neovim resolves symlinks (and
+-- "..") in buffer names, and that name is what later edits are matched by.
+---@internal
+---@param path string
+---@return string
+local function canonical(path)
+  local buf = M.load(path)
+  local name = buf and api.nvim_buf_get_name(buf) or ""
+  return name ~= "" and require("mdview.helper.normalize").path(name) or path
+end
+
 ---@internal
 ---@param room string
 ---@param path string
@@ -109,7 +120,7 @@ end
 ---@param path string # normalized document path
 ---@return nil
 function M.navigate(room, path)
-  show_in(room, path)
+  show_in(room, canonical(path))
 end
 
 ---@internal
@@ -161,6 +172,7 @@ end
 ---@param from string # room of the tab whose link was clicked
 ---@return nil
 function M.open(path, from)
+  path = canonical(path)
   local room = room_for_new(path)
   if not show_in(room, path) then
     return

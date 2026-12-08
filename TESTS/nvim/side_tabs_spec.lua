@@ -17,6 +17,8 @@ local bcfg = require("mdview.config.browser")
 
 local dir = vim.fn.tempname()
 vim.fn.mkdir(dir, "p")
+-- macOS: tempname() is below a symlink, and buffer names are resolved.
+dir = (vim.uv or vim.loop).fs_realpath(dir) or dir
 vim.fn.writefile({ "# Main", "[other](other.md)" }, dir .. "/main.md")
 vim.fn.writefile({ "# Other", "- [ ] todo", "[third](third.md)" }, dir .. "/other.md")
 vim.fn.writefile({ "# Third" }, dir .. "/third.md")
@@ -114,6 +116,21 @@ describe("a preview tab of its own for a link", function()
     assert.is_truthy(pushed_to(ROOM)[1]:find("# Other", 1, true))
     assert.are.same({}, pushed_to(MAIN))
     assert.are.equal(OTHER, live.shown_document(ROOM))
+  end)
+
+  it("keys the tab by the name of the buffer, however the path reached it", function()
+    -- A path through a symlink: the buffer Neovim has for it carries the resolved name.
+    local buf = vim.fn.bufadd(OTHER)
+    vim.fn.bufload(buf)
+    vim.bo[buf].filetype = "markdown"
+    local load = side.load
+    side.load = function()
+      return buf
+    end
+    local ok, err = pcall(side.open, dir .. "/alias/other.md", MAIN)
+    side.load = load
+    assert(ok, err)
+    assert.are.same({ ROOM }, side.rooms_for(OTHER))
   end)
 
   it("does not open a second tab for a document that has one", function()
