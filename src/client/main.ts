@@ -662,6 +662,7 @@ async function boot() {
         // see render/localImages.ts.
         resolveLocalImages(container, key, token, docPath);
         applyImages(container, imageMode, lightbox);
+        mermaid.allowLoading(imageMode === 'inline');
         mermaid.apply(container);
         // innerHTML above also wiped any blank-line spacers — reinsert them.
         applyBlankLineSpacing(container, blankLinesEnabled);
@@ -825,6 +826,7 @@ async function boot() {
     if (msg.images !== undefined && container) {
       imageMode = parseImageMode(msg.images);
       writeImageMode(token ?? '', key ?? '', imageMode);
+      mermaid.allowLoading(imageMode === 'inline');
       // The source view and plain text files have no images to change.
       if (viewSwitch?.isSource() !== true && renderedAsMarkdown) {
         applyImages(container, imageMode, lightbox);

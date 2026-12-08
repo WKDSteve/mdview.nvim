@@ -205,6 +205,8 @@ without a diagram).
 - A live update draws only the blocks whose text changed; the old picture stays
   until the new one is ready.
 - A block mermaid cannot read shows its error message and the code.
+- With images `collapsed` or `off`, a diagram that can load something (an `img:`
+  node, or anything that spells an address) is not drawn; its code stays.
 - A diagram in a [private block](#private-blocks) is blurred like the rest of it.
 - Copying copies the block's source, not the picture.
 - [Generated views](../generated-views.md) draw them the same way.

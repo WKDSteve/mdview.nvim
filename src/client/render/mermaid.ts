@@ -26,6 +26,11 @@ export interface MermaidOptions {
 export interface MermaidView {
   /** Turn the mermaid blocks of a fresh render into diagrams. */
   apply(root: HTMLElement): void;
+  /**
+   * Whether a diagram may fetch something (the image mode "inline"). Without it
+   * a diagram that can name a picture or an address stays text.
+   */
+  allowLoading(allow: boolean): void;
   /** Draw the blocks of the last render again if light/dark has changed. */
   refreshTheme(): void;
   /** Resolves when the queued diagrams are drawn. */
@@ -80,6 +85,19 @@ export function isDarkBackground(el: Element): boolean {
   return view?.matchMedia?.('(prefers-color-scheme: dark)').matches === true;
 }
 
+// Mermaid fetches while it draws (an `img:` node is loaded to be measured, a
+// gantt `todayMarker` takes CSS), so cleaning the finished SVG is too late: the
+// source decides. Deliberately wide: an address needs `//`, a scheme, or an
+// escape that spells one of these.
+const ADDRESS = /\/\/|\\|https?:|[#&](?:x0*(?:2f|3a|5c)|0*(?:47|58|92)|sol|colon|bsol);/i;
+const IMAGE_NODE = /@\{[\s\S]*\bimg\b/i;
+const NOT_LOADED = 'not drawn, it can load a picture (images are not shown)';
+
+export function canLoad(source: string): boolean {
+  // A URL parser drops tabs and line breaks.
+  return ADDRESS.test(source.replace(/[\t\r\n]/g, '')) || IMAGE_NODE.test(source);
+}
+
 type Drawing = { id: string; svg: string } | { error: string };
 
 const CACHE_SIZE = 64;
@@ -99,6 +117,7 @@ export function createMermaidView(opts: MermaidOptions = {}): MermaidView {
   let queue: Promise<void> = Promise.resolve();
   let serial = 0;
   let shownDark: boolean | null = null;
+  let loading = true;
 
   const nextId = (): string => `mdview-mmd-${++serial}-x`;
 
@@ -163,6 +182,11 @@ export function createMermaidView(opts: MermaidOptions = {}): MermaidView {
     const key = `${dark ? 'd' : 'l'}\n${source}`;
     const hit = cache.get(key);
     host.classList.remove(STALE_CLASS);
+    if (!loading && canLoad(source)) {
+      show(host, { error: NOT_LOADED });
+      previous[index] = null;
+      return;
+    }
     if (hit) {
       show(host, hit);
       previous[index] = isPrivate(host) ? null : hit;
@@ -176,6 +200,8 @@ export function createMermaidView(opts: MermaidOptions = {}): MermaidView {
     queue = queue.then(async () => {
       // A newer render has replaced this block already.
       if (!host.isConnected) return;
+      // The mode may have changed while this waited.
+      if (!loading && canLoad(source)) return;
       const drawing = cache.get(key) ?? (await draw(source, dark, host.ownerDocument));
       if ('error' in drawing) opts.log?.(`mermaid: ${drawing.error}`);
       else remember(key, drawing);
@@ -201,6 +227,16 @@ export function createMermaidView(opts: MermaidOptions = {}): MermaidView {
       if (hosts.length === 0) return;
       shownDark = isDarkBackground(root);
       hosts.forEach((host, index) => paint(host, index, shownDark as boolean));
+    },
+
+    allowLoading(allow) {
+      if (allow === loading) return;
+      loading = allow;
+      // A drawing of before must not come back as the stand-in of a block.
+      previous.fill(null);
+      hosts.forEach((host, index) => {
+        if (host.isConnected) paint(host, index, shownDark as boolean);
+      });
     },
 
     refreshTheme() {

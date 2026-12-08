@@ -172,7 +172,10 @@ try {
 
   // A Neovim palette in ?theme= wins over the base theme, and the diagrams follow its dark background.
   const palette = ['nvim', 'c0caf5', '1a1b26', ...Array(8).fill('565f89'), 'ff9e64'].join('_');
-  const themed = await browser.newPage({ viewport: { width: 900, height: 900 }, colorScheme: 'light' });
+  const themed = await browser.newPage({
+    viewport: { width: 900, height: 900 },
+    colorScheme: 'light',
+  });
   await themed.goto(`${base}/?key=${encodeURIComponent(key)}&token=${token}&theme=${palette}`);
   await themed.waitForSelector('pre.mdview-mermaid svg', { timeout: 30000 });
   await themed.waitForTimeout(1500);
@@ -185,6 +188,30 @@ try {
   check(look.heading === 'rgb(255, 158, 100)', `headings take the Title color (${look.heading})`);
   check(look.fill === dark.fill, `the diagram is dark on it (${look.fill})`);
   await themed.screenshot({ path: resolve(outDir, 'nvim-theme.png') });
+
+  // Images off or collapsed: a diagram fetches nothing from outside.
+  const external = [
+    fence('mermaid', 'flowchart TD\n  A@{ img: "http://probe.invalid/node.png", label: "x" }'),
+    fence(
+      'mermaid',
+      'gantt\n  dateFormat YYYY-MM-DD\n  todayMarker stroke:url(//probe.invalid/css.png)\n  a : 2026-01-01, 3d',
+    ),
+    fence('mermaid', 'flowchart TD\n  P --> Q'),
+  ].join('\n');
+  for (const mode of ['off', 'collapsed']) {
+    const quiet = await browser.newPage();
+    const asked = [];
+    await quiet.route('http://probe.invalid/**', route => {
+      asked.push(route.request().url());
+      return route.abort();
+    });
+    await quiet.goto(`${base}/?key=${mode}.md&token=${token}&images=${mode}`);
+    await fetch(`${base}/update?key=${mode}.md&token=${token}`, { method: 'POST', body: external });
+    await quiet.waitForSelector('pre.mdview-mermaid svg', { timeout: 30000 });
+    await quiet.waitForTimeout(1500);
+    check(asked.length === 0, `images ${mode}: a diagram asks for nothing outside (${asked})`);
+    await quiet.close();
+  }
   console.log(`screenshot: ${resolve(outDir, 'mermaid.png')}`);
 } catch (e) {
   failures.push(String(e));

@@ -5,7 +5,12 @@
 // broken block keeps its code, and nothing private reaches the open page.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { createMermaidView, mermaidConfig, type MermaidApi } from '../../src/client/render/mermaid';
+import {
+  canLoad,
+  createMermaidView,
+  mermaidConfig,
+  type MermaidApi,
+} from '../../src/client/render/mermaid';
 import { buildCopyContent } from '../../src/client/render/copyDoc';
 import { buildPosIndex } from '../../src/client/render/sourcePos';
 
@@ -157,5 +162,61 @@ describe('mermaid blocks', () => {
     expect(buildPosIndex(root).blocks.map(b => b.firstLine)).toEqual([6]);
     await view.idle();
     expect(buildPosIndex(root).blocks.map(b => b.firstLine)).toEqual([6]);
+  });
+});
+
+describe('a diagram that can load something', () => {
+  it.each([
+    'flowchart TD\n  A@{ img: "x.png", label: "x" }',
+    'flowchart TD\n  A@{\n    "img": "x.png"\n  }',
+    'gantt\n  todayMarker stroke:url(//h.test/a.png)',
+    'gantt\n  todayMarker stroke:url(/\t/h.test/a.png)',
+    'gantt\n  todayMarker stroke:url(https:h.test)',
+    'gantt\n  todayMarker stroke:\\75rl(a)',
+    'gantt\n  todayMarker stroke:url(#47;#47;h.test)',
+  ])('is recognized: %j', source => {
+    expect(canLoad(source)).toBe(true);
+  });
+
+  it('leaves an ordinary diagram alone', () => {
+    expect(canLoad('flowchart TD\n  A[img of #35; one] --> B@{ shape: rect }')).toBe(false);
+  });
+
+  const picture = 'flowchart TD\n A@{ img: "x.png" }';
+
+  it('is not drawn without permission, and its code stays', async () => {
+    const m = standIn();
+    const view = createMermaidView({ load: m.load });
+    view.allowLoading(false);
+    render(block(picture) + block('graph TD; A--&gt;B'));
+    view.apply(root);
+    await view.idle();
+    expect(m.rendered).toEqual(['graph TD; A-->B']);
+    expect(root.querySelector('pre')?.textContent).toContain('not drawn');
+    expect(root.querySelector('pre')?.textContent).toContain('x.png');
+  });
+
+  it('follows a change of the mode in both directions', async () => {
+    const m = standIn();
+    const view = createMermaidView({ load: m.load });
+    render(block(picture));
+    view.apply(root);
+    await view.idle();
+    expect(root.querySelector('svg')).not.toBeNull();
+    view.allowLoading(false);
+    expect(root.querySelector('svg')).toBeNull();
+    view.allowLoading(true);
+    await view.idle();
+    expect(root.querySelector('svg')).not.toBeNull();
+  });
+
+  it('is not drawn when the mode changes while it waits', async () => {
+    const m = standIn();
+    const view = createMermaidView({ load: m.load });
+    render(block(picture));
+    view.apply(root);
+    view.allowLoading(false);
+    await view.idle();
+    expect(m.rendered).toEqual([]);
   });
 });
