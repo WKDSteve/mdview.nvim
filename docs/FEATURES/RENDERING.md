@@ -181,6 +181,26 @@ payload is empty, and every block falls through exactly as it did before.
 - **Module:** `lua/mdview/core/fence_spans.lua`, `src/client/highlight/nvim.ts`
 - **Config:** `browser.highlighter = "nvim"`
 
+## Mermaid diagrams
+
+A fenced block with the info string `mermaid` is shown as a diagram. The SVG is
+drawn in the page, after the sanitizer, from the text of the block, never from
+HTML in the document. mermaid is loaded only when a document has such a block
+(it adds about 1.5 MB compressed to the release files, not to what a page loads
+without a diagram).
+
+- `securityLevel: "strict"`, no HTML in labels, no links or click targets. A
+  `%%{init}%%` directive in the document cannot change that, nor restyle the page.
+- Light or dark follows the background of the theme.
+- A live update draws only the blocks whose text changed; the old picture stays
+  until the new one is ready.
+- A block mermaid cannot read shows its error message and the code.
+- A diagram in a [private block](#private-blocks) is blurred like the rest of it.
+- Copying copies the block's source, not the picture.
+- [Generated views](../generated-views.md) draw them the same way.
+
+- **Module:** `src/client/render/mermaid.ts`
+
 ## Blank-line handling
 
 CommonMark's default collapses any run of blank lines between blocks to a

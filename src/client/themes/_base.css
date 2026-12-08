@@ -1083,3 +1083,23 @@ body {
 .mdview-click-cursor :is(input, textarea, [contenteditable]) {
   caret-color: auto;
 }
+
+/* ```mermaid blocks drawn as diagrams (render/mermaid.ts). */
+#mdview-root pre.mdview-mermaid {
+  text-align: center;
+  background: transparent;
+}
+#mdview-root pre.mdview-mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+#mdview-root .mdview-mermaid-source,
+#mdview-root .mdview-mermaid-error {
+  display: block;
+  text-align: left;
+}
+#mdview-root .mdview-mermaid-error {
+  white-space: pre-wrap;
+  margin-bottom: 0.75em;
+  font-weight: 600;
+}

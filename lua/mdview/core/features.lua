@@ -64,6 +64,7 @@ M.list = {
       return browser.link_click == "new_tab"
     end,
   },
+  { id = "mermaid", label = "```mermaid blocks as diagrams", since = "v0.4.9", client = true },
   -- On by default, so not announced at every start: without it a new tab opens,
   -- as before.
   { id = "tab_reuse", label = "reusing the tab of an ended session", since = "v0.4.8", relay = true, client = true },

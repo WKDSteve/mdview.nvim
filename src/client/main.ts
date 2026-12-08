@@ -14,6 +14,7 @@ import { createTransport } from './transport/transportFactory';
 import { DiffDoc, isEnvelope } from './render/diffDoc';
 import { isMarkdownPath, needsRerenderAfterDocChange, shownPath } from './render/fileKind';
 import { renderPlainText } from './render/plainText';
+import { createMermaidView } from './render/mermaid';
 import { installClickNav, parseLinkClick, type LinkIntent } from './render/clickNav';
 import { pickScrollTarget, fractionInBlock, hasSourcepos } from './render/scrollSync';
 import { markExternalLinks, parseExternalLinkMode } from './render/externalLinks';
@@ -189,7 +190,7 @@ async function boot() {
   // connection (which is what actually renders the document). Awaiting it
   // here previously meant a hung theme import left the page stuck on
   // "mdview loading…" forever.
-  void applyTheme(params);
+  const themed = applyTheme(params);
 
   await init();
 
@@ -546,6 +547,32 @@ async function boot() {
   // the render replaces the DOM the highlights were painted on.
   const spotlight = container ? createSpotlightMirror(container, { log: clientLog }) : null;
 
+  // ```mermaid blocks as diagrams (see render/mermaid.ts). A diagram drawn after
+  // the render pushes what is below it, so everything placed by position is
+  // placed again.
+  const mermaid = createMermaidView({
+    log: clientLog,
+    onDrawn: () => {
+      if (!container || blockEditor?.isEditing() === true) return;
+      if (lastCursorLine >= 0) {
+        updateCursorMarker(
+          container,
+          lastCursorLine,
+          lastCursorCol >= 0 ? lastCursorCol : null,
+          cursorMarkerMode,
+        );
+        updateCursorParagraph(container, lastCursorLine, cursorParagraphEnabled, lastText);
+      }
+      if (selectionEnabled && lastSelection) updateSelection(container, lastSelection);
+      spotlight?.reapply();
+      notifyOverlayRender();
+    },
+  });
+  window
+    .matchMedia('(prefers-color-scheme: dark)')
+    .addEventListener('change', () => mermaid.refreshTheme());
+  void themed.then(() => mermaid.refreshTheme());
+
   // Opt-in reverse scroll (browser -> Neovim). While applying an incoming
   // nvim->browser scroll ping the scroll follower suppresses sends so the resulting
   // 'scroll' event doesn't bounce back to Neovim and create a feedback loop.
@@ -627,6 +654,7 @@ async function boot() {
         // see render/localImages.ts.
         resolveLocalImages(container, key, token, docPath);
         applyImages(container, imageMode, lightbox);
+        mermaid.apply(container);
         // innerHTML above also wiped any blank-line spacers — reinsert them.
         applyBlankLineSpacing(container, blankLinesEnabled);
         // comrak emits task-list checkboxes disabled; re-enable them each

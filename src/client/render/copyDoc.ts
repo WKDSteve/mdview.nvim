@@ -156,6 +156,14 @@ function unwrap(el: Element): void {
 function clean(root: HTMLElement, container: HTMLElement): void {
   const doc = container.ownerDocument;
   root.querySelectorAll(PAGE_ONLY).forEach(el => el.remove());
+  // A diagram is copied as the block it was drawn from.
+  root.querySelectorAll('pre[data-mermaid-source]').forEach(pre => {
+    const code = doc.createElement('code');
+    code.className = 'language-mermaid';
+    code.textContent = pre.getAttribute('data-mermaid-source');
+    pre.replaceChildren(code);
+  });
+
   root.querySelectorAll('[data-private]').forEach(el => {
     if (isHidden(el, container)) el.remove();
   });

@@ -97,4 +97,17 @@ describe("browser e2e (tier 3)", function()
     end
     assert(code == 0, out)
   end)
+
+  it("@spawn @network mermaid blocks are drawn, strict, blurred when private, the broken one keeps its code", function()
+    if vim.fn.executable("node") ~= 1 then
+      print("n/a  node is not installed")
+      return
+    end
+    local code, out = run("mermaid.e2e.mjs")
+    if code == SKIP then
+      print("n/a  " .. out:gsub("%s+$", ""))
+      return
+    end
+    assert(code == 0, out)
+  end)
 end)

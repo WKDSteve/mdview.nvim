@@ -52,6 +52,11 @@ active buffer. Details: [Preview](docs/FEATURES/PREVIEW.md#two-way-sync).
 
 ---
 
+A ```` ```mermaid ```` block is drawn as a diagram
+([details](docs/FEATURES/RENDERING.md#mermaid-diagrams)).
+
+---
+
 ## Around it
 
 > **[markdown.nvim](https://github.com/WKDSteve/markdown.nvim)** — the
