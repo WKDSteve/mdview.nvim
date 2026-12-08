@@ -55,7 +55,7 @@ setup.
 | :MDView images and the image lightbox | v0.4.7 | a warning; images stay as they are |
 | :MDView clickcursor (a click moves the cursor) | v0.4.7 | a warning; a click does nothing |
 | a linked document in a tab of its own | v0.4.7 | a warning with `browser.link_click = "new_tab"` |
-| reusing the tab of an ended session | v0.4.7 | nothing: a new tab opens |
+| reusing the tab of an ended session | v0.4.8 | nothing: a new tab opens |
 | one poll request per tick (GET /events) | v0.4.7 | nothing: one request per queue |
 
 To update: update the plugin with your plugin manager (that raises the pinned

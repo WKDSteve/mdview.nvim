@@ -9,6 +9,9 @@ local orphan = require("mdview.core.orphan_tab")
 local relay_http = require("mdview.adapter.relay_http")
 local bcfg = require("mdview.config.browser")
 
+local features = require("mdview.core.features")
+local real_missing = features.missing
+
 local PORT = 43571
 local URL = "http://localhost:43571/?key=%2Fa.md&token=new-token&theme=github"
 
@@ -28,6 +31,10 @@ end
 
 describe("the tab of an ended session", function()
   before_each(function()
+    -- Neither a local build nor the pinned release of this machine matters here.
+    features.missing = function()
+      return {}, "v9.9.9"
+    end
     orig = {
       file = orphan.file,
       request = relay_http.request_sync,
@@ -47,16 +54,24 @@ describe("the tab of an ended session", function()
   end)
 
   after_each(function()
+    features.missing = real_missing
     orphan.file = orig.file
     relay_http.request_sync = orig.request
     bcfg.defaults.reuse_orphan_tab, bcfg.defaults.open_mode = orig.reuse, orig.mode
   end)
 
-  it("keeps a hash of the token, never the token", function()
+  it("is off with a release that has the old handover", function()
+    features.missing = function()
+      return { { id = "tab_reuse" } }, "v0.4.7"
+    end
+    assert.is_false(orphan.enabled())
+  end)
+
+  it("keeps hashes of the token, never the token", function()
     orphan.remember("old-token", PORT)
     local text = table.concat(vim.fn.readfile(orphan.file()), "\n")
     assert.is_nil(text:find("old-token", 1, true))
-    assert.are.same({ vim.fn.sha256("old-token") }, orphan.candidates(PORT))
+    assert.are.same({ vim.fn.sha256("id:old-token") .. "." .. vim.fn.sha256("key:old-token") }, orphan.candidates(PORT))
     assert.are.same({}, orphan.candidates(PORT + 1))
   end)
 
@@ -65,12 +80,12 @@ describe("the tab of an ended session", function()
     assert.are.equal(0, #requests)
   end)
 
-  it("offers the new preview with the hash of the ended session", function()
+  it("offers the new preview with the hashes of the ended session", function()
     orphan.remember("old-token", PORT)
     assert.is_true(claim())
     assert.are.equal(1, #requests)
     assert.are.equal("POST", requests[1].method)
-    assert.is_truthy(requests[1].target:find("accept=" .. vim.fn.sha256("old-token"), 1, true))
+    assert.is_truthy(requests[1].target:find("accept=" .. vim.fn.sha256("id:old-token") .. ".", 1, true))
     -- the query of the new URL travels as one value
     assert.is_truthy(requests[1].target:find("url=%%3[Ff]key"))
     assert.is_nil(requests[1].target:find("&theme=github", 1, true))

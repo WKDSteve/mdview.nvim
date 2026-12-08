@@ -2,7 +2,22 @@
 // after the time limit.
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { waitForSession } from '../../src/client/render/orphan';
+
+const hash = (text: string) => createHash('sha256').update(text).digest();
+
+/** What the relay sends: base64(nonce, ciphertext, tag). */
+function seal(query: string, token: string): string {
+  const nonce = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', hash(`key:${token}`), nonce);
+  const body = Buffer.concat([cipher.update(query), cipher.final()]);
+  return Buffer.concat([nonce, body, cipher.getAuthTag()]).toString('base64');
+}
+
+// crypto.subtle answers on the thread pool: fake timers do not drive it.
+const settle = () => new Promise<void>(resolve => realTimeout(resolve, 50));
+const realTimeout = globalThis.setTimeout;
 
 class FakeSocket {
   static all: FakeSocket[] = [];
@@ -40,7 +55,7 @@ function start(giveUpMs = 10_000) {
 describe('waitForSession', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('retries until a relay is there and shows it the old token', () => {
+  it('retries until a relay is there and never shows it the old token', async () => {
     vi.useFakeTimers();
     start();
     expect(FakeSocket.all[0].url).toBe('ws://localhost:43219/handoff');
@@ -48,15 +63,20 @@ describe('waitForSession', () => {
     vi.advanceTimersByTime(500);
     expect(FakeSocket.all).toHaveLength(2);
     FakeSocket.all[1].onopen?.();
-    expect(FakeSocket.all[1].sent).toEqual(['old']);
+    await settle();
+    expect(FakeSocket.all[1].sent).toEqual([hash('id:old').toString('hex')]);
   });
 
-  it('takes the new query once and stops', () => {
+  it('takes the new query once and stops, and nothing it cannot decrypt', async () => {
     vi.useFakeTimers();
     const { onUrl, onGiveUp } = start();
-    FakeSocket.all[0].onmessage?.({ data: 'http://elsewhere/' });
+    FakeSocket.all[0].onmessage?.({ data: '?key=a&token=planted' });
+    FakeSocket.all[0].onmessage?.({ data: seal('?key=a&token=other', 'another') });
+    FakeSocket.all[0].onmessage?.({ data: seal('http://elsewhere/', 'old') });
+    await settle();
     expect(onUrl).not.toHaveBeenCalled();
-    FakeSocket.all[0].onmessage?.({ data: '?key=a&token=new' });
+    FakeSocket.all[0].onmessage?.({ data: seal('?key=a&token=new', 'old') });
+    await settle();
     expect(onUrl).toHaveBeenCalledWith('?key=a&token=new');
     vi.advanceTimersByTime(60_000);
     expect(FakeSocket.all).toHaveLength(1);

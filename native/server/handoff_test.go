@@ -2,7 +2,10 @@ package main
 
 import (
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"net"
 	"net/http"
@@ -15,6 +18,43 @@ import (
 
 	"nhooyr.io/websocket"
 )
+
+func sum(text string) []byte {
+	s := sha256.Sum256([]byte(text))
+	return s[:]
+}
+
+func unseal(t *testing.T, key []byte, sealed []byte) string {
+	t.Helper()
+	raw, err := base64.StdEncoding.DecodeString(string(sealed))
+	if err != nil {
+		t.Fatalf("not sealed: %q", sealed)
+	}
+	block, _ := aes.NewCipher(key)
+	gcm, _ := cipher.NewGCM(block)
+	plain, err := gcm.Open(nil, raw[:gcm.NonceSize()], raw[gcm.NonceSize():], nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(plain)
+}
+
+func TestHandoffDropsTheOldestTabByEndingIt(t *testing.T) {
+	hub := &handoffHub{}
+	first := &waitingTab{id: "first", url: make(chan string, 1)}
+	hub.add(first)
+	for i := 0; i < maxWaitingTabs; i++ {
+		hub.add(&waitingTab{url: make(chan string, 1)})
+	}
+	select {
+	case _, ok := <-first.url:
+		if ok {
+			t.Fatal("the dropped tab got a URL")
+		}
+	default:
+		t.Fatal("the dropped tab is left hanging")
+	}
+}
 
 func TestHandoffGivesTheURLOnlyToTheTabOfAnAcceptedSession(t *testing.T) {
 	hub := &handoffHub{}
@@ -45,15 +85,14 @@ func TestHandoffGivesTheURLOnlyToTheTabOfAnAcceptedSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tab.CloseNow()
-	if err := tab.Write(ctx, websocket.MessageText, []byte("old-token")); err != nil {
+	if err := tab.Write(ctx, websocket.MessageText, []byte(hex.EncodeToString(sum("id:old-token")))); err != nil {
 		t.Fatal(err)
 	}
 
 	claim := func(token, accepted string) string {
-		sum := sha256.Sum256([]byte(accepted))
 		q := url.Values{
 			"token":  {token},
-			"accept": {hex.EncodeToString(sum[:])},
+			"accept": {hex.EncodeToString(sum("id:"+accepted)) + "." + hex.EncodeToString(sum("key:"+accepted))},
 			"url":    {"?key=a&token=new-token"},
 		}
 		rec := httptest.NewRecorder()
@@ -80,8 +119,11 @@ func TestHandoffGivesTheURLOnlyToTheTabOfAnAcceptedSession(t *testing.T) {
 		t.Fatalf("claim: %q", got)
 	}
 	_, msg, err := tab.Read(ctx)
-	if err != nil || string(msg) != "?key=a&token=new-token" {
+	if err != nil || strings.Contains(string(msg), "new-token") {
 		t.Fatalf("the tab got %q, %v", msg, err)
+	}
+	if got := unseal(t, sum("key:old-token"), msg); got != "?key=a&token=new-token" {
+		t.Fatalf("the tab reads %q", got)
 	}
 	if got := claim("new-token", "old-token"); got != `{"taken":false}` {
 		t.Fatalf("a tab was claimed twice: %q", got)

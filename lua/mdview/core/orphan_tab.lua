@@ -2,10 +2,10 @@
 -- Reuse of the preview tab of an ended session (`browser.reuse_orphan_tab`).
 --
 -- When a session ends, its tab stays and waits for the next relay on the same
--- port. What this module keeps across sessions (and Neovim instances) is the
--- SHA-256 of the ended session's token, never the token: the next `:MDView
--- start` names those hashes to its relay, which hands the new URL to a waiting
--- tab that shows the matching token.
+-- port. What this module keeps across sessions (and Neovim instances) are two
+-- hashes of the ended session's token, never the token: an id the waiting tab
+-- names itself by, and the key the new URL is encrypted with for it. The next
+-- `:MDView start` hands both to its relay (native/server/handoff.go).
 
 local uv = vim.uv or vim.loop
 
@@ -26,11 +26,21 @@ end
 ---@return boolean
 function M.enabled()
   local browser = require("mdview.config.browser").defaults
-  return browser.reuse_orphan_tab ~= false and browser.open_mode ~= "isolated"
+  if browser.reuse_orphan_tab == false or browser.open_mode == "isolated" then
+    return false
+  end
+  -- A release without the fixed handover must not use the old one.
+  local ok, missing = pcall(require("mdview.core.features").missing)
+  for _, feature in ipairs(ok and missing or {}) do
+    if feature.id == "tab_reuse" then
+      return false
+    end
+  end
+  return true
 end
 
 ---@internal
----@return { hash: string, time: integer, port: integer }[]
+---@return { id: string, key: string, time: integer, port: integer }[]
 local function read()
   local list = {}
   local ok, lines = pcall(vim.fn.readfile, M.file())
@@ -39,9 +49,9 @@ local function read()
   end
   local now = os.time()
   for _, line in ipairs(lines) do
-    local hash, time, port = line:match("^(%x+) (%d+) (%d+)$")
-    if hash and now - tonumber(time) <= KEEP_SECONDS then
-      list[#list + 1] = { hash = hash, time = tonumber(time), port = tonumber(port) }
+    local id, key, time, port = line:match("^(%x+) (%x+) (%d+) (%d+)$")
+    if id and now - tonumber(time) <= KEEP_SECONDS then
+      list[#list + 1] = { id = id, key = key, time = tonumber(time), port = tonumber(port) }
     end
   end
   return list
@@ -55,33 +65,35 @@ function M.remember(token, port)
   if not M.enabled() or type(token) ~= "string" or token == "" or type(port) ~= "number" then
     return
   end
-  local hash = vim.fn.sha256(token)
+  local id = vim.fn.sha256("id:" .. token)
   local list = {}
   for _, e in ipairs(read()) do
-    if e.hash ~= hash then
+    if e.id ~= id then
       list[#list + 1] = e
     end
   end
-  list[#list + 1] = { hash = hash, time = os.time(), port = port }
+  list[#list + 1] = { id = id, key = vim.fn.sha256("key:" .. token), time = os.time(), port = port }
   local lines = {}
   for i = math.max(1, #list - KEEP_ENTRIES + 1), #list do
-    lines[#lines + 1] = ("%s %d %d"):format(list[i].hash, list[i].time, list[i].port)
+    lines[#lines + 1] = ("%s %s %d %d"):format(list[i].id, list[i].key, list[i].time, list[i].port)
   end
   pcall(vim.fn.mkdir, vim.fn.fnamemodify(M.file(), ":h"), "p")
   pcall(vim.fn.writefile, lines, M.file())
+  -- The keys are for this user only (no effect on Windows, whose profile is).
+  pcall(uv.fs_chmod, M.file(), tonumber("600", 8))
 end
 
---- Hashes of the ended sessions whose tab could be waiting on `port`.
+--- `id.key` of the ended sessions whose tab could be waiting on `port`.
 ---@param port integer
 ---@return string[]
 function M.candidates(port)
-  local hashes = {}
+  local list = {}
   for _, e in ipairs(read()) do
     if e.port == port then
-      hashes[#hashes + 1] = e.hash
+      list[#list + 1] = e.id .. "." .. e.key
     end
   end
-  return hashes
+  return list
 end
 
 --- Offer the new preview `url` to a waiting tab. `done(true)` when one took it,
@@ -92,15 +104,15 @@ end
 ---@param done fun(taken: boolean)
 ---@return nil
 function M.claim(port, token, url, done)
-  local hashes = M.enabled() and M.candidates(port) or {}
+  local accept = M.enabled() and M.candidates(port) or {}
   local query = url:match("%?.*$")
-  if #hashes == 0 or not query then
+  if #accept == 0 or not query then
     done(false)
     return
   end
   local target = ("/handoff?token=%s&accept=%s&url=%s"):format(
     vim.uri_encode(token, "rfc2396"),
-    table.concat(hashes, ","),
+    table.concat(accept, ","),
     vim.uri_encode(query, "rfc2396")
   )
   local started = uv.now()

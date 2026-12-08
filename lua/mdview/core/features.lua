@@ -66,7 +66,7 @@ M.list = {
   },
   -- On by default, so not announced at every start: without it a new tab opens,
   -- as before.
-  { id = "tab_reuse", label = "reusing the tab of an ended session", since = "v0.4.7", relay = true, client = true },
+  { id = "tab_reuse", label = "reusing the tab of an ended session", since = "v0.4.8", relay = true, client = true },
   -- The poller falls back to one request per queue.
   { id = "events", label = "one poll request per tick (GET /events)", since = "v0.4.7", relay = true },
 }

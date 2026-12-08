@@ -489,9 +489,11 @@ opens as usual (the start waits at most about a second for one).
 
 - The tab finds the new relay only on the **same port**.
 - It waits 30 minutes, then says the session is gone.
-- The new session token is handed only to a tab on the preview's own origin
-  that shows the token of the ended session. Neovim keeps nothing but a SHA-256
-  of that token (`stdpath("state")/mdview/orphan_tabs`).
+- The old session token never leaves the tab, and the new preview address goes
+  to it encrypted with a key derived from the old one, so a program that took
+  over the port meanwhile learns nothing it can use. Neovim keeps two hashes of
+  the token, never the token (`stdpath("state")/mdview/orphan_tabs`).
+- Needs release v0.4.8; with an older one the tab closes with the session.
 - `browser.reuse_orphan_tab = false` closes the tab with the session. Tabs of
   linked documents close either way.
 

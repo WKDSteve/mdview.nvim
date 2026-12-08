@@ -4,14 +4,19 @@ package main
 // its own origin and connects to /handoff; the next Neovim session claims it
 // and sends it the URL of that session.
 //
-// The new session token goes only to a connection that (1) comes from our own
-// origin, so no other web page can ask, and (2) shows the token of the ended
-// session: the Origin header alone can be forged by any local program. Neovim
-// names the sessions it accepts by the SHA-256 of their tokens.
+// The old token never leaves the tab: whoever holds the port after the relay
+// ended would otherwise learn it and could claim the next session with it. The
+// tab names itself by SHA-256("id:"+old) and gets the new URL encrypted with
+// SHA-256("key:"+old), which Neovim hands to its relay when it claims. The
+// Origin check keeps web pages out; it proves nothing about local programs.
 
 import (
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
@@ -25,14 +30,14 @@ import (
 )
 
 const (
-	maxOldTokenBytes = 256
+	maxTabIDBytes    = sha256.Size * 2
 	maxWaitingTabs   = 16
 	handoffHelloWait = 10 * time.Second
 )
 
 type waitingTab struct {
-	hash string
-	url  chan string
+	id  string
+	url chan string // closed when the tab is dropped from the list
 }
 
 type handoffHub struct {
@@ -40,11 +45,13 @@ type handoffHub struct {
 	waiting []*waitingTab
 }
 
-// add keeps tab, dropping the oldest one when the list is full.
+// add keeps tab. A full list drops the oldest one and ends its connection, so
+// that a real tab asks again.
 func (h *handoffHub) add(tab *waitingTab) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.waiting) >= maxWaitingTabs {
+		close(h.waiting[0].url)
 		h.waiting = h.waiting[1:]
 	}
 	h.waiting = append(h.waiting, tab)
@@ -61,25 +68,48 @@ func (h *handoffHub) remove(tab *waitingTab) {
 	}
 }
 
-// claim hands url to the newest waiting tab of an accepted session and forgets
-// it, so one tab is claimed once.
-func (h *handoffHub) claim(accept map[string]bool, url string) bool {
+// seal encrypts text with AES-256-GCM: base64(nonce || ciphertext).
+func seal(key []byte, text string) (string, error) {
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return "", err
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return "", err
+	}
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return "", err
+	}
+	return base64.StdEncoding.EncodeToString(gcm.Seal(nonce, nonce, []byte(text), nil)), nil
+}
+
+// claim hands url, sealed for it, to the newest waiting tab of an accepted
+// session (id -> key) and forgets it, so one tab is claimed once.
+func (h *handoffHub) claim(accept map[string][]byte, url string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for i := len(h.waiting) - 1; i >= 0; i-- {
 		tab := h.waiting[i]
-		if accept[tab.hash] {
-			h.waiting = append(h.waiting[:i], h.waiting[i+1:]...)
-			tab.url <- url
-			return true
+		key, ok := accept[tab.id]
+		if !ok {
+			continue
 		}
+		sealed, err := seal(key, url)
+		if err != nil {
+			return false
+		}
+		h.waiting = append(h.waiting[:i], h.waiting[i+1:]...)
+		tab.url <- sealed
+		return true
 	}
 	return false
 }
 
 // handleHandoff serves both ends: GET is the waiting tab (a WebSocket whose
-// first message is its old token), POST is Neovim claiming one
-// (?accept=<hash,...>&url=<query of the new preview URL>).
+// first message is its id), POST is Neovim claiming one
+// (?accept=<id.key,...>&url=<query of the new preview URL>).
 func handleHandoff(hub *handoffHub, token string, port int) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
@@ -94,10 +124,12 @@ func handleHandoff(hub *handoffHub, token string, port int) http.HandlerFunc {
 				http.Error(w, "url must be a query string", http.StatusBadRequest)
 				return
 			}
-			accept := map[string]bool{}
-			for _, hash := range strings.Split(q.Get("accept"), ",") {
-				if len(hash) == sha256.Size*2 {
-					accept[hash] = true
+			accept := map[string][]byte{}
+			for _, pair := range strings.Split(q.Get("accept"), ",") {
+				id, hexKey, _ := strings.Cut(pair, ".")
+				key, err := hex.DecodeString(hexKey)
+				if err == nil && len(id) == sha256.Size*2 && len(key) == sha256.Size {
+					accept[id] = key
 				}
 			}
 			w.Header().Set("Content-Type", "application/json")
@@ -122,23 +154,25 @@ func serveWaitingTab(hub *handoffHub, port int, w http.ResponseWriter, r *http.R
 		return
 	}
 	defer c.CloseNow()
-	c.SetReadLimit(maxOldTokenBytes)
+	c.SetReadLimit(maxTabIDBytes)
 
 	hello, cancel := context.WithTimeout(r.Context(), handoffHelloWait)
-	_, old, err := c.Read(hello)
+	_, id, err := c.Read(hello)
 	cancel()
-	if err != nil || len(old) == 0 {
+	if err != nil || len(id) != maxTabIDBytes {
 		return
 	}
-	sum := sha256.Sum256(old)
-	tab := &waitingTab{hash: hex.EncodeToString(sum[:]), url: make(chan string, 1)}
+	tab := &waitingTab{id: string(id), url: make(chan string, 1)}
 	hub.add(tab)
 	defer hub.remove(tab)
 
 	// Done when the tab goes away; it sends nothing else.
 	ctx := c.CloseRead(r.Context())
 	select {
-	case url := <-tab.url:
+	case url, ok := <-tab.url:
+		if !ok {
+			return
+		}
 		_ = c.Write(ctx, websocket.MessageText, []byte(url))
 		_ = c.Close(websocket.StatusNormalClosure, "claimed")
 	case <-ctx.Done():

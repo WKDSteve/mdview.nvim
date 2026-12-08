@@ -189,7 +189,7 @@ local function resolve_browser_url(opts)
   end
 
   -- close the tab with the session instead of keeping it for the next one
-  if browser_defaults.reuse_orphan_tab == false then
+  if not require("mdview.core.orphan_tab").enabled() then
     url = url .. "&reuse=0"
   end
 
