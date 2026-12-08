@@ -95,16 +95,14 @@ jobs:
           persist-credentials: false
           repository: WKDSteve/spotlight.nvim
           path: .deps/spotlight.nvim
-          # Pinned: a commit whose own CI was green (no ci-verified branch to follow). Bump on purpose.
-          ref: dcfac709e12d0cef22419134d2b208eb632f3d06
+          ref: ci-verified
       # the display-language sheets
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
           repository: WKDSteve/language.nvim
           path: .deps/language.nvim
-          # Pinned: a commit whose own CI was green (no ci-verified branch to follow). Bump on purpose.
-          ref: ecbac4092385638e0a0faaa80fda24a03a4ce8b7
+          ref: ci-verified
       # the nvim highlighter sheet
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
