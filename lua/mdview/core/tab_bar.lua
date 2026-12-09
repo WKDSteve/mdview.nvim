@@ -25,6 +25,8 @@ M.REFRESH = "refresh"
 M.MAX_TABS = 100
 --- Changes within this window are sent once (`:tabonly` closes many at a time).
 M.DEBOUNCE_MS = 30
+--- What can change the list or a label.
+M.EVENTS = { "TabNew", "TabClosed", "TabEnter", "WinEnter", "BufWinEnter", "BufFilePost", "WinClosed" }
 
 ---@class mdview.TabEntry
 ---@field id integer tabpage handle, stable while the tab lives
@@ -133,8 +135,10 @@ function M.handle(room, href)
     M.push(room)
     return
   end
-  local handle = tonumber(arg)
-  if not handle or handle ~= math.floor(handle) or not api.nvim_tabpage_is_valid(handle) then
+  -- A handle is a plain positive integer; anything else ("1e400", "0x10",
+  -- "1.5") is not one of ours.
+  local handle = arg:match("^%d+$") and #arg <= 9 and tonumber(arg) or nil
+  if not handle or not api.nvim_tabpage_is_valid(handle) then
     -- Closed since the list was sent: show the tabs as they are now.
     M.push(room)
     return
@@ -165,7 +169,10 @@ end
 ---@return nil
 function M.attach(group)
   local autocmd = require("lib.nvim.bindings.autocmd")
-  autocmd.create({ "TabNew", "TabClosed", "TabEnter", "BufEnter", "BufFilePost", "WinClosed" }, function()
+  -- Not BufEnter: the session's BufEnter features share one autocmd (the
+  -- enter hub), and that one fires only for previewable buffers. Entering
+  -- another window, or showing another buffer in one, is what changes a label.
+  autocmd.create(M.EVENTS, function()
     M.schedule()
   end, {
     desc = "[mdview] Keep the tab bar of the browser preview in step with the Neovim tabs",

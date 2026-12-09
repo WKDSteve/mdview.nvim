@@ -109,6 +109,21 @@ describe("session autocmds attach/teardown", function()
     end
   end)
 
+  it("attach() keeps the tab bar current without an autocmd of its own on BufEnter", function()
+    autocmds.attach()
+    local events = {}
+    for _, au in ipairs(vim.api.nvim_get_autocmds({ group = GROUP })) do
+      if (au.desc or ""):find("tab bar", 1, true) then
+        events[au.event] = true
+      end
+    end
+    autocmds.teardown()
+    for _, ev in ipairs(require("mdview.core.tab_bar").EVENTS) do
+      assert.is_true(events[ev] == true, ev)
+    end
+    assert.is_nil(events.BufEnter)
+  end)
+
   it("attach() follows :colorscheme for the cursor paragraph color, teardown() stops it", function()
     ---@return boolean
     local function has_paragraph_colorscheme()

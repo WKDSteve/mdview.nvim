@@ -129,6 +129,16 @@ describe("the tab bar", function()
     assert.are.equal(3, #sent)
   end)
 
+  it("takes only a plain integer for a handle, without an error", function()
+    local here = vim.api.nvim_get_current_tabpage()
+    open_md_tab("mdview_spec_tabbar_odd.md")
+    for _, odd in ipairs({ "1e400", "inf", "0x" .. here, " " .. here, here .. ".0", "-1", "99999999999999999999" }) do
+      local ok, err = pcall(tab_bar.handle, ROOM, tab_bar.PREFIX .. odd)
+      assert(ok, odd .. ": " .. tostring(err))
+    end
+    assert.are_not.equal(here, vim.api.nvim_get_current_tabpage())
+  end)
+
   it("while Neovim is not in Normal mode it stays put and says so", function()
     local first = vim.api.nvim_get_current_tabpage()
     local second = open_md_tab("mdview_spec_tabbar_busy.md")
