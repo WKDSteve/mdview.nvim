@@ -161,6 +161,7 @@ Defaults: >lua
       cursor_blink        = false,     -- block marker: false | true | { ms = 530 }
       cursor_paragraph    = false,     -- tint the block under the cursor
       selection_sync      = false,     -- mirror the visual selection (v/V/C-v)
+      tab_bar             = false,     -- a bar of the Neovim tabs (:MDView tabbar)
       spotlight_sync      = true,      -- mirror spotlight.nvim's highlights
       spotlight_max_matches = 500,     -- matches painted per spotlight
       display_lang        = nil,       -- preview in another language, e.g. "en" (:MDView lang)
@@ -427,6 +428,13 @@ browser.cursor_paragraph ~
   (or a toggle that switches it on), which reads the group as it is, forgets
   the kept color and sends the tint to every open tab. Nothing else forgets
   it; `off` leaves it alone.
+
+browser.tab_bar ~
+  A bar of the Neovim tabs at the top of the preview: tab number and file
+  name, the current tab underlined. A click on another tab switches Neovim to
+  it and the preview follows. Default: `false` — |:MDView-tabbar| toggles it.
+  Clicks need `experimental.click_navigate`; while Neovim is not in Normal
+  mode a click does not switch, and the page says so.
 
 browser.selection_sync ~
   Mirror the Neovim visual selection into the preview: what you select with
@@ -873,6 +881,11 @@ pushes a control update over the socket.
   no argument toggles; `browser.click_sets_cursor`, off by default). Links,
   checkboxes, fields and private blocks keep their own click, and while block
   editing is on a click edits the block.
+
+:MDView tabbar [action]                                      *:MDView-tabbar*
+  A bar of the Neovim tabs at the top of the preview; a click there switches
+  Neovim to that tab (`on`|`off`|`toggle`, no argument toggles;
+  `browser.tab_bar`, off by default). See `browser.tab_bar` in |mdview-config|.
 
 :MDView lang [code]                                          *:MDView-lang*
   Shows the preview in another language than the buffer. `<code>` (`en`, `fr`,

@@ -516,6 +516,31 @@ preview's cursor marker moves there with it. Off by default.
 
 - **Module:** `src/client/render/clickCursor.ts`, `native/server/cursor.go`, `lua/mdview/adapter/inbound_poll.lua` (`handle_cursor`)
 
+## Tab bar
+
+With `:MDView tabbar on` (or `browser.tab_bar = true`) the preview shows the
+Neovim tabs as a bar at the top: the tab number and the file name of the window
+in front of each tab, the current tab underlined. A click on another tab
+switches Neovim to it, and the preview follows the document there as on any
+buffer switch. Off by default.
+
+- The bar follows Neovim: it changes when a tab is opened, closed or entered,
+  or the window in front shows another buffer. It never marks a tab current by
+  itself, so a switch Neovim did not make leaves it where it was.
+- A tab whose window shows nothing the preview can show (a terminal, a code
+  file) is in italics; clicking it switches Neovim all the same, and the
+  preview keeps the last document.
+- While Neovim is not in Normal mode (typing, a command line, a pending
+  operator) a click does not switch: the page says so, and the bar stays on
+  the tab Neovim is in.
+- Clicks travel the same way as [click-to-navigate](#click-to-navigate), so
+  they need `experimental.click_navigate` (on by default); without it the bar
+  only shows the tabs. It is meant for the one tab that follows Neovim
+  (`browser.behavior = "reuse"`); with a tab per document every tab shows it.
+- Too many tabs to fit: the bar scrolls sideways.
+
+- **Module:** `lua/mdview/core/tab_bar.lua`, `src/client/render/tabBar.ts`, `lua/mdview/adapter/inbound_poll.lua` (`handle_nav`)
+
 ## Task-list checkbox sync
 
 Ticking a GFM task-list checkbox (`- [ ]` / `- [x]`) in the preview writes the

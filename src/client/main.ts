@@ -77,6 +77,7 @@ import { WRITE_BACK_MESSAGES, postJson, writeBackUrl } from './render/writeBack'
 import { sendToggle } from './render/toggleSend';
 import { waitForSession } from './render/orphan';
 import { installClickCursor } from './render/clickCursor';
+import { applyTabs, tabHref, TAB_REFRESH_HREF } from './render/tabBar';
 import { highlight, parseHighlighter } from './highlight';
 import init, { render_markdown, private_line_ranges } from './wasm-render/mdview_wasm_render.js';
 
@@ -852,6 +853,11 @@ async function boot() {
       if (!editEnabled) blockEditor?.cancel();
       blockEditor?.sync();
     }
+    if (msg.tabs !== undefined) {
+      // The bar of Neovim tabs (:MDView tabbar). A click asks Neovim to switch;
+      // the bar moves only when Neovim reports the new list.
+      applyTabs(msg.tabs, id => navigateTo(tabHref(id)));
+    }
     if (msg.clickCursor !== undefined && container) {
       clickCursorEnabled = msg.clickCursor;
       container.classList.toggle('mdview-click-cursor', clickCursorEnabled);
@@ -905,6 +911,12 @@ async function boot() {
     note.textContent = text;
     container.replaceChildren(note);
   };
+
+  // The bar of Neovim tabs: the relay keeps no controls for a tab that was not
+  // connected yet, so a (re)loaded tab asks Neovim for the list once its
+  // socket is up and listening. The answer comes through /nav, which needs
+  // click-to-navigate.
+  const askForTabs = params.get('tabbar') === '1' && params.get('nav') === '1';
 
   transport.onMessage((rawMessage: string) => {
     if (rawMessage.startsWith(CLOSE_MESSAGE_PREFIX)) {
@@ -1028,6 +1040,7 @@ async function boot() {
     // Default transport: the message IS the full document.
     renderDocument(rawMessage);
   });
+  if (askForTabs) navigateTo(TAB_REFRESH_HREF);
 }
 
 boot().catch(err => console.error('[mdview] boot failed:', err));

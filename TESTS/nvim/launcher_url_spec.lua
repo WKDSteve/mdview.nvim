@@ -163,6 +163,16 @@ describe("launcher.resolve_browser_url", function()
     end)
   end)
 
+  it("tab_bar adds tabbar=1 only when on", function()
+    with_clean_state(function()
+      bcfg.defaults.open_url = nil
+      state.set_token("t")
+      assert.is_nil(query_of(launcher.resolve_browser_url({ key = "k" })).tabbar)
+      bcfg.defaults.tab_bar = true
+      assert.are.equal("1", query_of(launcher.resolve_browser_url({ key = "k" })).tabbar)
+    end)
+  end)
+
   it("reverse_scroll adds rscroll=1 only when on", function()
     with_clean_state(function()
       bcfg.defaults.open_url = nil

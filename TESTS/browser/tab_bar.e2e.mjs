@@ -1,0 +1,221 @@
+// TESTS/browser/tab_bar.e2e.mjs -- tier 3: the bar of Neovim tabs in a REAL browser.
+//
+// The way relay <-> tab for :MDView tabbar: a tab opened with ?tabbar=1&nav=1 asks for the list over /nav
+// ("mdview-tab:refresh") once its socket is up, a `tabs` control shows the bar above the document (which keeps the
+// rest of the height as its scroll viewport), a click on another tab sends "mdview-tab:<handle>" to /nav without
+// moving the bar by itself, the next list from Neovim moves it, and `tabs: false` removes it. The Neovim side
+// (mdview.core.tab_bar) is covered by TESTS/nvim/tab_bar_spec.lua; this script plays it by POSTing the controls as
+// lua/mdview/adapter/ws_client.lua's send_control does and draining /nav as the inbound poll does.
+//
+//   node TESTS/browser/tab_bar.e2e.mjs        (needs `npm run build:go`, `npm run build`, chromium)
+//
+// Exit 0 = passed, 1 = failed, 77 = a prerequisite is missing (a reported skip, never a green run).
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const exe = resolve(
+  root,
+  'native/server',
+  process.platform === 'win32' ? 'mdview-server.exe' : 'mdview-server',
+);
+const webRoot = resolve(root, 'dist/client');
+const outDir = resolve(process.env.MDVIEW_E2E_OUT ?? resolve(root, 'TESTS/browser/out'));
+const SKIP = 77;
+
+let relay; // started below; a skip after that must not leave it running
+function skip(why) {
+  console.log(`SKIP: ${why}`);
+  relay?.kill();
+  process.exit(SKIP);
+}
+if (!existsSync(exe)) skip(`relay binary missing: ${exe} (npm run build:go)`);
+if (!existsSync(resolve(webRoot, 'index.html')))
+  skip(`client bundle missing: ${webRoot} (npm run build)`);
+
+let chromium;
+try {
+  ({ chromium } = await import('playwright-core'));
+} catch {
+  skip('playwright-core is not installed (npm install)');
+}
+
+const token = 'e2e-token';
+const port = 43500 + Math.floor(Math.random() * 400);
+const key = 'e2e/tabbar.md';
+const base = `http://127.0.0.1:${port}`;
+const lines = ['# Tab bar', ''];
+for (let i = 1; i <= 80; i++) lines.push(`paragraph ${i}`, '');
+lines.push('last paragraph', '');
+const doc = lines.join('\n');
+
+relay = spawn(
+  exe,
+  ['--port', String(port), '--token', token, '--web-root', webRoot, '--open=false'],
+  { stdio: ['ignore', 'ignore', 'ignore'] },
+);
+
+const failures = [];
+const check = (cond, msg) => {
+  console.log(`${cond ? '  ok   ' : '  FAIL '}${msg}`);
+  if (!cond) failures.push(msg);
+};
+const update = body =>
+  fetch(`${base}/update?key=${encodeURIComponent(key)}&token=${token}`, { method: 'POST', body });
+const control = fields =>
+  fetch(`${base}/control?key=${encodeURIComponent(key)}&token=${token}`, {
+    method: 'POST',
+    body: JSON.stringify(fields),
+  });
+// Drain /nav as the inbound poll of Neovim does, until `want` is among the hrefs.
+const navSeen = [];
+const waitNav = async (want, ms = 5000) => {
+  const till = Date.now() + ms;
+  while (Date.now() < till) {
+    const res = await fetch(`${base}/nav?token=${token}`);
+    const body = (await res.text()).trim();
+    if (body && body !== 'null') {
+      for (const r of JSON.parse(body)) navSeen.push(r);
+    }
+    if (navSeen.some(r => r.href === want && r.key === key)) return true;
+    await new Promise(r => setTimeout(r, 50));
+  }
+  return false;
+};
+const tabs = currentId => [
+  { id: 1, nr: 1, name: 'README.md', md: true, current: currentId === 1 },
+  { id: 7, nr: 2, name: 'notes.md', md: true, current: currentId === 7 },
+  { id: 9, nr: 3, name: 'term://bash', md: false, current: currentId === 9 },
+];
+
+let browser;
+try {
+  for (let i = 0; i < 50; i++) {
+    try {
+      if ((await fetch(`${base}/health`)).ok) break;
+    } catch {
+      /* not up yet */
+    }
+    await new Promise(r => setTimeout(r, 100));
+  }
+  try {
+    browser = await chromium.launch();
+  } catch (e) {
+    skip(`no chromium for playwright-core: ${String(e).split('\n')[0]}`);
+  }
+
+  await update(doc);
+  const page = await browser.newPage({ viewport: { width: 900, height: 600 } });
+  await page.goto(`${base}/?key=${encodeURIComponent(key)}&token=${token}&tabbar=1&nav=1`);
+  await page.waitForFunction(() => document.body.innerText.includes('last paragraph'), null, {
+    timeout: 15000,
+  });
+
+  check(await waitNav('mdview-tab:refresh'), 'a loaded tab asks Neovim for the list over /nav');
+  check(
+    (await page.evaluate(() => document.getElementById('mdview-tabbar'))) === null,
+    'no bar before Neovim sent a list',
+  );
+
+  await control({ tabs: tabs(7) });
+  await page.waitForFunction(
+    () => document.querySelectorAll('#mdview-tabbar button').length === 3,
+    null,
+    { timeout: 5000 },
+  );
+  const shown = await page.evaluate(() =>
+    [...document.querySelectorAll('#mdview-tabbar button')].map(b => ({
+      text: b.textContent,
+      current: b.getAttribute('aria-current'),
+    })),
+  );
+  check(
+    JSON.stringify(shown.map(s => s.text)) ===
+      JSON.stringify(['1 README.md', '2 notes.md', '3 term://bash']),
+    `the bar shows number and name of each tab (${JSON.stringify(shown.map(s => s.text))})`,
+  );
+  check(shown[1].current === 'true', 'the tab Neovim is in is the current one');
+
+  const layout = await page.evaluate(() => {
+    const bar = document.getElementById('mdview-tabbar').getBoundingClientRect();
+    const rootEl = document.getElementById('mdview-root');
+    const r = rootEl.getBoundingClientRect();
+    rootEl.scrollTop = rootEl.scrollHeight;
+    return {
+      barTop: bar.top,
+      barBottom: bar.bottom,
+      rootTop: r.top,
+      rootBottom: r.bottom,
+      scrolled: rootEl.scrollTop > 0,
+      bodyScroll: document.scrollingElement.scrollHeight - document.scrollingElement.clientHeight,
+    };
+  });
+  check(
+    layout.barTop === 0 && layout.barBottom > 0,
+    `the bar sits at the top (${layout.barTop}..${layout.barBottom})`,
+  );
+  check(
+    Math.abs(layout.rootTop - layout.barBottom) < 1 && Math.abs(layout.rootBottom - 600) < 1,
+    `the document takes the rest of the height (${layout.rootTop}..${layout.rootBottom})`,
+  );
+  check(
+    layout.scrolled && layout.bodyScroll <= 0,
+    'the document still scrolls itself, the page does not',
+  );
+
+  mkdirSync(outDir, { recursive: true });
+  await page.evaluate(() => {
+    document.getElementById('mdview-root').scrollTop = 0;
+  });
+  await page.screenshot({ path: resolve(outDir, 'tab_bar.png') });
+  console.log(`screenshot: ${resolve(outDir, 'tab_bar.png')}`);
+
+  await page.click('#mdview-tabbar button[data-tab="9"]');
+  check(await waitNav('mdview-tab:9'), 'a click on another tab sends its handle to /nav');
+  check(
+    (await page.evaluate(() =>
+      document
+        .querySelector('#mdview-tabbar button[aria-current="true"]')
+        ?.getAttribute('data-tab'),
+    )) === '7',
+    'the bar does not move by itself',
+  );
+  await page.click('#mdview-tabbar button[data-tab="7"]');
+  await new Promise(r => setTimeout(r, 300));
+  await waitNav('__none__', 300);
+  check(!navSeen.some(r => r.href === 'mdview-tab:7'), 'a click on the current tab sends nothing');
+
+  await control({ tabs: tabs(9) });
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector('#mdview-tabbar button[aria-current="true"]')
+        ?.getAttribute('data-tab') === '9',
+    null,
+    { timeout: 5000 },
+  );
+  check(true, 'the next list from Neovim moves the current tab');
+
+  await control({ tabs: false });
+  await page.waitForFunction(() => document.getElementById('mdview-tabbar') === null, null, {
+    timeout: 5000,
+  });
+  const rootTop = await page.evaluate(
+    () => document.getElementById('mdview-root').getBoundingClientRect().top,
+  );
+  check(rootTop === 0, 'tabs: false removes the bar and gives the height back');
+} catch (e) {
+  failures.push(String(e));
+  console.log(`  FAIL ${e}`);
+} finally {
+  await browser?.close();
+  relay.kill();
+}
+
+if (failures.length) {
+  console.log(`FAILED: ${failures.length} check(s)`);
+  process.exit(1);
+}
+console.log('PASSED');

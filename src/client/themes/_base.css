@@ -1021,6 +1021,90 @@ body {
     display: none;
   }
 }
+
+/* Bar of the Neovim tabs (render/tabBar.ts, :MDView tabbar). It sits above
+   #mdview-root, which then takes the rest of the height and stays the scroll
+   viewport. On <body>, outside #mdview-root, so it carries its own colors like
+   the other controls there. One row that scrolls sideways; the current tab is
+   marked with an underline, not by color alone, and a tab whose window shows
+   nothing the preview can show is in italics. */
+body.mdview-tabbar-on {
+  display: flex;
+  flex-direction: column;
+}
+body.mdview-tabbar-on #mdview-root {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
+.mdview-tabbar {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 3px 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgb(15, 23, 42);
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+}
+.mdview-tabbar button {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4em;
+  max-width: 16rem;
+  min-height: 26px;
+  padding: 0.15rem 0.7rem 0.3rem;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.78);
+  font: inherit;
+  cursor: pointer;
+}
+.mdview-tabbar button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.mdview-tabbar button:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: -2px;
+}
+.mdview-tabbar button[aria-current='true'] {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  cursor: default;
+}
+.mdview-tabbar button[aria-current='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-bottom: 2px solid #93c5fd;
+}
+.mdview-tabbar .mdview-tab-nr {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+.mdview-tabbar .mdview-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mdview-tabbar button.mdview-tab-other {
+  font-style: italic;
+}
+.mdview-tabbar button.mdview-tab-other:not([aria-current='true']) {
+  color: rgba(255, 255, 255, 0.55);
+}
+@media print {
+  .mdview-tabbar {
+    display: none;
+  }
+}
 .mdview-copy-button,
 .mdview-copy-menu {
   font:

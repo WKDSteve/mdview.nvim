@@ -4,6 +4,8 @@
 // edit, a notice, ...): JSON with optional fields. parseControl keeps only the
 // fields that have the right type, so applying them needs no further checks.
 
+import { parseTabs, type TabEntry } from './tabBar';
+
 export interface ControlMessage {
   overlay?: { name: string; on: boolean };
   overlays?: Record<string, boolean>;
@@ -31,6 +33,8 @@ export interface ControlMessage {
   /** True when the key is present at all: `false` clears the highlight. */
   hasSelection: boolean;
   selection?: unknown;
+  /** The bar of Neovim tabs: the tabs to show, or `false` to remove it. */
+  tabs?: TabEntry[] | false;
 }
 
 export const MAX_NOTICE_LENGTH = 200;
@@ -84,5 +88,7 @@ export function parseControl(json: string): ControlMessage | null {
   if (typeof raw.clickCursor === 'boolean') msg.clickCursor = raw.clickCursor;
   if (typeof raw.selectionSync === 'boolean') msg.selectionSync = raw.selectionSync;
   if (msg.hasSelection) msg.selection = raw.selection;
+  const tabs = parseTabs(raw.tabs);
+  if (tabs !== undefined) msg.tabs = tabs;
   return msg;
 }

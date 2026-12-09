@@ -54,6 +54,7 @@
 ---@field images "inline"|"collapsed"|"off" how the preview shows images: in place with a button that enlarges them ("inline", default), as their alt text with a button that loads and opens them ("collapsed"), or as alt text only ("off"); switch at runtime with `:MDView images`, passed to the client as ?images= and pushed live
 ---@field link_click "same_tab"|"new_tab" where a plain click on a relative link goes: into this tab ("same_tab", default; Ctrl/Cmd or middle click opens a tab of its own), or the other way round ("new_tab"). Needs experimental.click_navigate
 ---@field reuse_orphan_tab boolean keep the tab when the session ends and let the next :MDView start take it over instead of opening a second one (default true; not with open_mode = "isolated"). false: the tab closes itself
+---@field tab_bar boolean a bar of the Neovim tabs at the top of the preview; a click there switches Neovim to that tab (default false; needs experimental.click_navigate). Switch at runtime with `:MDView tabbar`, passed to the client as ?tabbar=1 and pushed live
 ---@field click_sets_cursor boolean a click on the text of the preview puts the Neovim cursor there (default false); switch at runtime with `:MDView clickcursor`, passed to the client as ?clickcursor=1 and pushed live
 ---@field preserve_blank_lines boolean show every blank line between blocks as extra vertical space instead of CommonMark's default (any run of blank lines collapses to one paragraph gap); off by default, toggle at runtime with `:MDView blanklines`, passed to the client as ?blanklines=1 and pushed live
 
@@ -316,6 +317,8 @@ return {
     link_click = "same_tab",
     reuse_orphan_tab = true,
     click_sets_cursor = false,
+    -- A bar of the Neovim tabs at the top of the preview (`:MDView tabbar`).
+    tab_bar = false,
     -- Off by default, and switched on for as long as you are showing the
     -- document to someone (`:MDView selection`). While editing, every v/V drag
     -- reaching the browser is noise -- the audience would watch you select

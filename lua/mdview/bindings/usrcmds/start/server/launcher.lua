@@ -183,6 +183,11 @@ local function resolve_browser_url(opts)
     end
   end
 
+  -- the bar of Neovim tabs asks for the list once it is loaded (client reads ?tabbar=1)
+  if browser_defaults.tab_bar == true then
+    url = url .. "&tabbar=1"
+  end
+
   -- a click on the text moves the Neovim cursor (client reads ?clickcursor=1)
   if browser_defaults.click_sets_cursor == true then
     url = url .. "&clickcursor=1"

@@ -82,6 +82,7 @@ function M.attach()
   selection_sync.attach(M.augroup_id) -- visual selection mirrored into the preview (config: browser.selection_sync)
   spotlight_sync.attach(M.augroup_id) -- spotlight.nvim's highlights mirrored into the preview (config: browser.spotlight_sync)
   cursor_paragraph_sync.attach(M.augroup_id) -- cursor paragraph color follows :colorscheme (config: browser.cursor_paragraph)
+  require("mdview.core.tab_bar").attach(M.augroup_id) -- the bar of Neovim tabs in the preview (config: browser.tab_bar)
   breadcrumbs.attach(M.augroup_id) -- Session breadcrumbs (config: breadcrumbs); its BufEnter half goes through the hub
   vim_leave.attach(M.augroup_id) -- Stop server on VimLeave
 

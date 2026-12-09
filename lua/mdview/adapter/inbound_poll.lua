@@ -102,6 +102,13 @@ local function handle_nav(key, href, intent)
   if type(key) ~= "string" or type(href) ~= "string" or href == "" then
     return
   end
+  -- The bar of Neovim tabs (core/tab_bar): a click on a tab, or a tab that was
+  -- just loaded asking for the list. Never a file.
+  local tab_bar = require("mdview.core.tab_bar")
+  if tab_bar.is_request(href) then
+    tab_bar.handle(key, href)
+    return
+  end
   -- Generated views (core/generated). Back/Forward to one: show its buffer
   -- again. A link clicked in one: its owner decides what it means (on_click);
   -- it is never a file next to a document that has no directory.

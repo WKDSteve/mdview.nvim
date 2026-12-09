@@ -72,6 +72,9 @@ In detail in [`PREVIEW.md`](PREVIEW.md).
   preview tab of its own (`browser.link_click`).
 - **Click sets the cursor** — a click on text moves the Neovim cursor there;
   off by default, `:MDView clickcursor`.
+- **Tab bar** — the Neovim tabs as a bar at the top of the preview; a click
+  switches Neovim to that tab; off by default, `:MDView tabbar`. See
+  [`PREVIEW.md`](PREVIEW.md#tab-bar).
 - **Tab reuse** — the next `:MDView start` takes over the tab of the session
   that ended instead of opening a second one.
 - **Block editing** — click a heading, paragraph, list item, code block or table

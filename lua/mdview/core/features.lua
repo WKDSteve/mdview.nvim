@@ -66,6 +66,15 @@ M.list = {
   },
   { id = "mermaid", label = "```mermaid blocks as diagrams", since = "v0.4.9", client = true },
   {
+    id = "tab_bar",
+    label = ":MDView tabbar (a bar of the Neovim tabs in the preview)",
+    since = "v0.4.11",
+    client = true,
+    used = function(browser)
+      return browser.tab_bar == true
+    end,
+  },
+  {
     id = "nvim_theme",
     label = "a Neovim colorscheme as preview theme",
     since = "v0.4.9",
