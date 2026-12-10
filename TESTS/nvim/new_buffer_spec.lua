@@ -85,7 +85,11 @@ describe("a new buffer from the preview", function()
     assert.are.same({ "one", "two" }, vim.api.nvim_buf_get_lines(buf, 0, -1, false))
     assert.are.equal("markdown", vim.bo[buf].filetype)
     assert.are.equal("notes-copy.md", vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ":t"))
-    assert.are.equal(normalize.path(dir), normalize.path(vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ":h")))
+    -- Both sides resolved: on macOS /tmp is a link to /private/tmp, and a buffer name is resolved.
+    local real = function(p)
+      return normalize.path(vim.uv.fs_realpath(p) or p)
+    end
+    assert.are.equal(real(dir), real(vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ":h")))
     assert.is_true(vim.bo[buf].modified)
     assert.are.equal(0, vim.fn.filereadable(vim.api.nvim_buf_get_name(buf)))
     assert.is_true(notes[1]:find("notes-copy.md", 1, true) ~= nil)
