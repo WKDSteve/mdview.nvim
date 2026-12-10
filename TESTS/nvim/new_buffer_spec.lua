@@ -76,10 +76,13 @@ describe("a new buffer from the preview", function()
     end
   end)
 
-  it("opens the source lines of the range in a new tab, named next to the source", function()
+  it("opens the source lines in a new buffer in the current window, named next to the source", function()
     local tabs = #vim.api.nvim_list_tabpages()
+    local win = vim.api.nvim_get_current_win()
     inbound._handle_nav(room, "mdview-newbuf:3:4:" .. room)
-    assert.are.equal(tabs + 1, #vim.api.nvim_list_tabpages())
+    assert.are.equal(tabs, #vim.api.nvim_list_tabpages())
+    assert.are.equal(win, vim.api.nvim_get_current_win())
+    assert.is_true(vim.api.nvim_buf_is_loaded(source)) -- the source stays, hidden
     local buf = vim.api.nvim_get_current_buf()
     assert.are_not.equal(source, buf)
     assert.are.same({ "one", "two" }, vim.api.nvim_buf_get_lines(buf, 0, -1, false))
@@ -93,6 +96,37 @@ describe("a new buffer from the preview", function()
     assert.is_true(vim.bo[buf].modified)
     assert.are.equal(0, vim.fn.filereadable(vim.api.nvim_buf_get_name(buf)))
     assert.is_true(notes[1]:find("notes-copy.md", 1, true) ~= nil)
+  end)
+
+  it("opens it in a tab of its own for mdview-newtab", function()
+    local tabs = #vim.api.nvim_list_tabpages()
+    inbound._handle_nav(room, "mdview-newtab:3:4:" .. room)
+    assert.are.equal(tabs + 1, #vim.api.nvim_list_tabpages())
+    assert.are.same({ "one", "two" }, vim.api.nvim_buf_get_lines(0, 0, -1, false))
+    vim.api.nvim_set_current_tabpage(home)
+    assert.are.equal(source, vim.api.nvim_get_current_buf()) -- the old tab keeps its buffer
+  end)
+
+  it("tells window and tab apart in the request", function()
+    assert.are.equal("window", select(3, new_buffer.parse("mdview-newbuf:1:2:x")))
+    assert.are.equal("tab", select(3, new_buffer.parse("mdview-newtab:0:0:x")))
+    assert.is_true(new_buffer.is_request("mdview-newtab:1:1:"))
+    assert.is_false(new_buffer.is_request("mdview-newtabs:1:1:"))
+  end)
+
+  it("a buffer it cannot show is not left behind", function()
+    local before = #vim.api.nvim_list_bufs()
+    local ok = pcall(new_buffer.open, { "x" }, vim.api.nvim_buf_get_name(source), "window")
+    assert.is_true(ok)
+    -- The window cannot leave a modified buffer under 'nohidden'.
+    vim.bo.modified = true
+    vim.o.hidden = false
+    local ok2, err = pcall(new_buffer.open, { "y" }, vim.api.nvim_buf_get_name(source), "window")
+    vim.o.hidden = true
+    vim.bo.modified = false
+    assert.is_false(ok2)
+    assert.is_truthy(tostring(err):find("E37", 1, true))
+    assert.are.equal(before + 1, #vim.api.nvim_list_bufs())
   end)
 
   it("is named and a Markdown buffer by the time it is entered, so the preview follows it", function()
@@ -132,6 +166,7 @@ describe("a new buffer from the preview", function()
     inbound._handle_nav(room, "mdview-newbuf:1:2:" .. room .. ".other")
     inbound._handle_nav("not-a-room", "mdview-newbuf:1:2:")
     assert.are.equal(tabs, #vim.api.nvim_list_tabpages())
+    assert.are.equal(source, vim.api.nvim_get_current_buf())
     assert.are.equal(2, #notes)
   end)
 
@@ -142,6 +177,7 @@ describe("a new buffer from the preview", function()
     local tabs = #vim.api.nvim_list_tabpages()
     inbound._handle_nav(room, "mdview-newbuf:1:2:" .. room)
     assert.are.equal(tabs, #vim.api.nvim_list_tabpages())
+    assert.are.equal(source, vim.api.nvim_get_current_buf())
     assert.is_true(notes[1]:find("busy", 1, true) ~= nil)
   end)
 end)

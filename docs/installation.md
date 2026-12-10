@@ -60,6 +60,8 @@ setup.
 | :MDView bufferbar (a bar of the Neovim buffers in the preview) | v0.4.12 | a warning; no bar appears |
 | :MDView groupbar (a bar of the Neovim tabs with their buffers) | v0.4.12 | a warning; no bar appears |
 | a new Neovim buffer from the preview (Copy menu) | v0.4.12 | nothing: the Copy menu has no such item |
+| a new Neovim buffer in the current window, or in a new tab (Copy menu) | v0.4.13 | the one item opens the buffer in the current window |
+| closing a buffer from the buffer and group bars (×) | v0.4.13 | nothing: the bars have no × |
 | a Neovim colorscheme as preview theme | v0.4.9 | a warning with `browser.theme = "nvim…"`; the GitHub style |
 | :MDView overlay magnifier (focus zoom) | v0.4.9 | a warning; nothing is enlarged |
 | reusing the tab of an ended session | v0.4.8 | nothing: a new tab opens |

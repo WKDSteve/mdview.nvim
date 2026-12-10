@@ -1107,7 +1107,38 @@ body.mdview-tabbar-on #mdview-root {
 }
 .mdview-tabbar .mdview-tab-modified {
   flex: none;
-  font-weight: 700;
+  font-size: 0.75em;
+}
+/* A buffer and its ×: the × is a button of its own next to the buffer's
+   button (one cannot hold the other). Faint until the pointer or the focus is
+   on the buffer; an armed "Discard?" stands out in red, with a text that says
+   what it does. */
+.mdview-bufitem {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+}
+.mdview-tabbar .mdview-bufitem > button:first-child {
+  padding-right: 0.25rem;
+}
+.mdview-tabbar button.mdview-tab-close {
+  min-height: 0;
+  padding: 0.15rem 0.45rem 0.3rem 0.2rem;
+  color: rgba(255, 255, 255, 0.4);
+}
+.mdview-bufitem:hover button.mdview-tab-close,
+.mdview-tabbar button.mdview-tab-close:focus-visible {
+  color: rgba(255, 255, 255, 0.85);
+}
+.mdview-tabbar button.mdview-tab-close:hover {
+  background: rgba(248, 113, 113, 0.25);
+  color: #fff;
+}
+.mdview-tabbar button.mdview-tab-close-armed,
+.mdview-tabbar button.mdview-tab-close-armed:hover {
+  background: rgb(185, 28, 28);
+  color: #fff;
+  font-weight: 600;
 }
 /* A group: the tab number, which switches to the tab, then its buffers. The
    current tab's group has a lighter background and an outline, so it is not

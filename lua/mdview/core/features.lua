@@ -94,6 +94,18 @@ M.list = {
   },
   { id = "new_buffer", label = "a new Neovim buffer from the preview (Copy menu)", since = "v0.4.12", client = true },
   {
+    id = "new_tab",
+    label = "a new Neovim buffer in the current window, or in a new tab (Copy menu)",
+    since = "v0.4.13",
+    client = true,
+  },
+  {
+    id = "close_buffer",
+    label = "closing a buffer from the buffer and group bars (×)",
+    since = "v0.4.13",
+    client = true,
+  },
+  {
     id = "nvim_theme",
     label = "a Neovim colorscheme as preview theme",
     since = "v0.4.9",

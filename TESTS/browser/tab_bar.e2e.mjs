@@ -260,6 +260,21 @@ try {
   await page.click('#mdview-groupbar [data-tab="1"] .mdview-tabgroup-nr');
   check(await waitNav('mdview-tab:1'), 'a click on the number of a group sends its tab');
 
+  // The × next to a buffer: a saved one closes at once, one with unsaved
+  // changes only after a second click ("Discard?").
+  await page.click('#mdview-bufferbar .mdview-bufitem[data-buf="1"] .mdview-tab-close');
+  check(await waitNav('mdview-tab:close:1'), 'the × of a saved buffer sends close to /nav');
+  const discardSel = '#mdview-bufferbar .mdview-bufitem[data-buf="4"] .mdview-tab-close';
+  await page.click(discardSel);
+  await waitNav('__none__', 300);
+  check(
+    !navSeen.some(r => r.href === 'mdview-tab:discard:4') &&
+      (await page.textContent(discardSel)) === 'Discard?',
+    'the × of a modified buffer first asks "Discard?" and sends nothing',
+  );
+  await page.click(discardSel);
+  check(await waitNav('mdview-tab:discard:4'), 'the second click sends discard to /nav');
+
   // "Open in a new Neovim buffer" in the Copy menu: the selected source lines.
   await page.evaluate(() => {
     const p = [...document.querySelectorAll('#mdview-root p')].find(
@@ -277,6 +292,12 @@ try {
   check(
     await waitNav(`mdview-newbuf:5:5:`),
     `the new-buffer item sends the selected lines (${JSON.stringify(navSeen.map(r => r.href).filter(h => h.startsWith('mdview-newbuf')))})`,
+  );
+  await page.click('.mdview-copy-button');
+  await page.click('.mdview-copy-menu [data-action="new-tab"]');
+  check(
+    await waitNav(`mdview-newtab:5:5:`),
+    'the new-tab item is its own entry and asks for a tab',
   );
 
   await control({ buffers: false, groups: false });

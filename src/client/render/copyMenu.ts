@@ -5,7 +5,7 @@
 // right-click keeps the browser's own menu, and so do links, images and fields.
 
 import { buildCopyContent, selectionContent, type CopyContent } from './copyDoc';
-import { selectedLines, type LineRange } from './newBuffer';
+import { selectedLines, type LineRange, type NewBufferWhere } from './newBuffer';
 
 export type CopyFormat = 'rich' | 'plain';
 
@@ -63,10 +63,11 @@ export interface CopyMenuOptions {
   notify: (message: string, ok: boolean) => void;
   write?: typeof writeClipboard;
   /**
-   * With this, the menu also offers "Open in a new Neovim buffer": it gets the
-   * source lines of the selection, or null for the whole document.
+   * With this, the menu also offers "Open in a new Neovim buffer" (in the
+   * current window) and "Open in a new Neovim tab": it gets the source lines of
+   * the selection, or null for the whole document, and where the buffer goes.
    */
-  newBuffer?: (lines: LineRange | null) => void;
+  newBuffer?: (lines: LineRange | null, where: NewBufferWhere) => void;
 }
 
 const ITEMS: { format: CopyFormat; label: string }[] = [
@@ -149,24 +150,41 @@ export function installCopyMenu(container: HTMLElement, options: CopyMenuOptions
 
   if (options.newBuffer) {
     const newBuffer = options.newBuffer;
-    const item = doc.createElement('button');
-    item.type = 'button';
-    item.setAttribute('role', 'menuitem');
-    item.dataset.action = 'new-buffer';
-    item.textContent = 'Open in a new Neovim buffer';
-    item.title =
-      'The Markdown of the selection, or of the whole document, in a new buffer in Neovim';
-    item.addEventListener('click', () => {
-      // Lines of the selection; none selected: the whole document.
-      const lines = selectedRange;
-      close();
-      if (!lines && selected) {
-        options.notify('No new buffer: the selection has no source lines', false);
-        return;
-      }
-      newBuffer(lines);
-    });
-    menu.append(item);
+    const NEW_ITEMS: { where: NewBufferWhere; action: string; label: string; title: string }[] = [
+      {
+        where: 'window',
+        action: 'new-buffer',
+        label: 'Open in a new Neovim buffer',
+        title:
+          'The Markdown of the selection, or of the whole document, in a new buffer in the current Neovim window',
+      },
+      {
+        where: 'tab',
+        action: 'new-tab',
+        label: 'Open in a new Neovim tab',
+        title:
+          'The Markdown of the selection, or of the whole document, in a new buffer in a Neovim tab of its own',
+      },
+    ];
+    for (const { where, action, label, title } of NEW_ITEMS) {
+      const item = doc.createElement('button');
+      item.type = 'button';
+      item.setAttribute('role', 'menuitem');
+      item.dataset.action = action;
+      item.textContent = label;
+      item.title = title;
+      item.addEventListener('click', () => {
+        // Lines of the selection; none selected: the whole document.
+        const lines = selectedRange;
+        close();
+        if (!lines && selected) {
+          options.notify('No new buffer: the selection has no source lines', false);
+          return;
+        }
+        newBuffer(lines, where);
+      });
+      menu.append(item);
+    }
   }
 
   // Ctrl+C, the browser's own "Copy" and dragging a selection out of the page get

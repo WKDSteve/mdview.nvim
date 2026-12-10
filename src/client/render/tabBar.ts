@@ -9,7 +9,9 @@
 // control message; a click asks Neovim to switch, through the /nav bridge, as
 // "mdview-tab:<tab>", "mdview-tab:b<buf>" or "mdview-tab:<tab>/<buf>". A bar
 // never marks an entry current by itself: it shows what Neovim reports, so a
-// switch Neovim refused leaves it where it was.
+// switch Neovim refused leaves it where it was. Each buffer has a × next to
+// it: "mdview-tab:close:<buf>", or, for a buffer with unsaved changes and only
+// after a second click, "mdview-tab:discard:<buf>".
 //
 // It is navigation, not an ARIA tablist (there are no tab panels): a <nav>
 // with plain buttons in the Tab order, the current one with aria-current. Each
@@ -147,6 +149,16 @@ export function bufferHref(buf: number): string {
   return `${TAB_HREF_PREFIX}b${buf}`;
 }
 
+/** The href the × of buffer `buf` sends: close it (refused with unsaved changes). */
+export function closeHref(buf: number): string {
+  return `${TAB_HREF_PREFIX}close:${buf}`;
+}
+
+/** The href the confirmed "Discard?" of buffer `buf` sends: close it, changes lost. */
+export function discardHref(buf: number): string {
+  return `${TAB_HREF_PREFIX}discard:${buf}`;
+}
+
 /** The href a click on buffer `buf` of tab `tab` in the group bar sends. */
 export function groupHref(tab: number, buf: number): string {
   return `${TAB_HREF_PREFIX}${tab}/${buf}`;
@@ -165,6 +177,7 @@ function bar(doc: Document, id: BarId, onPick: (href: string) => void): HTMLElem
     const button = (event.target as Element | null)?.closest?.('button[data-href]');
     if (!button || !nav.contains(button)) return;
     if (button.getAttribute('aria-current') === 'true') return;
+    if (button.hasAttribute('data-confirm') && !armed(button)) return;
     const href = button.getAttribute('data-href');
     if (href) onPick(href);
   });
@@ -210,13 +223,60 @@ function entryButton(
   label.textContent = name;
   button.append(label);
   if (opts.modified) {
+    // A dot, as editors mark unsaved changes: a "+" read as a button.
     const dot = doc.createElement('span');
     dot.className = 'mdview-tab-modified';
-    dot.textContent = '+';
-    dot.setAttribute('aria-label', 'modified');
+    dot.textContent = '●';
+    dot.setAttribute('aria-hidden', 'true');
     button.append(' ', dot);
   }
   return button;
+}
+
+/** How long an armed "Discard?" waits for the second click. */
+export const DISCARD_ARM_MS = 4000;
+
+/**
+ * A buffer of the buffer or group bar: its button and, next to it (a button
+ * cannot hold another), the × that closes it. With unsaved changes the × asks
+ * first: the first click arms it ("Discard?"), the second discards them.
+ */
+function bufferItem(doc: Document, entry: HTMLButtonElement, buf: BufEntry): HTMLElement {
+  const item = doc.createElement('span');
+  item.className = 'mdview-bufitem';
+  item.dataset.buf = String(buf.id);
+  const close = doc.createElement('button');
+  close.type = 'button';
+  close.className = 'mdview-tab-close';
+  close.textContent = '×';
+  if (buf.modified) {
+    close.dataset.href = discardHref(buf.id);
+    close.dataset.confirm = '';
+    close.title = `Close ${buf.name} and discard its unsaved changes (click twice)`;
+    close.setAttribute('aria-label', `Close ${buf.name}, discarding its unsaved changes`);
+  } else {
+    close.dataset.href = closeHref(buf.id);
+    close.title = `Close ${buf.name}`;
+    close.setAttribute('aria-label', `Close ${buf.name}`);
+  }
+  item.append(entry, close);
+  return item;
+}
+
+/** Arm a "Discard?" button, or tell whether it already is (then it may go). */
+function armed(button: Element): boolean {
+  if (button.classList.contains('mdview-tab-close-armed')) return true;
+  const label = button.getAttribute('aria-label') ?? '';
+  button.classList.add('mdview-tab-close-armed');
+  button.textContent = 'Discard?';
+  button.setAttribute('aria-label', `${label}: click again to confirm`);
+  button.ownerDocument.defaultView?.setTimeout(() => {
+    if (!button.isConnected) return;
+    button.classList.remove('mdview-tab-close-armed');
+    button.textContent = '×';
+    button.setAttribute('aria-label', label);
+  }, DISCARD_ARM_MS);
+  return false;
 }
 
 /** Put `children` into bar `id`, keeping the keyboard focus on the same entry. */
@@ -277,12 +337,12 @@ export function applyBuffers(
     return;
   }
   const nav = bar(doc, 'mdview-bufferbar', onPick);
-  const buttons = buffers.map(buf => {
+  const items = buffers.map(buf => {
     const button = entryButton(doc, bufferHref(buf.id), buf.name, buf);
     button.dataset.buf = String(buf.id);
-    return button;
+    return bufferItem(doc, button, buf);
   });
-  fill(doc, nav, buttons);
+  fill(doc, nav, items);
 }
 
 /**
@@ -323,7 +383,7 @@ export function applyGroups(
       });
       button.dataset.buf = String(buf.id);
       if (!group.current && buf.current) button.classList.add('mdview-tab-front');
-      box.append(button);
+      box.append(bufferItem(doc, button, buf));
     }
     return box;
   });

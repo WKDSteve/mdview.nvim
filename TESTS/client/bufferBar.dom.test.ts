@@ -11,6 +11,9 @@ import {
   applyGroups,
   applyTabs,
   bufferHref,
+  closeHref,
+  discardHref,
+  DISCARD_ARM_MS,
   groupHref,
   MAX_BUFS,
   parseBuffers,
@@ -51,7 +54,11 @@ const GROUPS: GroupEntry[] = [
 ];
 
 function buttonsOf(id: string): HTMLButtonElement[] {
-  return [...document.querySelectorAll<HTMLButtonElement>(`#${id} button`)];
+  return [...document.querySelectorAll<HTMLButtonElement>(`#${id} button:not(.mdview-tab-close)`)];
+}
+
+function closersOf(id: string): HTMLButtonElement[] {
+  return [...document.querySelectorAll<HTMLButtonElement>(`#${id} button.mdview-tab-close`)];
 }
 
 afterEach(() => {
@@ -114,7 +121,7 @@ describe('parseBuffers and parseGroups', () => {
 });
 
 describe('applyBuffers', () => {
-  it('shows one button per buffer, the current one marked, a modified one with a +', () => {
+  it('shows one button per buffer, the current one marked, a modified one with a dot', () => {
     document.body.innerHTML = '<div id="mdview-root"></div>';
     applyBuffers(BUFS, () => {});
     const nav = document.getElementById('mdview-bufferbar')!;
@@ -123,7 +130,7 @@ describe('applyBuffers', () => {
     expect(document.body.firstElementChild).toBe(nav);
     expect(document.body.classList.contains('mdview-tabbar-on')).toBe(true);
     const buttons = buttonsOf('mdview-bufferbar');
-    expect(buttons.map(b => b.textContent)).toEqual(['README.md', 'notes.md +', 'main.lua']);
+    expect(buttons.map(b => b.textContent)).toEqual(['README.md', 'notes.md ●', 'main.lua']);
     expect(buttons.map(b => b.getAttribute('aria-current'))).toEqual([null, 'true', null]);
     expect(buttons[1].title).toContain('modified');
     expect(buttons[2].classList.contains('mdview-tab-other')).toBe(true);
@@ -158,6 +165,47 @@ describe('applyBuffers', () => {
     expect([...document.body.children].map(e => e.id)).toEqual(['mdview-root']);
   });
 
+  it('has a × next to each buffer, outside its button', () => {
+    applyBuffers(BUFS, () => {});
+    const closers = closersOf('mdview-bufferbar');
+    expect(closers).toHaveLength(3);
+    expect(closers.map(c => c.getAttribute('aria-label'))).toEqual([
+      'Close README.md',
+      'Close notes.md, discarding its unsaved changes',
+      'Close main.lua',
+    ]);
+    // A button never holds another.
+    expect(document.querySelector('#mdview-bufferbar button button')).toBeNull();
+  });
+
+  it('closes a saved buffer at once, also the current one', () => {
+    const pick = vi.fn();
+    applyBuffers(BUFS, pick);
+    closersOf('mdview-bufferbar')[0].click();
+    expect(pick.mock.calls).toEqual([[closeHref(1)]]);
+  });
+
+  it('discards unsaved changes only on a second click, and disarms after a while', () => {
+    vi.useFakeTimers();
+    try {
+      const pick = vi.fn();
+      applyBuffers(BUFS, pick);
+      const discard = closersOf('mdview-bufferbar')[1];
+      discard.click();
+      expect(pick).not.toHaveBeenCalled();
+      expect(discard.textContent).toBe('Discard?');
+      expect(discard.classList.contains('mdview-tab-close-armed')).toBe(true);
+      vi.advanceTimersByTime(DISCARD_ARM_MS + 1);
+      expect(discard.textContent).toBe('×');
+      discard.click();
+      expect(pick).not.toHaveBeenCalled();
+      discard.click();
+      expect(pick.mock.calls).toEqual([[discardHref(4)]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows names as text, never as markup', () => {
     applyBuffers(
       [{ id: 1, name: '<img src=x onerror=alert(1)>', md: true, modified: false, current: true }],
@@ -173,21 +221,28 @@ describe('applyGroups', () => {
     const groups = [...document.querySelectorAll<HTMLElement>('#mdview-groupbar [role="group"]')];
     expect(groups.map(g => g.getAttribute('aria-label'))).toEqual(['Tab 1', 'Tab 2']);
     expect(groups[1].classList.contains('mdview-tabgroup-current')).toBe(true);
-    expect([...groups[0].querySelectorAll('button')].map(b => b.textContent)).toEqual([
-      '1',
-      'README.md',
-      'main.lua',
-    ]);
+    expect(
+      [...groups[0].querySelectorAll('button:not(.mdview-tab-close)')].map(b => b.textContent),
+    ).toEqual(['1', 'README.md', 'main.lua']);
   });
 
   it('marks current only the buffer in front of the current tab', () => {
     applyGroups(GROUPS, () => {});
     const current = [...document.querySelectorAll('#mdview-groupbar [aria-current="true"]')];
-    expect(current.map(b => b.textContent)).toEqual(['2', 'notes.md +']);
+    expect(current.map(b => b.textContent)).toEqual(['2', 'notes.md ●']);
     // In the other tab the buffer in front is marked, but can be clicked.
     const front = document.querySelector('#mdview-groupbar .mdview-tab-front')!;
     expect(front.textContent).toBe('README.md');
     expect(front.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('has a × for each buffer of each group', () => {
+    const pick = vi.fn();
+    applyGroups(GROUPS, pick);
+    const closers = closersOf('mdview-groupbar');
+    expect(closers).toHaveLength(4);
+    closers[0].click();
+    expect(pick.mock.calls).toEqual([[closeHref(1)]]);
   });
 
   it('sends tab and buffer of a clicked buffer, the tab of a clicked number', () => {
@@ -211,6 +266,9 @@ describe('the /nav hrefs', () => {
     expect(groupHref(3, 12)).toBe('mdview-tab:3/12');
     expect(newBufferHref(null, 'C:/x/a.md')).toBe('mdview-newbuf:0:0:C:/x/a.md');
     expect(newBufferHref({ first: 3, last: 7 }, null)).toBe('mdview-newbuf:3:7:');
+    expect(newBufferHref(null, 'a.md', 'tab')).toBe('mdview-newtab:0:0:a.md');
+    expect(closeHref(4)).toBe('mdview-tab:close:4');
+    expect(discardHref(4)).toBe('mdview-tab:discard:4');
   });
 });
 
@@ -269,8 +327,8 @@ describe('selectedLines', () => {
   });
 });
 
-describe('Open in a new Neovim buffer', () => {
-  function setup(newBuffer?: (lines: unknown) => void) {
+describe('Open in a new Neovim buffer / tab', () => {
+  function setup(newBuffer?: (lines: unknown, where: unknown) => void) {
     document.body.innerHTML =
       '<div id="mdview-root"><p data-sourcepos="2:1-2:5"><span data-sp="2:1:2:5">hello</span></p></div>';
     const root = document.getElementById('mdview-root')!;
@@ -279,12 +337,28 @@ describe('Open in a new Neovim buffer', () => {
     const item = document.querySelector<HTMLButtonElement>(
       '.mdview-copy-menu [data-action="new-buffer"]',
     );
-    return { root, notify, item };
+    const tabItem = document.querySelector<HTMLButtonElement>(
+      '.mdview-copy-menu [data-action="new-tab"]',
+    );
+    return { root, notify, item, tabItem };
   }
 
-  it('is in the menu only when it can be sent', () => {
+  it('is in the menu only when it can be sent, as two items', () => {
     expect(setup().item).toBeNull();
-    expect(setup(() => {}).item?.getAttribute('role')).toBe('menuitem');
+    expect(setup().tabItem).toBeNull();
+    const { item, tabItem } = setup(() => {});
+    expect(item?.getAttribute('role')).toBe('menuitem');
+    expect(item?.textContent).toBe('Open in a new Neovim buffer');
+    expect(tabItem?.textContent).toBe('Open in a new Neovim tab');
+  });
+
+  it('a new tab is its own item', () => {
+    const newBuffer = vi.fn();
+    const { tabItem } = setup(newBuffer);
+    document.getSelection()!.removeAllRanges();
+    document.querySelector<HTMLButtonElement>('.mdview-copy-button')!.click();
+    tabItem!.click();
+    expect(newBuffer.mock.calls).toEqual([[null, 'tab']]);
   });
 
   it('asks for the whole document without a selection, for the selected lines with one', () => {
@@ -302,6 +376,9 @@ describe('Open in a new Neovim buffer', () => {
     document.getSelection()!.addRange(range);
     button.click();
     item!.click();
-    expect(newBuffer.mock.calls).toEqual([[null], [{ first: 2, last: 2 }]]);
+    expect(newBuffer.mock.calls).toEqual([
+      [null, 'window'],
+      [{ first: 2, last: 2 }, 'window'],
+    ]);
   });
 });

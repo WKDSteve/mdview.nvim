@@ -77,11 +77,12 @@ In detail in [`PREVIEW.md`](PREVIEW.md).
   [`PREVIEW.md`](PREVIEW.md#tab-bar).
 - **Buffer bar and group bar** — the listed buffers as a bar (`:MDView
   bufferbar`), or each tab with its buffers (`:MDView groupbar`); a click
-  switches Neovim there; off by default. See
+  switches Neovim there, the × next to a buffer closes it (unsaved changes only
+  after a second click); off by default. See
   [`PREVIEW.md`](PREVIEW.md#buffer-bar-and-group-bar).
-- **New buffer from the preview** — *Open in a new Neovim buffer* in the Copy
-  menu puts the Markdown of the selection (or the whole document) into a new
-  buffer in a tab of its own. See
+- **New buffer from the preview** — *Open in a new Neovim buffer* / *tab* in
+  the Copy menu puts the Markdown of the selection (or the whole document) into
+  a new buffer in the current window, or in a tab of its own. See
   [`PREVIEW.md`](PREVIEW.md#open-in-a-new-neovim-buffer).
 - **Tab reuse** — the next `:MDView start` takes over the tab of the session
   that ended instead of opening a second one.

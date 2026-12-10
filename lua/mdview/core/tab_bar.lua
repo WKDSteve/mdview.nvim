@@ -12,6 +12,8 @@
 --   "mdview-tab:<tab>"        switch to that tabpage
 --   "mdview-tab:b<buf>"       show that buffer in the current window
 --   "mdview-tab:<tab>/<buf>"  switch to that tabpage, then to that buffer there
+--   "mdview-tab:close:<buf>"  close that buffer (refused with unsaved changes)
+--   "mdview-tab:discard:<buf>" close it and discard its unsaved changes
 -- and a tab that was just (re)loaded asks for the lists with
 -- "mdview-tab:refresh": the relay keeps no controls for later, and it needs
 -- nothing new for any of it.
@@ -368,6 +370,76 @@ local function show_buffer(buf)
   vim.cmd.buffer(buf)
 end
 
+--- The listed buffer window `win` shows instead of `buf`: its alternate
+--- buffer (`#`, what `:b#` goes back to), else the one used last (`lastused`
+--- counts seconds, so a tie goes to the newer buffer), else a new empty one
+--- when `buf` is the only one.
+---@param win integer
+---@param buf integer
+---@return integer
+local function replacement(win, buf)
+  local alt = api.nvim_win_call(win, function()
+    return vim.fn.bufnr("#")
+  end)
+  if alt > 0 and alt ~= buf and vim.bo[alt].buflisted then
+    return alt
+  end
+  local best, used = nil, -1
+  for _, info in ipairs(vim.fn.getbufinfo({ buflisted = 1 })) do
+    if info.bufnr ~= buf and (info.lastused > used or (info.lastused == used and info.bufnr > best)) then
+      best, used = info.bufnr, info.lastused
+    end
+  end
+  return best or api.nvim_create_buf(true, false)
+end
+
+--- Close buffer `buf` (the × in the buffer or group bar); `discard`: also when
+--- it has unsaved changes, which are then lost (`:bdelete!`). The windows that
+--- show it stay open and show another buffer.
+---@param room string
+---@param buf integer|nil
+---@param discard boolean
+---@return nil
+function M.close_buffer(room, buf, discard)
+  if not (M.enabled("buffer_bar") or M.enabled("group_bar")) then
+    return
+  end
+  local control = require("mdview.adapter.control")
+  local function tell(message)
+    pcall(control.send, { notice = message }, room)
+  end
+  if not buf or not api.nvim_buf_is_valid(buf) or not vim.bo[buf].buflisted then
+    -- Closed since the list was sent: show the lists as they are now.
+    M.push(room)
+    return
+  end
+  local mode = busy()
+  if mode then
+    tell("Neovim is busy (" .. mode .. "): close it once Neovim is back in Normal mode")
+    return
+  end
+  local name = label(buf)
+  if vim.bo[buf].modified and not discard then
+    tell(name .. " has unsaved changes: not closed")
+    M.push(room)
+    return
+  end
+  local ok, err = pcall(function()
+    for _, win in ipairs(api.nvim_list_wins()) do
+      if api.nvim_win_get_buf(win) == buf then
+        api.nvim_win_set_buf(win, replacement(win, buf))
+      end
+    end
+    vim.cmd((discard and "bdelete! " or "bdelete ") .. buf)
+  end)
+  if not ok then
+    tell(name .. " not closed: " .. tostring(err))
+    M.push(room)
+    return
+  end
+  tell(discard and (name .. " closed, its changes discarded") or (name .. " closed"))
+end
+
 --- Act on a message of a bar from the preview watching `room`.
 ---@param room string
 ---@param href string
@@ -379,6 +451,11 @@ function M.handle(room, href)
   local arg = href:sub(#M.PREFIX + 1)
   if arg == M.REFRESH then
     M.push(room)
+    return
+  end
+  local action, closed = arg:match("^(%a+):(%d+)$")
+  if action == "close" or action == "discard" then
+    M.close_buffer(room, handle_of(closed), action == "discard")
     return
   end
   local tab, buf, bar = parse_click(arg)

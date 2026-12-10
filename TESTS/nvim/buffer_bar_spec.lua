@@ -204,6 +204,78 @@ describe("the buffer and group bars", function()
     assert.are.equal(1, #notes)
   end)
 
+  it("the × closes a saved buffer; its window stays and shows the buffer used before", function()
+    local a = md_buffer("mdview_spec_close_a.md")
+    local b = md_buffer("mdview_spec_close_b.md")
+    local win = vim.api.nvim_get_current_win()
+    local wins = #vim.api.nvim_list_wins()
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "close:" .. b)
+    assert.is_false(vim.bo[b].buflisted)
+    assert.are.equal(wins, #vim.api.nvim_list_wins())
+    assert.are.equal(a, vim.api.nvim_win_get_buf(win))
+    assert.is_true(notes[1]:find("closed", 1, true) ~= nil)
+  end)
+
+  it("the × does not close a buffer with unsaved changes, and says so", function()
+    local a = md_buffer("mdview_spec_close_mod.md")
+    vim.api.nvim_buf_set_lines(a, 0, -1, false, { "unsaved" })
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "close:" .. a)
+    assert.is_true(vim.bo[a].buflisted)
+    assert.are.same({ "unsaved" }, vim.api.nvim_buf_get_lines(a, 0, -1, false))
+    assert.is_true(notes[1]:find("unsaved", 1, true) ~= nil)
+  end)
+
+  it("discard closes it and drops the unsaved changes", function()
+    md_buffer("mdview_spec_discard_keep.md")
+    local a = md_buffer("mdview_spec_discard_mod.md")
+    vim.api.nvim_buf_set_lines(a, 0, -1, false, { "unsaved" })
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "discard:" .. a)
+    assert.is_false(vim.bo[a].buflisted)
+    assert.is_false(vim.api.nvim_buf_is_loaded(a))
+    assert.is_true(notes[1]:find("discarded", 1, true) ~= nil)
+  end)
+
+  it("closing the only buffer leaves an empty one in its window", function()
+    local was_listed = {}
+    for _, b in ipairs(vim.api.nvim_list_bufs()) do
+      was_listed[b] = vim.bo[b].buflisted
+      vim.bo[b].buflisted = false
+    end
+    local home_buf = vim.api.nvim_get_current_buf()
+    local a = md_buffer("mdview_spec_close_only.md")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "close:" .. a)
+    local empty = vim.api.nvim_get_current_buf()
+    assert.is_false(vim.bo[a].buflisted)
+    assert.are_not.equal(a, empty)
+    assert.is_true(vim.bo[empty].buflisted)
+    assert.are.equal("", vim.api.nvim_buf_get_name(empty))
+    -- Back as it was: the empty buffer goes, the others are listed again.
+    for b, listed in pairs(was_listed) do
+      vim.bo[b].buflisted = listed
+    end
+    vim.api.nvim_win_set_buf(0, home_buf)
+    vim.api.nvim_buf_delete(empty, { force = true })
+  end)
+
+  it("closing needs the buffer or group bar, Normal mode, and a live buffer", function()
+    local a = md_buffer("mdview_spec_close_gate.md")
+    bcfg.defaults.buffer_bar, bcfg.defaults.group_bar = false, false
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "close:" .. a)
+    assert.is_true(vim.bo[a].buflisted)
+    bcfg.defaults.buffer_bar = true
+    vim.api.nvim_get_mode = function()
+      return { mode = "i", blocking = false }
+    end
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "close:" .. a)
+    assert.is_true(vim.bo[a].buflisted)
+    vim.api.nvim_get_mode = saved.get_mode
+    for _, odd in ipairs({ "close:x", "close:", "discard:1e400", "close:99999999999999" }) do
+      local ok, err = pcall(tab_bar.handle, ROOM, tab_bar.PREFIX .. odd)
+      assert(ok, odd .. ": " .. tostring(err))
+    end
+    assert.is_true(vim.bo[a].buflisted)
+  end)
+
   it("sends each bar that is on, false for each that is off", function()
     md_buffer("mdview_spec_bufbar_fields.md")
     tab_bar.push()

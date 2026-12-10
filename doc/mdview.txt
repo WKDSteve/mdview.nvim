@@ -440,9 +440,11 @@ browser.tab_bar ~
 
 browser.buffer_bar ~
   A bar of the listed buffers at the top of the preview, the one in the
-  current window underlined, a `+` after a buffer with unsaved changes. A
-  click shows that buffer in the current window. Default: `false` —
-  |:MDView-bufferbar| toggles it. Clicks as in `browser.tab_bar`.
+  current window underlined, a `●` after a buffer with unsaved changes. A
+  click shows that buffer in the current window; the `×` next to it closes
+  it (|:bdelete|; with unsaved changes it asks "Discard?" first, a second
+  click runs |:bdelete!|). Default: `false` — |:MDView-bufferbar| toggles
+  it. Clicks as in `browser.tab_bar`.
 
 browser.group_bar ~
   A bar of the Neovim tabs, each with its buffers: the ones shown in one of
@@ -913,7 +915,8 @@ pushes a control update over the socket.
   `browser.group_bar`, off by default).
 
   The Copy menu of the preview also opens the selection (or the whole
-  document) in a new Neovim buffer, in a tab of its own; see PREVIEW.md.
+  document) in a new Neovim buffer, in the current window or in a tab of its
+  own; see PREVIEW.md.
 
 :MDView lang [code]                                          *:MDView-lang*
   Shows the preview in another language than the buffer. `<code>` (`en`, `fr`,

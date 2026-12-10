@@ -549,10 +549,10 @@ async function boot() {
   if (container) {
     installCopyMenu(container, {
       notify: (message, ok) => showToast(message, document, ok),
-      // "Open in a new Neovim buffer" goes through /nav (render/newBuffer.ts).
+      // "Open in a new Neovim buffer / tab" goes through /nav (render/newBuffer.ts).
       newBuffer:
         params.get('nav') === '1'
-          ? lines => navigateTo(newBufferHref(lines, currentDocument()))
+          ? (lines, where) => navigateTo(newBufferHref(lines, currentDocument(), where))
           : undefined,
     });
   }

@@ -562,8 +562,17 @@ still listed. Neovim itself keeps no such list; this is what scope-style
 plugins mean by it. A buffer opened with `:badd` and never shown is in the
 buffer bar, but in no group.
 
-A buffer with unsaved changes has a `+` after its name in both bars. With
-more than one bar on they stack: tabs, buffers, groups, the document under
+A buffer with unsaved changes has a `●` after its name in both bars.
+
+Each buffer has a **×** next to it that closes it (`:bdelete`); the windows
+that showed it stay open and show their alternate buffer (`:b#`) or the
+buffer used last instead (an empty one when there is no other). A buffer with
+unsaved changes is not closed by a plain click: the × turns into a red
+**Discard?**, and only a second click within four seconds closes it and
+throws the changes away (`:bdelete!`), which cannot be undone. In the group
+bar the × closes the buffer itself, so it leaves every group.
+
+With more than one bar on they stack: tabs, buffers, groups, the document under
 them. Everything else is as in the tab bar: the bars follow Neovim and never
 move by themselves, a click while Neovim is not in Normal mode does not
 switch, clicks need `experimental.click_navigate`, and a bar with too many
@@ -977,9 +986,11 @@ right-click on a link, image or field, opens the browser's own menu.
 
 ### Open in a new Neovim buffer
 
-The Copy menu also has *Open in a new Neovim buffer*: Neovim puts the source
-lines of the selection, or with nothing selected the whole document, into a
-new buffer and opens it in a tab of its own. It holds Markdown (the lines of
+The Copy menu also has *Open in a new Neovim buffer* and *Open in a new
+Neovim tab*: Neovim puts the source lines of the selection, or with nothing
+selected the whole document, into a new buffer and shows it in the current
+window (the buffer that was there stays, hidden, as with `:enew`), or in a tab
+of its own. It holds Markdown (the lines of
 the buffer, not the rendered text); a selection takes whole lines, those of
 the blocks and text runs it touches.
 

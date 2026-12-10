@@ -1,13 +1,18 @@
 // src/client/render/newBuffer.ts
 //
-// "Open in a new Neovim buffer" in the Copy menu: Neovim copies the source
-// lines of the selection (or the whole document) into a new buffer and opens
-// it in a tab of its own (lua/mdview/core/new_buffer.lua). The request goes
-// through the /nav bridge as "mdview-newbuf:<first>:<last>:<doc>", 0:0 for the
+// "Open in a new Neovim buffer" / "Open in a new Neovim tab" in the Copy menu:
+// Neovim copies the source lines of the selection (or the whole document) into
+// a new buffer and shows it in the current window, or in a tab of its own
+// (lua/mdview/core/new_buffer.lua). The request goes through the /nav bridge as
+// "mdview-newbuf:<first>:<last>:<doc>" or "mdview-newtab:...", 0:0 for the
 // whole document; Neovim takes the lines from the buffer, so the new buffer
 // holds Markdown, not the rendered text.
 
 export const NEW_BUFFER_HREF_PREFIX = 'mdview-newbuf:';
+export const NEW_TAB_HREF_PREFIX = 'mdview-newtab:';
+
+/** Where Neovim shows the new buffer: the current window, or a tab of its own. */
+export type NewBufferWhere = 'window' | 'tab';
 
 export interface LineRange {
   first: number;
@@ -71,7 +76,12 @@ export function selectedLines(
 }
 
 /** The href asking Neovim for a new buffer of `lines` (null: the whole document) of `doc`. */
-export function newBufferHref(lines: LineRange | null, doc: string | null): string {
+export function newBufferHref(
+  lines: LineRange | null,
+  doc: string | null,
+  where: NewBufferWhere = 'window',
+): string {
   const range = lines ? `${lines.first}:${lines.last}` : '0:0';
-  return `${NEW_BUFFER_HREF_PREFIX}${range}:${doc ?? ''}`;
+  const prefix = where === 'tab' ? NEW_TAB_HREF_PREFIX : NEW_BUFFER_HREF_PREFIX;
+  return `${prefix}${range}:${doc ?? ''}`;
 }
