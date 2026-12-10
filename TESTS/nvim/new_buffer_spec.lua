@@ -91,6 +91,21 @@ describe("a new buffer from the preview", function()
     assert.is_true(notes[1]:find("notes-copy.md", 1, true) ~= nil)
   end)
 
+  it("is named and a Markdown buffer by the time it is entered, so the preview follows it", function()
+    local entered = {}
+    local id = vim.api.nvim_create_autocmd("BufEnter", {
+      callback = function(ev)
+        entered[#entered + 1] = {
+          name = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(ev.buf), ":t"),
+          ft = vim.bo[ev.buf].filetype,
+        }
+      end,
+    })
+    inbound._handle_nav(room, "mdview-newbuf:3:4:" .. room)
+    vim.api.nvim_del_autocmd(id)
+    assert.are.same({ { name = "notes-copy.md", ft = "markdown" } }, entered)
+  end)
+
   it("takes the whole document for 0:0, and a range past the end only up to it", function()
     inbound._handle_nav(room, "mdview-newbuf:0:0:")
     assert.are.equal(6, vim.api.nvim_buf_line_count(0))

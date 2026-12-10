@@ -92,12 +92,14 @@ end
 ---@param source string
 ---@return integer buf
 function M.open(lines, source)
-  vim.cmd("tabnew")
-  local buf = api.nvim_get_current_buf()
+  -- Ready before it is shown: the preview follows BufEnter, and an unnamed
+  -- buffer without a filetype is nothing it shows.
+  local buf = api.nvim_create_buf(true, false)
   api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   api.nvim_buf_set_name(buf, M.free_name(source))
   vim.bo[buf].filetype = "markdown"
   vim.bo[buf].modified = true
+  vim.cmd("tab sbuffer " .. buf)
   return buf
 end
 
