@@ -1,0 +1,165 @@
+-- The buffer and group bars and the new buffer from the Copy menu, in a real page: a click on a buffer switches
+-- Neovim to it, a buffer with unsaved changes shows a dot, the × closes a saved buffer at once (the window shows the
+-- alternate buffer), and closes a modified one only after a second click on "Discard?"; "Open in a new Neovim buffer"
+-- shows it in the current window, "Open in a new Neovim tab" in a tab of its own. The browser adapter is replaced by a
+-- recorder, as in mdview-tabs-page.
+--   testing sheets step mdview.bars-page --headed
+local SETUP = [[
+_G.relay = dofile(vim.fn.getcwd() .. "/TESTS/sheets/_relay.lua")
+_G.relay.setup({
+  web_root = vim.fn.getcwd() .. "/dist/client",
+  browser = { open_mode = "default", behavior = "reuse" },
+  experimental = { click_navigate = true },
+})
+_G.opened = {}
+require("mdview.adapter.browser").open = function(url)
+  _G.opened[#_G.opened + 1] = url
+  return { open_mode = "default" }, nil
+end
+vim.o.hidden = true
+vim.fn.writefile({ "# Bars", "", "the document" }, _G.fixture .. "/doc.md")
+vim.fn.writefile({ "# A" }, _G.fixture .. "/a.md")
+vim.fn.writefile({ "# B" }, _G.fixture .. "/b.md")
+vim.cmd.badd(vim.fn.fnameescape(_G.fixture .. "/a.md"))
+vim.cmd.badd(vim.fn.fnameescape(_G.fixture .. "/b.md"))
+-- The listed buffer whose name ends in "/<tail>", or nil.
+function _G.listed(tail)
+  for _, info in ipairs(vim.fn.getbufinfo({ buflisted = 1 })) do
+    if vim.endswith(vim.fs.normalize(info.name), "/" .. tail) then
+      return info.bufnr
+    end
+  end
+end
+function _G.current(tail)
+  return vim.endswith(vim.fs.normalize(vim.api.nvim_buf_get_name(0)), "/" .. tail)
+end
+assert(_G.open_doc())]]
+
+-- The item of the buffer named `n` in bar `bar`, then a part of it.
+local function item(bar, n)
+  return ("[...document.querySelectorAll('#%s .mdview-bufitem')]"):format(bar)
+    .. (".find(i => i.querySelector('button').textContent.trim().startsWith('%s'))"):format(n)
+end
+local function click(js)
+  return "(" .. js .. ".click(), true)"
+end
+local function entry(n)
+  return item("mdview-bufferbar", n) .. ".querySelector('button:not(.mdview-tab-close)')"
+end
+local function closer(n)
+  return item("mdview-bufferbar", n) .. ".querySelector('.mdview-tab-close')"
+end
+local function menu(action)
+  return "(document.querySelector('.mdview-copy-button').click(), "
+    .. ("document.querySelector('[data-action=\"%s\"]').click(), true)"):format(action)
+end
+local HEADING = "document.querySelector('#mdview-root h1')?.textContent.includes('Bars')"
+
+return {
+  id = "mdview.bars-page",
+  title = "mdview: buffer and group bars switch, mark and close buffers; the Copy menu opens a new buffer or tab",
+  task = "mdview.nvim/buffer-und-gruppenleiste-buffer-schliessen-und-neuer-buffer",
+  engine = "multi",
+  targets = {
+    editor = { engine = "rpc", size = { rows = 30, cols = 120 } },
+    page = { engine = "browser", size = { rows = 700, cols = 1000 } },
+  },
+  requires = {
+    {
+      lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_relay.lua").relay_binary() ~= nil]],
+      reason = "the relay of this checkout is not built (node scripts/build-go.mjs)",
+    },
+    {
+      lua = [[vim.uv.fs_stat(vim.fn.getcwd() .. "/dist/client/index.html") ~= nil]],
+      reason = "the client of this checkout is not built (npm run build)",
+    },
+  },
+  steps = {
+    { on = "editor", lua = SETUP, timeout = 30000, note = "mdview with doc.md, a.md and b.md" },
+    { on = "editor", keys = ":MDView start<CR>" },
+    { on = "editor", wait = [[_G.relay_ready()]], timeout = 15000, note = "the relay is up" },
+    { on = "editor", wait = [[#_G.opened >= 1]], timeout = 30000, note = "the start opened the preview" },
+    { on = "editor", lua = [[return _G.opened[1] ]], as = "link" },
+    { on = "page", open = "${link}" },
+    { on = "page", wait = HEADING, timeout = 15000 },
+    { on = "editor", keys = ":MDView bufferbar on<CR>" },
+    {
+      on = "page",
+      wait = item("mdview-bufferbar", "a.md") .. " && " .. item("mdview-bufferbar", "b.md"),
+      timeout = 10000,
+      note = "the buffer bar lists the buffers, each with a ×",
+    },
+    { on = "page", expect = "!!" .. closer("a.md") .. " && " .. closer("a.md") .. ".textContent === '×'" },
+    { on = "page", expect = click(entry("a.md")), note = "click a.md" },
+    { on = "editor", wait = [[_G.current("a.md")]], timeout = 5000, note = "Neovim shows a.md" },
+    {
+      on = "editor",
+      lua = [[local b = _G.listed("b.md"); vim.fn.bufload(b)
+vim.api.nvim_buf_set_lines(b, 0, -1, false, { "# B changed" })
+return vim.bo[b].modified]],
+      note = "b.md gets unsaved changes",
+    },
+    {
+      on = "page",
+      wait = "!!" .. item("mdview-bufferbar", "b.md") .. "?.querySelector('.mdview-tab-modified')",
+      timeout = 5000,
+      note = "b.md has the dot",
+    },
+    {
+      on = "page",
+      expect = item("mdview-bufferbar", "b.md") .. ".querySelector('.mdview-tab-modified').textContent === '●'",
+    },
+    { on = "page", expect = click(closer("a.md")), note = "× of a.md, the buffer in the current window" },
+    {
+      on = "editor",
+      wait = [[_G.listed("a.md") == nil and _G.current("doc.md")]],
+      timeout = 5000,
+      note = "a.md is closed, the window shows the alternate buffer doc.md",
+    },
+    { on = "page", wait = "!" .. item("mdview-bufferbar", "a.md"), timeout = 5000, note = "and leaves the bar" },
+    { on = "page", expect = click(closer("b.md")), note = "× of the modified b.md, once" },
+    {
+      on = "page",
+      expect = closer("b.md") .. ".textContent === 'Discard?'",
+      note = "it asks first",
+    },
+    { on = "editor", expect = [[_G.listed("b.md") ~= nil]], note = "b.md is still there" },
+    { on = "page", expect = click(closer("b.md")), note = "the second click" },
+    {
+      on = "editor",
+      wait = [[_G.listed("b.md") == nil]],
+      timeout = 5000,
+      note = "b.md is closed, its changes discarded",
+    },
+    { on = "editor", expect = [[vim.fn.readfile(_G.fixture .. "/b.md")[1] == "# B"]], note = "the file is unchanged" },
+    { on = "editor", keys = ":MDView groupbar on<CR>" },
+    {
+      on = "page",
+      wait = "!!" .. item("mdview-groupbar", "doc.md") .. "?.querySelector('.mdview-tab-close')",
+      timeout = 10000,
+      note = "the group bar has the × too",
+    },
+    { on = "page", wait = "!!document.querySelector('.mdview-copy-button')", timeout = 5000 },
+    { on = "page", expect = menu("new-buffer"), note = "Copy menu: Open in a new Neovim buffer" },
+    {
+      on = "editor",
+      wait = [[_G.current("doc-copy.md")]],
+      timeout = 5000,
+      note = "the new buffer is in the current window",
+    },
+    { on = "editor", expect = [[#vim.api.nvim_list_tabpages() == 1]], note = "no new tab" },
+    { on = "editor", expect = [[vim.api.nvim_buf_get_lines(0, 0, -1, false)[1] == "# Bars"]] },
+    { on = "page", expect = menu("new-tab"), note = "Copy menu: Open in a new Neovim tab" },
+    {
+      on = "editor",
+      wait = [[#vim.api.nvim_list_tabpages() == 2]],
+      timeout = 5000,
+      note = "a tab of its own",
+    },
+    {
+      on = "editor",
+      expect = [[vim.api.nvim_buf_get_name(0):find("%-copy") ~= nil and vim.bo.modified]],
+      note = "with a new, unsaved copy",
+    },
+  },
+}
