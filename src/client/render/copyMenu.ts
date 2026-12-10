@@ -5,6 +5,7 @@
 // right-click keeps the browser's own menu, and so do links, images and fields.
 
 import { buildCopyContent, selectionContent, type CopyContent } from './copyDoc';
+import { selectedLines, type LineRange } from './newBuffer';
 
 export type CopyFormat = 'rich' | 'plain';
 
@@ -61,6 +62,11 @@ export async function writeClipboard(
 export interface CopyMenuOptions {
   notify: (message: string, ok: boolean) => void;
   write?: typeof writeClipboard;
+  /**
+   * With this, the menu also offers "Open in a new Neovim buffer": it gets the
+   * source lines of the selection, or null for the whole document.
+   */
+  newBuffer?: (lines: LineRange | null) => void;
 }
 
 const ITEMS: { format: CopyFormat; label: string }[] = [
@@ -75,6 +81,7 @@ export function installCopyMenu(container: HTMLElement, options: CopyMenuOptions
   // The selection, built when the menu opens: moving the focus may drop it, and
   // a re-render while the menu is open collapses its range.
   let selected: CopyContent | null = null;
+  let selectedRange: LineRange | null = null;
 
   const button = doc.createElement('button');
   button.type = 'button';
@@ -100,6 +107,7 @@ export function installCopyMenu(container: HTMLElement, options: CopyMenuOptions
 
   const open = (x?: number, y?: number): void => {
     selected = selectionContent(container, doc.getSelection());
+    selectedRange = options.newBuffer ? selectedLines(container, doc.getSelection()) : null;
     menu.hidden = false;
     button.setAttribute('aria-expanded', 'true');
     menu.classList.toggle('mdview-copy-menu-at-pointer', x !== undefined);
@@ -135,6 +143,28 @@ export function installCopyMenu(container: HTMLElement, options: CopyMenuOptions
           options.notify(`${what} copied as ${format === 'rich' ? 'rich' : 'plain'} text`, true),
         () => options.notify('Copy failed: the browser refused the clipboard', false),
       );
+    });
+    menu.append(item);
+  }
+
+  if (options.newBuffer) {
+    const newBuffer = options.newBuffer;
+    const item = doc.createElement('button');
+    item.type = 'button';
+    item.setAttribute('role', 'menuitem');
+    item.dataset.action = 'new-buffer';
+    item.textContent = 'Open in a new Neovim buffer';
+    item.title =
+      'The Markdown of the selection, or of the whole document, in a new buffer in Neovim';
+    item.addEventListener('click', () => {
+      // Lines of the selection; none selected: the whole document.
+      const lines = selectedRange;
+      close();
+      if (!lines && selected) {
+        options.notify('No new buffer: the selection has no source lines', false);
+        return;
+      }
+      newBuffer(lines);
     });
     menu.append(item);
   }

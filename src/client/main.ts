@@ -59,6 +59,7 @@ import { initToast, showToast } from './render/toast';
 import { renderSource } from './render/sourceView';
 import { installViewSwitch, type ViewSwitch } from './render/viewSwitch';
 import { installCopyMenu } from './render/copyMenu';
+import { newBufferHref } from './render/newBuffer';
 import {
   initOverlays,
   setOverlay,
@@ -77,7 +78,7 @@ import { WRITE_BACK_MESSAGES, postJson, writeBackUrl } from './render/writeBack'
 import { sendToggle } from './render/toggleSend';
 import { waitForSession } from './render/orphan';
 import { installClickCursor } from './render/clickCursor';
-import { applyTabs, tabHref, TAB_REFRESH_HREF } from './render/tabBar';
+import { applyBuffers, applyGroups, applyTabs, tabHref, TAB_REFRESH_HREF } from './render/tabBar';
 import { highlight, parseHighlighter } from './highlight';
 import init, { render_markdown, private_line_ranges } from './wasm-render/mdview_wasm_render.js';
 
@@ -548,6 +549,11 @@ async function boot() {
   if (container) {
     installCopyMenu(container, {
       notify: (message, ok) => showToast(message, document, ok),
+      // "Open in a new Neovim buffer" goes through /nav (render/newBuffer.ts).
+      newBuffer:
+        params.get('nav') === '1'
+          ? lines => navigateTo(newBufferHref(lines, currentDocument()))
+          : undefined,
     });
   }
 
@@ -858,6 +864,8 @@ async function boot() {
       // the bar moves only when Neovim reports the new list.
       applyTabs(msg.tabs, id => navigateTo(tabHref(id)));
     }
+    if (msg.buffers !== undefined) applyBuffers(msg.buffers, href => navigateTo(href));
+    if (msg.groups !== undefined) applyGroups(msg.groups, href => navigateTo(href));
     if (msg.clickCursor !== undefined && container) {
       clickCursorEnabled = msg.clickCursor;
       container.classList.toggle('mdview-click-cursor', clickCursorEnabled);

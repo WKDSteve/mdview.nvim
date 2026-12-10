@@ -31,6 +31,9 @@
 ---     user actually edits; a transformed copy would write wrong text back.
 ---   * core/breadcrumbs.lua -- computes the heading trail up to the cursor
 ---     line of the real buffer (a ranged read, not content for the preview).
+---   * core/new_buffer.lua -- "Open in a new Neovim buffer" from the preview
+---     copies the source lines into a new buffer: the Markdown the user
+---     wrote, not a translated or transformed view of it.
 ---   * test/runner.lua -- the in-editor test runner reads the buffer under test.
 ---
 --- Documented exception for reading a file with `io.open` in read mode (the

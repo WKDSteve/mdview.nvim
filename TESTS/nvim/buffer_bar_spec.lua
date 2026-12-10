@@ -1,0 +1,229 @@
+---@module 'tests.nvim.buffer_bar_spec'
+-- The buffer bar and the group bar in the preview (core/tab_bar): the lists
+-- Neovim sends, and what a click there (over /nav) does.
+
+---@diagnostic disable: undefined-global, duplicate-set-field
+
+local tab_bar = require("mdview.core.tab_bar")
+local control = require("mdview.adapter.control")
+local state = require("mdview.core.state")
+local bcfg = require("mdview.config.browser")
+
+local ROOM = "room.md"
+
+describe("the buffer and group bars", function()
+  local saved, sent, notes, home, bufs_before
+
+  before_each(function()
+    saved = {
+      send = control.send,
+      broadcast = control.broadcast,
+      get_server = state.get_server,
+      get_mode = vim.api.nvim_get_mode,
+      tab_bar = bcfg.defaults.tab_bar,
+      buffer_bar = bcfg.defaults.buffer_bar,
+      group_bar = bcfg.defaults.group_bar,
+    }
+    sent, notes = {}, {}
+    control.send = function(fields, room)
+      if fields.notice then
+        notes[#notes + 1] = fields.notice
+      else
+        sent[#sent + 1] = vim.tbl_extend("force", { room = room }, fields)
+      end
+      return true
+    end
+    control.broadcast = function(fields)
+      sent[#sent + 1] = vim.tbl_extend("force", { room = "*" }, fields)
+      return true
+    end
+    state.get_server = function()
+      return {}
+    end
+    bcfg.defaults.tab_bar, bcfg.defaults.buffer_bar, bcfg.defaults.group_bar = false, true, true
+    tab_bar._reset()
+    home = vim.api.nvim_get_current_tabpage()
+    bufs_before = {}
+    for _, b in ipairs(vim.api.nvim_list_bufs()) do
+      bufs_before[b] = true
+    end
+  end)
+
+  after_each(function()
+    control.send, control.broadcast, state.get_server = saved.send, saved.broadcast, saved.get_server
+    vim.api.nvim_get_mode = saved.get_mode
+    bcfg.defaults.tab_bar, bcfg.defaults.buffer_bar, bcfg.defaults.group_bar =
+      saved.tab_bar, saved.buffer_bar, saved.group_bar
+    vim.api.nvim_set_current_tabpage(home)
+    vim.cmd("silent! tabonly!")
+    vim.cmd("silent! only!")
+    for _, b in ipairs(vim.api.nvim_list_bufs()) do
+      if not bufs_before[b] then
+        vim.api.nvim_buf_delete(b, { force = true })
+      end
+    end
+  end)
+
+  --- A listed Markdown buffer named `name` in the current window; returns it.
+  local function md_buffer(name)
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(buf, name)
+    vim.bo[buf].filetype = "markdown"
+    vim.api.nvim_win_set_buf(0, buf)
+    tab_bar.record(vim.api.nvim_get_current_tabpage(), buf)
+    return buf
+  end
+
+  ---@param list mdview.BufEntry[]
+  ---@param buf integer
+  ---@return mdview.BufEntry|nil
+  local function entry(list, buf)
+    for _, e in ipairs(list) do
+      if e.id == buf then
+        return e
+      end
+    end
+    return nil
+  end
+
+  it("lists the listed buffers: name, previewable, modified, current", function()
+    local a = md_buffer("mdview_spec_bufbar_a.md")
+    local b = md_buffer("mdview_spec_bufbar_b.md")
+    vim.api.nvim_buf_set_lines(a, 0, -1, false, { "changed" })
+    local hidden = vim.api.nvim_create_buf(false, true)
+    local list = tab_bar.buffer_list()
+    assert.are.same(
+      { a, "mdview_spec_bufbar_a.md", true, true, false },
+      { entry(list, a).id, entry(list, a).name, entry(list, a).md, entry(list, a).modified, entry(list, a).current }
+    )
+    assert.is_true(entry(list, b).current)
+    assert.is_false(entry(list, b).modified)
+    assert.is_nil(entry(list, hidden))
+  end)
+
+  it("a click in the buffer bar shows that buffer in the current window", function()
+    local a = md_buffer("mdview_spec_bufbar_click_a.md")
+    md_buffer("mdview_spec_bufbar_click_b.md")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "b" .. a)
+    assert.are.equal(a, vim.api.nvim_get_current_buf())
+  end)
+
+  it("a buffer click with the buffer bar off does nothing", function()
+    local a = md_buffer("mdview_spec_bufbar_off_a.md")
+    local b = md_buffer("mdview_spec_bufbar_off_b.md")
+    bcfg.defaults.buffer_bar = false
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "b" .. a)
+    assert.are.equal(b, vim.api.nvim_get_current_buf())
+  end)
+
+  it("a buffer wiped since the list was sent: nothing switches, the lists are sent again", function()
+    local here = md_buffer("mdview_spec_bufbar_here.md")
+    local gone = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_delete(gone, { force = true })
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "b" .. gone)
+    assert.are.equal(here, vim.api.nvim_get_current_buf())
+    assert.are.equal(1, #sent)
+    assert.are.equal(ROOM, sent[1].room)
+  end)
+
+  it("groups the buffers by the tab they were shown in", function()
+    local first_tab = vim.api.nvim_get_current_tabpage()
+    local a = md_buffer("mdview_spec_group_a.md")
+    local b = md_buffer("mdview_spec_group_b.md")
+    vim.cmd("tabnew")
+    local second_tab = vim.api.nvim_get_current_tabpage()
+    local c = md_buffer("mdview_spec_group_c.md")
+    local groups = tab_bar.group_list()
+    assert.are.equal(2, #groups)
+    assert.are.same({ first_tab, 1, false }, { groups[1].id, groups[1].nr, groups[1].current })
+    assert.are.same({ second_tab, 2, true }, { groups[2].id, groups[2].nr, groups[2].current })
+    assert.is_not_nil(entry(groups[1].buffers, a))
+    assert.is_true(entry(groups[1].buffers, b).current) -- in front of that tab
+    assert.is_nil(entry(groups[1].buffers, c))
+    assert.is_true(entry(groups[2].buffers, c).current)
+    assert.is_nil(entry(groups[2].buffers, a))
+  end)
+
+  it("leaves wiped and unlisted buffers out of the groups", function()
+    local a = md_buffer("mdview_spec_group_wipe_a.md")
+    local b = md_buffer("mdview_spec_group_wipe_b.md")
+    md_buffer("mdview_spec_group_wipe_c.md")
+    vim.api.nvim_buf_delete(a, { force = true })
+    vim.bo[b].buflisted = false
+    local buffers = tab_bar.group_list()[1].buffers
+    assert.is_nil(entry(buffers, a))
+    assert.is_nil(entry(buffers, b))
+  end)
+
+  it("a click in the group bar switches to that tab and to that buffer there", function()
+    local first_tab = vim.api.nvim_get_current_tabpage()
+    local a = md_buffer("mdview_spec_group_click_a.md")
+    md_buffer("mdview_spec_group_click_b.md")
+    vim.cmd("tabnew")
+    md_buffer("mdview_spec_group_click_c.md")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. first_tab .. "/" .. a)
+    assert.are.equal(first_tab, vim.api.nvim_get_current_tabpage())
+    assert.are.equal(a, vim.api.nvim_get_current_buf())
+  end)
+
+  it("a group click moves to the window that already shows the buffer", function()
+    local a = md_buffer("mdview_spec_group_win_a.md")
+    local left = vim.api.nvim_get_current_win()
+    vim.cmd("vsplit")
+    local b = md_buffer("mdview_spec_group_win_b.md")
+    local right = vim.api.nvim_get_current_win()
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. vim.api.nvim_get_current_tabpage() .. "/" .. a)
+    assert.are.equal(left, vim.api.nvim_get_current_win())
+    assert.are.equal(b, vim.api.nvim_win_get_buf(right))
+  end)
+
+  it("the tab number at the head of a group switches tabs without the tab bar", function()
+    local first_tab = vim.api.nvim_get_current_tabpage()
+    vim.cmd("tabnew")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. first_tab)
+    assert.are.equal(first_tab, vim.api.nvim_get_current_tabpage())
+  end)
+
+  it("takes only plain integers in a buffer or group click, without an error", function()
+    local here = md_buffer("mdview_spec_group_odd.md")
+    for _, odd in ipairs({ "b1e400", "b", "b-1", "1/", "/1", "1/x", "1/2/3", "b0x10" }) do
+      local ok, err = pcall(tab_bar.handle, ROOM, tab_bar.PREFIX .. odd)
+      assert(ok, odd .. ": " .. tostring(err))
+    end
+    assert.are.equal(here, vim.api.nvim_get_current_buf())
+  end)
+
+  it("while Neovim is not in Normal mode a buffer click stays put and says so", function()
+    local a = md_buffer("mdview_spec_bufbar_busy_a.md")
+    local b = md_buffer("mdview_spec_bufbar_busy_b.md")
+    vim.api.nvim_get_mode = function()
+      return { mode = "i", blocking = false }
+    end
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "b" .. a)
+    assert.are.equal(b, vim.api.nvim_get_current_buf())
+    assert.are.equal(1, #notes)
+  end)
+
+  it("sends each bar that is on, false for each that is off", function()
+    md_buffer("mdview_spec_bufbar_fields.md")
+    tab_bar.push()
+    assert.are.equal(1, #sent)
+    assert.is_false(sent[1].tabs)
+    assert.are.equal("table", type(sent[1].buffers))
+    assert.are.equal("table", type(sent[1].groups))
+  end)
+
+  it(":MDView bufferbar off removes only the buffer bar", function()
+    require("mdview.bindings.usrcmds.tabbar").run("off", "bufferbar")
+    assert.is_false(bcfg.defaults.buffer_bar)
+    assert.is_true(bcfg.defaults.group_bar)
+    assert.are.same({ { room = "*", buffers = false } }, sent)
+  end)
+
+  it(":MDView groupbar toggles the group bar", function()
+    require("mdview.bindings.usrcmds.tabbar").run(nil, "groupbar")
+    assert.is_false(bcfg.defaults.group_bar)
+    require("mdview.bindings.usrcmds.tabbar").run("on", "groupbar")
+    assert.is_true(bcfg.defaults.group_bar)
+  end)
+end)

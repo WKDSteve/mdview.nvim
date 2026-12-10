@@ -541,6 +541,36 @@ buffer switch. Off by default.
 
 - **Module:** `lua/mdview/core/tab_bar.lua`, `src/client/render/tabBar.ts`, `lua/mdview/adapter/inbound_poll.lua` (`handle_nav`)
 
+## Buffer bar and group bar
+
+Two more bars of the same kind, each switched on its own and off by default:
+
+- **Buffer bar** (`:MDView bufferbar`, `browser.buffer_bar`): the listed
+  buffers (as `:ls` shows them), the one in the current window underlined. A
+  click shows that buffer in the current window (`:buffer N`), or moves to a
+  window of the current tab that already shows it.
+- **Group bar** (`:MDView groupbar`, `browser.group_bar`): each tab as a group,
+  its number first, then its buffers. The current tab's group is outlined;
+  in another tab the buffer in front is underlined dashed. A click on a buffer
+  switches Neovim to that tab and then to that buffer there (to the window
+  that shows it, or `:buffer N` in the tab's current window); a click on the
+  number switches to the tab only.
+
+Which buffers belong to a tab: the ones shown in one of its windows, and the
+ones that were shown there before during the session, as long as they are
+still listed. Neovim itself keeps no such list; this is what scope-style
+plugins mean by it. A buffer opened with `:badd` and never shown is in the
+buffer bar, but in no group.
+
+A buffer with unsaved changes has a `+` after its name in both bars. With
+more than one bar on they stack: tabs, buffers, groups, the document under
+them. Everything else is as in the tab bar: the bars follow Neovim and never
+move by themselves, a click while Neovim is not in Normal mode does not
+switch, clicks need `experimental.click_navigate`, and a bar with too many
+entries scrolls sideways.
+
+- **Module:** `lua/mdview/core/tab_bar.lua`, `src/client/render/tabBar.ts`
+
 ## Task-list checkbox sync
 
 Ticking a GFM task-list checkbox (`- [ ]` / `- [x]`) in the preview writes the
@@ -944,6 +974,23 @@ because the image URL only works in this session). Shift + right-click, or a
 right-click on a link, image or field, opens the browser's own menu.
 
 - **Modules:** `src/client/render/copyDoc.ts` (content), `src/client/render/copyMenu.ts` (button, menu, clipboard)
+
+### Open in a new Neovim buffer
+
+The Copy menu also has *Open in a new Neovim buffer*: Neovim puts the source
+lines of the selection, or with nothing selected the whole document, into a
+new buffer and opens it in a tab of its own. It holds Markdown (the lines of
+the buffer, not the rendered text); a selection takes whole lines, those of
+the blocks and text runs it touches.
+
+The new buffer is named next to the source, `<name>-copy.md` (then
+`-copy-2.md`, ...), a name that is neither a file nor another buffer, so the
+preview follows it like any document. It is not written until you `:w` it.
+The item needs `experimental.click_navigate` (the request travels the same
+way as a click on a link); while Neovim is not in Normal mode it opens
+nothing, and the page says so.
+
+- **Modules:** `src/client/render/newBuffer.ts`, `lua/mdview/core/new_buffer.lua`
 
 ## Source view
 

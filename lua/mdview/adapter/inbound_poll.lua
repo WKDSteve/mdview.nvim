@@ -22,6 +22,9 @@ local writeback_save = require("mdview.adapter.writeback_save")
 
 local M = {}
 
+-- Defined with the write-back helpers below; handle_nav reads through it.
+local shown_buffer
+
 --- How often the browser is polled for inbound events (checkbox ticks, field
 --- edits, click-to-navigate). `transport.inbound_poll_ms`: every tick is a
 --- request, so this is latency against traffic.
@@ -109,6 +112,12 @@ local function handle_nav(key, href, intent)
     tab_bar.handle(key, href)
     return
   end
+  -- "Open in a new Neovim buffer" from the Copy menu (core/new_buffer).
+  local new_buffer = require("mdview.core.new_buffer")
+  if new_buffer.is_request(href) then
+    new_buffer.handle(key, href, shown_buffer)
+    return
+  end
   -- Generated views (core/generated). Back/Forward to one: show its buffer
   -- again. A link clicked in one: its owner decides what it means (on_click);
   -- it is never a file next to a document that has no directory.
@@ -171,6 +180,40 @@ local function buf_for_key(key)
   return nil
 end
 
+-- The buffer of the document the tab shows (see `target_buffer`), for reading:
+-- a generated view counts.
+---@internal
+---@param key string # the room of the tab
+---@param doc string|nil # the document the tab says it shows
+---@return integer|nil buf
+---@return string|nil reason
+shown_buffer = function(key, doc)
+  local shown = require("mdview.bindings.autocmds.live_push").shown_document(key)
+  if not shown then
+    return nil, "the preview is not showing a document from this session"
+  end
+  if type(doc) == "string" and doc ~= "" and doc ~= shown then
+    -- The tab is behind: its document ping got lost (the relay replays the
+    -- latest one to a tab that joins, but not to one that missed a single ping
+    -- while connected). Say again what is shown, so a retry by the person is
+    -- not refused the same way for ever.
+    pcall(require("mdview.adapter.ws_client").send_doc, key, shown)
+    return nil, "the document on screen changed; try again"
+  end
+  local buf = buf_for_key(shown)
+  -- A tab of its own may outlive its buffer: load the document again.
+  if not buf and require("mdview.core.side_tabs").is_side(key) then
+    buf = require("mdview.core.side_tabs").load(shown)
+  end
+  if not buf or not vim.api.nvim_buf_is_loaded(buf) then
+    return nil, "the document is not loaded"
+  end
+  if not require("mdview.helper.previewable").is(buf) then
+    return nil, "the document is not one mdview previews"
+  end
+  return buf
+end
+
 -- The buffer a browser write-back (checkbox, text field, block edit) belongs
 -- to: the one of the document Neovim last put into the room of the tab.
 --
@@ -192,35 +235,15 @@ end
 ---@return integer|nil buf
 ---@return string|nil reason # why there is none, in words for the person at the tab
 local function target_buffer(key, doc)
-  local shown = require("mdview.bindings.autocmds.live_push").shown_document(key)
-  if not shown then
-    return nil, "the preview is not showing a document from this session"
-  end
-  if type(doc) == "string" and doc ~= "" and doc ~= shown then
-    -- The tab is behind: its document ping got lost (the relay replays the
-    -- latest one to a tab that joins, but not to one that missed a single ping
-    -- while connected). Say again what is shown, so a retry by the person is
-    -- not refused the same way for ever.
-    pcall(require("mdview.adapter.ws_client").send_doc, key, shown)
-    return nil, "the document on screen changed; try again"
-  end
-  local buf = buf_for_key(shown)
-  -- A tab of its own may outlive its buffer: load the document again.
-  if not buf and require("mdview.core.side_tabs").is_side(key) then
-    buf = require("mdview.core.side_tabs").load(shown)
-  end
-  if not buf or not vim.api.nvim_buf_is_loaded(buf) then
-    return nil, "the document is not loaded"
+  local buf, why = shown_buffer(key, doc)
+  if not buf then
+    return nil, why
   end
   if require("mdview.core.generated").is(buf) then
     return nil, "this view is generated, it cannot be edited here"
   end
-  if not require("mdview.helper.previewable").is(buf) then
-    return nil, "the document is not one mdview previews"
-  end
   return buf
 end
-
 -- Tell the person at the tab (room `key`) why a write-back was not applied.
 -- A no-op without a running session.
 ---@internal

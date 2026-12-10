@@ -527,6 +527,40 @@ function M.attach()
     },
 
     {
+      path = { "bufferbar" },
+      args = {
+        {
+          name = "action",
+          type = "STRING",
+          optional = true,
+          values = tabbar.actions,
+          desc = "Show the bar of Neovim buffers in the preview, or not",
+        },
+      },
+      desc = "A bar of the listed Neovim buffers at the top of the preview; a click shows that buffer. No argument toggles",
+      run = function(ctx)
+        tabbar.run(ctx.args.action, "bufferbar")
+      end,
+    },
+
+    {
+      path = { "groupbar" },
+      args = {
+        {
+          name = "action",
+          type = "STRING",
+          optional = true,
+          values = tabbar.actions,
+          desc = "Show the bar of Neovim tabs with their buffers in the preview, or not",
+        },
+      },
+      desc = "A bar of the Neovim tabs, each with its buffers, at the top of the preview; a click switches to that tab and buffer. No argument toggles",
+      run = function(ctx)
+        tabbar.run(ctx.args.action, "groupbar")
+      end,
+    },
+
+    {
       path = { "images" },
       args = {
         {

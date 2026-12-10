@@ -183,8 +183,9 @@ local function resolve_browser_url(opts)
     end
   end
 
-  -- the bar of Neovim tabs asks for the list once it is loaded (client reads ?tabbar=1)
-  if browser_defaults.tab_bar == true then
+  -- the bars of Neovim tabs and buffers ask for their lists once the page is
+  -- loaded (client reads ?tabbar=1)
+  if require("mdview.core.tab_bar").enabled() then
     url = url .. "&tabbar=1"
   end
 

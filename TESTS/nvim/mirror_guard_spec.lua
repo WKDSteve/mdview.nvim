@@ -137,11 +137,17 @@ end
 
 ---@type MirrorGuardRule[]
 local RULES = {
-  -- The buffer side. The three exceptions read the REAL buffer, not the preview.
+  -- The buffer side. The four exceptions read the REAL buffer, not the preview.
   {
     route = "nvim_buf_get_lines",
     hit = word("nvim_buf_get_lines"),
-    allowed = { MIRROR, "adapter/inbound_poll.lua", "core/breadcrumbs.lua", "test/runner.lua" },
+    allowed = {
+      MIRROR,
+      "adapter/inbound_poll.lua",
+      "core/breadcrumbs.lua",
+      "core/new_buffer.lua",
+      "test/runner.lua",
+    },
   },
   { route = "nvim_buf_get_text", hit = word("nvim_buf_get_text"), allowed = {} },
   { route = "getbufline", hit = word("getbufline"), allowed = {} },

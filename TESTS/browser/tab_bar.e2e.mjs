@@ -198,6 +198,97 @@ try {
   );
   check(true, 'the next list from Neovim moves the current tab');
 
+  // The buffer bar and the group bar (:MDView bufferbar, :MDView groupbar):
+  // under the tab bar, in that order, the document still taking the rest.
+  const buf = (id, name, current, modified = false) => ({ id, name, md: true, modified, current });
+  await control({
+    tabs: tabs(9),
+    buffers: [buf(1, 'README.md', false), buf(4, 'notes.md', true, true)],
+    groups: [
+      { id: 1, nr: 1, current: false, buffers: [buf(1, 'README.md', true)] },
+      {
+        id: 9,
+        nr: 2,
+        current: true,
+        buffers: [buf(4, 'notes.md', true, true), buf(1, 'README.md', false)],
+      },
+    ],
+  });
+  await page.waitForFunction(() => document.getElementById('mdview-groupbar') !== null, null, {
+    timeout: 5000,
+  });
+  const stack = await page.evaluate(() => {
+    const box = id => document.getElementById(id).getBoundingClientRect();
+    const rootEl = document.getElementById('mdview-root');
+    rootEl.scrollTop = rootEl.scrollHeight;
+    return {
+      order: [...document.body.children].filter(e => e.id).map(e => e.id),
+      tabs: box('mdview-tabbar'),
+      buffers: box('mdview-bufferbar'),
+      groups: box('mdview-groupbar'),
+      root: box('mdview-root'),
+      scrolled: rootEl.scrollTop > 0,
+      bodyScroll: document.scrollingElement.scrollHeight - document.scrollingElement.clientHeight,
+    };
+  });
+  check(
+    stack.order.slice(0, 4).join(',') ===
+      'mdview-tabbar,mdview-bufferbar,mdview-groupbar,mdview-root',
+    `the bars stack tabs, buffers, groups above the document (${stack.order.join(',')})`,
+  );
+  check(
+    Math.abs(stack.buffers.top - stack.tabs.bottom) < 1 &&
+      Math.abs(stack.groups.top - stack.buffers.bottom) < 1 &&
+      Math.abs(stack.root.top - stack.groups.bottom) < 1 &&
+      Math.abs(stack.root.bottom - 600) < 1,
+    `each bar sits under the one before, the document takes the rest (${stack.root.top}..${stack.root.bottom})`,
+  );
+  check(
+    stack.scrolled && stack.bodyScroll <= 0,
+    'with three bars the document still scrolls itself',
+  );
+  await page.evaluate(() => {
+    document.getElementById('mdview-root').scrollTop = 0;
+  });
+  await page.screenshot({ path: resolve(outDir, 'buffer_group_bars.png') });
+  console.log(`screenshot: ${resolve(outDir, 'buffer_group_bars.png')}`);
+
+  await page.click('#mdview-bufferbar button[data-buf="1"]');
+  check(await waitNav('mdview-tab:b1'), 'a click in the buffer bar sends the buffer to /nav');
+  await page.click('#mdview-groupbar [data-tab="1"] button[data-buf="1"]');
+  check(await waitNav('mdview-tab:1/1'), 'a click in the group bar sends tab and buffer to /nav');
+  await page.click('#mdview-groupbar [data-tab="1"] .mdview-tabgroup-nr');
+  check(await waitNav('mdview-tab:1'), 'a click on the number of a group sends its tab');
+
+  // "Open in a new Neovim buffer" in the Copy menu: the selected source lines.
+  await page.evaluate(() => {
+    const p = [...document.querySelectorAll('#mdview-root p')].find(
+      el => el.textContent === 'paragraph 2',
+    );
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    const sel = document.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  });
+  await page.click('.mdview-copy-button');
+  await page.click('.mdview-copy-menu [data-action="new-buffer"]');
+  // "# Tab bar", "", "paragraph 1", "", "paragraph 2": line 5.
+  check(
+    await waitNav(`mdview-newbuf:5:5:`),
+    `the new-buffer item sends the selected lines (${JSON.stringify(navSeen.map(r => r.href).filter(h => h.startsWith('mdview-newbuf')))})`,
+  );
+
+  await control({ buffers: false, groups: false });
+  await page.waitForFunction(
+    () =>
+      document.getElementById('mdview-bufferbar') === null &&
+      document.getElementById('mdview-groupbar') === null,
+    null,
+    { timeout: 5000 },
+  );
+  check(true, 'buffers: false and groups: false remove those bars');
+
   await control({ tabs: false });
   await page.waitForFunction(() => document.getElementById('mdview-tabbar') === null, null, {
     timeout: 5000,

@@ -57,6 +57,9 @@ setup.
 | a linked document in a tab of its own | v0.4.7 | a warning with `browser.link_click = "new_tab"` |
 | ```mermaid blocks as diagrams | v0.4.9 | nothing: the block stays code |
 | :MDView tabbar (a bar of the Neovim tabs in the preview) | v0.4.11 | a warning; no bar appears |
+| :MDView bufferbar (a bar of the Neovim buffers in the preview) | v0.4.12 | a warning; no bar appears |
+| :MDView groupbar (a bar of the Neovim tabs with their buffers) | v0.4.12 | a warning; no bar appears |
+| a new Neovim buffer from the preview (Copy menu) | v0.4.12 | nothing: the Copy menu has no such item |
 | a Neovim colorscheme as preview theme | v0.4.9 | a warning with `browser.theme = "nvim…"`; the GitHub style |
 | :MDView overlay magnifier (focus zoom) | v0.4.9 | a warning; nothing is enlarged |
 | reusing the tab of an ended session | v0.4.8 | nothing: a new tab opens |

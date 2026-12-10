@@ -1100,6 +1100,48 @@ body.mdview-tabbar-on #mdview-root {
 .mdview-tabbar button.mdview-tab-other:not([aria-current='true']) {
   color: rgba(255, 255, 255, 0.55);
 }
+/* The buffer and group bars (:MDView bufferbar, :MDView groupbar) stack under
+   the tab bar. Unsaved changes: a "+" after the name, as Neovim's tabline. */
+.mdview-tabbar + .mdview-tabbar {
+  border-top: 0;
+}
+.mdview-tabbar .mdview-tab-modified {
+  flex: none;
+  font-weight: 700;
+}
+/* A group: the tab number, which switches to the tab, then its buffers. The
+   current tab's group has a lighter background and an outline, so it is not
+   marked by color alone; in another tab the buffer in front is underlined
+   dashed. */
+.mdview-tabgroup {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 4px 0 0;
+  border-radius: 6px 6px 0 0;
+}
+.mdview-tabgroup + .mdview-tabgroup {
+  margin-left: 6px;
+}
+.mdview-tabgroup-current {
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(147, 197, 253, 0.45);
+}
+.mdview-tabbar button.mdview-tabgroup-nr {
+  min-width: 1.8rem;
+  padding-inline: 0.5rem;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.6);
+}
+.mdview-tabbar button.mdview-tab-front::after {
+  content: '';
+  position: absolute;
+  inset: auto 0.5rem 0;
+  border-bottom: 2px dashed rgba(147, 197, 253, 0.6);
+}
 @media print {
   .mdview-tabbar {
     display: none;

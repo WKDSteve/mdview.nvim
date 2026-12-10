@@ -1,14 +1,20 @@
 // src/client/render/tabBar.ts
 //
-// The bar of Neovim tabs at the top of the preview (browser.tab_bar,
-// :MDView tabbar). Neovim sends the list of its tabpages as the `tabs` field of
-// a control message; a click asks Neovim to switch, through the /nav bridge, as
-// "mdview-tab:<handle>". The bar never marks a tab current by itself: it shows
-// what Neovim reports, so a switch Neovim refused leaves it where it was.
+// The bars of Neovim tabs and buffers at the top of the preview:
+//   * the tab bar    (browser.tab_bar,    :MDView tabbar)    — the tabpages
+//   * the buffer bar (browser.buffer_bar, :MDView bufferbar) — the listed buffers
+//   * the group bar  (browser.group_bar,  :MDView groupbar)  — each tabpage with
+//     its buffers
+// Neovim sends the lists as the `tabs`, `buffers` and `groups` fields of a
+// control message; a click asks Neovim to switch, through the /nav bridge, as
+// "mdview-tab:<tab>", "mdview-tab:b<buf>" or "mdview-tab:<tab>/<buf>". A bar
+// never marks an entry current by itself: it shows what Neovim reports, so a
+// switch Neovim refused leaves it where it was.
 //
 // It is navigation, not an ARIA tablist (there are no tab panels): a <nav>
-// with plain buttons in the Tab order, the current one with aria-current. One
-// row that scrolls sideways when the tabs do not fit.
+// with plain buttons in the Tab order, the current one with aria-current. Each
+// bar is one row that scrolls sideways when its entries do not fit; the rows
+// stack in a fixed order (tabs, buffers, groups) above the document.
 
 export interface TabEntry {
   /** Neovim's tabpage handle: what a click sends back. */
@@ -21,13 +27,41 @@ export interface TabEntry {
   current: boolean;
 }
 
+export interface BufEntry {
+  /** Neovim's buffer number: what a click sends back. */
+  id: number;
+  name: string;
+  /** Something the preview can show. */
+  md: boolean;
+  /** Unsaved changes. */
+  modified: boolean;
+  /** In front: of the current window (buffer bar), of the tab's window (group bar). */
+  current: boolean;
+}
+
+export interface GroupEntry {
+  /** Neovim's tabpage handle. */
+  id: number;
+  nr: number;
+  current: boolean;
+  buffers: BufEntry[];
+}
+
 export const TAB_HREF_PREFIX = 'mdview-tab:';
 export const TAB_REFRESH_HREF = `${TAB_HREF_PREFIX}refresh`;
 export const MAX_TABS = 100;
+export const MAX_BUFS = 200;
 export const MAX_TAB_NAME = 120;
 
-const ID = 'mdview-tabbar';
 const ON_CLASS = 'mdview-tabbar-on';
+
+/** The bars, in the order they stack. */
+const BARS = [
+  { id: 'mdview-tabbar', label: 'Neovim tabs' },
+  { id: 'mdview-bufferbar', label: 'Neovim buffers' },
+  { id: 'mdview-groupbar', label: 'Neovim tabs and their buffers' },
+] as const;
+type BarId = (typeof BARS)[number]['id'];
 
 function isPositiveInt(v: unknown): v is number {
   return typeof v === 'number' && Number.isInteger(v) && v > 0;
@@ -58,27 +92,150 @@ export function parseTabs(raw: unknown): TabEntry[] | false | undefined {
   return out;
 }
 
+function parseBufList(raw: unknown[]): BufEntry[] {
+  const out: BufEntry[] = [];
+  for (const item of raw) {
+    if (out.length >= MAX_BUFS) break;
+    if (typeof item !== 'object' || item === null) continue;
+    const { id, name, md, modified, current } = item as Record<string, unknown>;
+    if (!isPositiveInt(id) || typeof name !== 'string') continue;
+    out.push({
+      id,
+      name: name.slice(0, MAX_TAB_NAME),
+      md: md === true,
+      modified: modified === true,
+      current: current === true,
+    });
+  }
+  return out;
+}
+
+/** The `buffers` field: like `parseTabs`, at most MAX_BUFS. */
+export function parseBuffers(raw: unknown): BufEntry[] | false | undefined {
+  if (raw === false) return false;
+  if (!Array.isArray(raw)) return undefined;
+  return parseBufList(raw);
+}
+
+/** The `groups` field: like `parseTabs`, each with its buffers. */
+export function parseGroups(raw: unknown): GroupEntry[] | false | undefined {
+  if (raw === false) return false;
+  if (!Array.isArray(raw)) return undefined;
+  const out: GroupEntry[] = [];
+  for (const item of raw) {
+    if (out.length >= MAX_TABS) break;
+    if (typeof item !== 'object' || item === null) continue;
+    const { id, nr, current, buffers } = item as Record<string, unknown>;
+    if (!isPositiveInt(id) || !isPositiveInt(nr)) continue;
+    out.push({
+      id,
+      nr,
+      current: current === true,
+      buffers: Array.isArray(buffers) ? parseBufList(buffers) : [],
+    });
+  }
+  return out;
+}
+
 /** The href a click on the tab with Neovim handle `id` sends to /nav. */
 export function tabHref(id: number): string {
   return `${TAB_HREF_PREFIX}${id}`;
 }
 
-function bar(doc: Document, onPick: (id: number) => void): HTMLElement {
-  const existing = doc.getElementById(ID);
+/** The href a click on buffer `buf` of the buffer bar sends. */
+export function bufferHref(buf: number): string {
+  return `${TAB_HREF_PREFIX}b${buf}`;
+}
+
+/** The href a click on buffer `buf` of tab `tab` in the group bar sends. */
+export function groupHref(tab: number, buf: number): string {
+  return `${TAB_HREF_PREFIX}${tab}/${buf}`;
+}
+
+/** The bar `id`, made and put in its place above the document if missing. */
+function bar(doc: Document, id: BarId, onPick: (href: string) => void): HTMLElement {
+  const existing = doc.getElementById(id);
   if (existing) return existing;
+  const spec = BARS.find(b => b.id === id)!;
   const nav = doc.createElement('nav');
-  nav.id = ID;
+  nav.id = id;
   nav.className = 'mdview-tabbar';
-  nav.setAttribute('aria-label', 'Neovim tabs');
+  nav.setAttribute('aria-label', spec.label);
   nav.addEventListener('click', event => {
-    const button = (event.target as Element | null)?.closest?.('button[data-tab]');
+    const button = (event.target as Element | null)?.closest?.('button[data-href]');
     if (!button || !nav.contains(button)) return;
-    const id = Number(button.getAttribute('data-tab'));
-    if (button.getAttribute('aria-current') === 'true' || !isPositiveInt(id)) return;
-    onPick(id);
+    if (button.getAttribute('aria-current') === 'true') return;
+    const href = button.getAttribute('data-href');
+    if (href) onPick(href);
   });
-  doc.body.prepend(nav);
+  // After the bars that come before it, before the document.
+  const order = BARS.findIndex(b => b.id === id);
+  let after: Element | null = null;
+  for (const before of BARS.slice(0, order)) {
+    after = doc.getElementById(before.id) ?? after;
+  }
+  if (after) after.after(nav);
+  else doc.body.prepend(nav);
   return nav;
+}
+
+function remove(doc: Document, id: BarId): void {
+  doc.getElementById(id)?.remove();
+  if (!BARS.some(b => doc.getElementById(b.id))) doc.body.classList.remove(ON_CLASS);
+}
+
+function entryButton(
+  doc: Document,
+  href: string,
+  name: string,
+  opts: { md: boolean; current: boolean; nr?: number; modified?: boolean },
+): HTMLButtonElement {
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.dataset.href = href;
+  let title = name;
+  if (opts.modified) title += ' (modified)';
+  if (!opts.md) title += ' (not shown in the preview)';
+  button.title = title;
+  if (!opts.md) button.classList.add('mdview-tab-other');
+  if (opts.current) button.setAttribute('aria-current', 'true');
+  if (opts.nr !== undefined) {
+    const nr = doc.createElement('span');
+    nr.className = 'mdview-tab-nr';
+    nr.textContent = String(opts.nr);
+    button.append(nr, ' ');
+  }
+  const label = doc.createElement('span');
+  label.className = 'mdview-tab-name';
+  label.textContent = name;
+  button.append(label);
+  if (opts.modified) {
+    const dot = doc.createElement('span');
+    dot.className = 'mdview-tab-modified';
+    dot.textContent = '+';
+    dot.setAttribute('aria-label', 'modified');
+    button.append(' ', dot);
+  }
+  return button;
+}
+
+/** Put `children` into bar `id`, keeping the keyboard focus on the same entry. */
+function fill(doc: Document, nav: HTMLElement, children: HTMLElement[]): void {
+  const focused = nav.contains(doc.activeElement)
+    ? doc.activeElement?.getAttribute('data-href')
+    : null;
+  nav.replaceChildren(...children);
+  doc.body.classList.add(ON_CLASS);
+  // Keyboard users keep their place across the rebuild a switch causes.
+  if (focused) {
+    Array.from(nav.querySelectorAll<HTMLButtonElement>('button[data-href]'))
+      .find(b => b.dataset.href === focused)
+      ?.focus({ preventScroll: true });
+  }
+  const current = nav.querySelector('button[aria-current="true"]');
+  // Only the bar scrolls: #mdview-root is the page's scroll viewport, the
+  // body does not scroll.
+  current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }
 
 /**
@@ -91,39 +248,84 @@ export function applyTabs(
   doc: Document = document,
 ): void {
   if (tabs === false || tabs.length === 0) {
-    doc.getElementById(ID)?.remove();
-    doc.body.classList.remove(ON_CLASS);
+    remove(doc, 'mdview-tabbar');
     return;
   }
-  const nav = bar(doc, onPick);
-  const hadFocus = nav.contains(doc.activeElement);
-  const focusedId = hadFocus ? doc.activeElement?.getAttribute('data-tab') : null;
-
+  const nav = bar(doc, 'mdview-tabbar', href => {
+    const id = Number(href.slice(TAB_HREF_PREFIX.length));
+    if (isPositiveInt(id)) onPick(id);
+  });
   const buttons = tabs.map(tab => {
-    const button = doc.createElement('button');
-    button.type = 'button';
+    const button = entryButton(doc, tabHref(tab.id), tab.name, tab);
     button.dataset.tab = String(tab.id);
-    button.title = tab.md ? tab.name : `${tab.name} (not shown in the preview)`;
-    if (!tab.md) button.classList.add('mdview-tab-other');
-    if (tab.current) button.setAttribute('aria-current', 'true');
-    const nr = doc.createElement('span');
-    nr.className = 'mdview-tab-nr';
-    nr.textContent = String(tab.nr);
-    const name = doc.createElement('span');
-    name.className = 'mdview-tab-name';
-    name.textContent = tab.name;
-    button.append(nr, ' ', name);
     return button;
   });
-  nav.replaceChildren(...buttons);
-  doc.body.classList.add(ON_CLASS);
+  fill(doc, nav, buttons);
+}
 
-  // Keyboard users keep their place across the rebuild a switch causes.
-  if (focusedId) {
-    buttons.find(b => b.dataset.tab === focusedId)?.focus({ preventScroll: true });
+/**
+ * Show `buffers` in the buffer bar (or remove it). `onPick` gets the href of a
+ * clicked buffer that is not the current one.
+ */
+export function applyBuffers(
+  buffers: BufEntry[] | false,
+  onPick: (href: string) => void,
+  doc: Document = document,
+): void {
+  if (buffers === false || buffers.length === 0) {
+    remove(doc, 'mdview-bufferbar');
+    return;
   }
-  const current = nav.querySelector('button[aria-current="true"]');
-  // Only the bar scrolls: #mdview-root is the page's scroll viewport, the
-  // body does not scroll.
-  current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  const nav = bar(doc, 'mdview-bufferbar', onPick);
+  const buttons = buffers.map(buf => {
+    const button = entryButton(doc, bufferHref(buf.id), buf.name, buf);
+    button.dataset.buf = String(buf.id);
+    return button;
+  });
+  fill(doc, nav, buttons);
+}
+
+/**
+ * Show `groups` in the group bar (or remove it): per tab its number, which
+ * switches to the tab, then its buffers. In the current tab the buffer in
+ * front is current; in the others it is only marked as the one in front.
+ */
+export function applyGroups(
+  groups: GroupEntry[] | false,
+  onPick: (href: string) => void,
+  doc: Document = document,
+): void {
+  if (groups === false || groups.length === 0) {
+    remove(doc, 'mdview-groupbar');
+    return;
+  }
+  const nav = bar(doc, 'mdview-groupbar', onPick);
+  const boxes = groups.map(group => {
+    const box = doc.createElement('div');
+    box.className = 'mdview-tabgroup';
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', `Tab ${group.nr}`);
+    box.dataset.tab = String(group.id);
+    if (group.current) box.classList.add('mdview-tabgroup-current');
+    const head = doc.createElement('button');
+    head.type = 'button';
+    head.className = 'mdview-tabgroup-nr';
+    head.dataset.href = tabHref(group.id);
+    head.textContent = String(group.nr);
+    head.title = `Tab ${group.nr}`;
+    if (group.current) head.setAttribute('aria-current', 'true');
+    box.append(head);
+    for (const buf of group.buffers) {
+      const button = entryButton(doc, groupHref(group.id, buf.id), buf.name, {
+        md: buf.md,
+        modified: buf.modified,
+        current: group.current && buf.current,
+      });
+      button.dataset.buf = String(buf.id);
+      if (!group.current && buf.current) button.classList.add('mdview-tab-front');
+      box.append(button);
+    }
+    return box;
+  });
+  fill(doc, nav, boxes);
 }

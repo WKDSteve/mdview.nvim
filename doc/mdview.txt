@@ -162,6 +162,8 @@ Defaults: >lua
       cursor_paragraph    = false,     -- tint the block under the cursor
       selection_sync      = false,     -- mirror the visual selection (v/V/C-v)
       tab_bar             = false,     -- a bar of the Neovim tabs (:MDView tabbar)
+      buffer_bar          = false,     -- a bar of the buffers (:MDView bufferbar)
+      group_bar           = false,     -- tabs with their buffers (:MDView groupbar)
       spotlight_sync      = true,      -- mirror spotlight.nvim's highlights
       spotlight_max_matches = 500,     -- matches painted per spotlight
       display_lang        = nil,       -- preview in another language, e.g. "en" (:MDView lang)
@@ -435,6 +437,19 @@ browser.tab_bar ~
   it and the preview follows. Default: `false` — |:MDView-tabbar| toggles it.
   Clicks need `experimental.click_navigate`; while Neovim is not in Normal
   mode a click does not switch, and the page says so.
+
+browser.buffer_bar ~
+  A bar of the listed buffers at the top of the preview, the one in the
+  current window underlined, a `+` after a buffer with unsaved changes. A
+  click shows that buffer in the current window. Default: `false` —
+  |:MDView-bufferbar| toggles it. Clicks as in `browser.tab_bar`.
+
+browser.group_bar ~
+  A bar of the Neovim tabs, each with its buffers: the ones shown in one of
+  its windows, or shown there before during the session. A click on a buffer
+  switches Neovim to that tab and buffer, a click on the tab number to the
+  tab. Default: `false` — |:MDView-groupbar| toggles it. With more than one
+  bar on they stack: tabs, buffers, groups.
 
 browser.selection_sync ~
   Mirror the Neovim visual selection into the preview: what you select with
@@ -886,6 +901,19 @@ pushes a control update over the socket.
   A bar of the Neovim tabs at the top of the preview; a click there switches
   Neovim to that tab (`on`|`off`|`toggle`, no argument toggles;
   `browser.tab_bar`, off by default). See `browser.tab_bar` in |mdview-config|.
+
+:MDView bufferbar [action]                                *:MDView-bufferbar*
+  A bar of the listed Neovim buffers at the top of the preview; a click there
+  shows that buffer (`on`|`off`|`toggle`, no argument toggles;
+  `browser.buffer_bar`, off by default).
+
+:MDView groupbar [action]                                  *:MDView-groupbar*
+  A bar of the Neovim tabs, each with its buffers; a click there switches
+  Neovim to that tab and buffer (`on`|`off`|`toggle`, no argument toggles;
+  `browser.group_bar`, off by default).
+
+  The Copy menu of the preview also opens the selection (or the whole
+  document) in a new Neovim buffer, in a tab of its own; see PREVIEW.md.
 
 :MDView lang [code]                                          *:MDView-lang*
   Shows the preview in another language than the buffer. `<code>` (`en`, `fr`,

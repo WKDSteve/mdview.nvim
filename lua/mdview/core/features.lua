@@ -75,6 +75,25 @@ M.list = {
     end,
   },
   {
+    id = "buffer_bar",
+    label = ":MDView bufferbar (a bar of the Neovim buffers in the preview)",
+    since = "v0.4.12",
+    client = true,
+    used = function(browser)
+      return browser.buffer_bar == true
+    end,
+  },
+  {
+    id = "group_bar",
+    label = ":MDView groupbar (a bar of the Neovim tabs with their buffers)",
+    since = "v0.4.12",
+    client = true,
+    used = function(browser)
+      return browser.group_bar == true
+    end,
+  },
+  { id = "new_buffer", label = "a new Neovim buffer from the preview (Copy menu)", since = "v0.4.12", client = true },
+  {
     id = "nvim_theme",
     label = "a Neovim colorscheme as preview theme",
     since = "v0.4.9",
