@@ -139,6 +139,26 @@ return vim.bo[b].modified]],
       timeout = 10000,
       note = "the group bar has the × too",
     },
+    {
+      on = "editor",
+      lua = [[vim.fn.writefile({ "# C" }, _G.fixture .. "/c.md")
+vim.cmd.badd(vim.fn.fnameescape(_G.fixture .. "/c.md"))
+return _G.listed("c.md") ~= nil and _G.current("doc.md")]],
+      note = "c.md is added to the buffer list, never shown",
+    },
+    {
+      on = "page",
+      wait = "!!" .. item("mdview-groupbar", "c.md"),
+      timeout = 5000,
+      note = "the group bar lists it at once, without entering it",
+    },
+    {
+      on = "page",
+      expect = "[...document.querySelectorAll('#mdview-groupbar .mdview-bufitem button:not(.mdview-tab-close)')]"
+        .. ".map(b => b.textContent.trim()).filter(t => /\\.md/.test(t)).map(t => t.replace(/\\.md.*/, '.md'))"
+        .. ".join() === 'doc.md,c.md'",
+      note = "in the order of :ls (buffer number), not at the end by when it was shown",
+    },
     { on = "page", wait = "!!document.querySelector('.mdview-copy-button')", timeout = 5000 },
     { on = "page", expect = menu("new-buffer"), note = "Copy menu: Open in a new Neovim buffer" },
     {
