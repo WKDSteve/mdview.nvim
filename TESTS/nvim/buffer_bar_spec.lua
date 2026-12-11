@@ -144,6 +144,43 @@ describe("the buffer and group bars", function()
     assert.is_nil(entry(groups[2].buffers, a))
   end)
 
+  it("a listed buffer never shown in a window belongs to the current tab right away", function()
+    local a = md_buffer("mdview_spec_group_unshown_a.md")
+    -- Listed, but in no window and never entered (`nvim a.md b.md`, `:badd`).
+    local b = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(b, "mdview_spec_group_unshown_b.md")
+    local groups = tab_bar.group_list()
+    assert.is_not_nil(entry(groups[1].buffers, a))
+    assert.is_not_nil(entry(groups[1].buffers, b))
+    assert.is_false(entry(groups[1].buffers, b).current)
+    -- It stays with that tab after another tab is entered.
+    vim.cmd("tabnew")
+    groups = tab_bar.group_list()
+    assert.is_not_nil(entry(groups[1].buffers, b))
+    assert.is_nil(entry(groups[2].buffers, b))
+  end)
+
+  it("lists the buffers of a group in buffer-number order, as :ls does", function()
+    local a = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(a, "mdview_spec_group_order_a.md")
+    local b = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(b, "mdview_spec_group_order_b.md")
+    local c = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(c, "mdview_spec_group_order_c.md")
+    -- Shown last first: the order they were shown in is not the order of Neovim.
+    for _, buf in ipairs({ c, a, b }) do
+      vim.api.nvim_win_set_buf(0, buf)
+      tab_bar.record(vim.api.nvim_get_current_tabpage(), buf)
+    end
+    local ids = {}
+    for _, e in ipairs(tab_bar.group_list()[1].buffers) do
+      if e.id == a or e.id == b or e.id == c then
+        ids[#ids + 1] = e.id
+      end
+    end
+    assert.are.same({ a, b, c }, ids)
+  end)
+
   it("leaves wiped and unlisted buffers out of the groups", function()
     local a = md_buffer("mdview_spec_group_wipe_a.md")
     local b = md_buffer("mdview_spec_group_wipe_b.md")

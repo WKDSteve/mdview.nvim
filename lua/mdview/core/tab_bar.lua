@@ -146,8 +146,35 @@ function M.record(tab, buf)
   list[#list + 1] = buf
 end
 
---- The buffers of `tab`: what it showed before, then what its windows show now
---- that was not recorded; listed buffers only, each once.
+--- Give each listed buffer that belongs to no tabpage yet to `tab`: one that
+--- was listed but never shown in a window (`nvim a.md b.md`, `:badd`, a
+--- buffer listed before the session started). It stays there afterwards.
+---@param tab integer
+---@return nil
+function M.adopt(tab)
+  local owned = {}
+  for t, list in pairs(seen) do
+    -- A closed tabpage keeps nothing: its buffers go to `tab`.
+    if api.nvim_tabpage_is_valid(t) then
+      for _, b in ipairs(list) do
+        owned[b] = true
+      end
+    end
+  end
+  for _, t in ipairs(api.nvim_list_tabpages()) do
+    for _, win in ipairs(api.nvim_tabpage_list_wins(t)) do
+      owned[api.nvim_win_get_buf(win)] = true
+    end
+  end
+  for _, b in ipairs(api.nvim_list_bufs()) do
+    if not owned[b] and vim.bo[b].buflisted then
+      M.record(tab, b)
+    end
+  end
+end
+
+--- The buffers of `tab`: what it showed before and what its windows show now;
+--- listed buffers only, each once, by buffer number (the order of `:ls`).
 ---@param tab integer
 ---@return integer[]
 function M.buffers_of(tab)
@@ -173,6 +200,7 @@ function M.buffers_of(tab)
   for _, win in ipairs(api.nvim_tabpage_list_wins(tab)) do
     add(api.nvim_win_get_buf(win))
   end
+  table.sort(out)
   return out
 end
 
@@ -219,6 +247,7 @@ end
 ---@return mdview.GroupEntry[]
 function M.group_list()
   local current = api.nvim_get_current_tabpage()
+  M.adopt(current)
   local live = {}
   local out = {}
   for nr, tab in ipairs(api.nvim_list_tabpages()) do
@@ -511,7 +540,9 @@ function M.attach(group)
   -- enter hub), and that one fires only for previewable buffers. Entering
   -- another window, or showing another buffer in one, is what changes a label.
   autocmd.create(M.EVENTS, function(ev)
-    if ev.event == "BufWinEnter" then
+    if ev.event == "BufWinEnter" or ev.event == "BufAdd" then
+      -- BufAdd: a buffer added to the list belongs to the tab it was added
+      -- in, also before (or without) it is shown there.
       M.record(api.nvim_get_current_tabpage(), ev.buf)
     end
     M.schedule()
@@ -525,6 +556,9 @@ function M.attach(group)
       M.record(tab, api.nvim_win_get_buf(win))
     end
   end
+  -- The listed buffers no window shows (opened before the session started):
+  -- the current tabpage's, so the group bar lists them right away.
+  M.adopt(api.nvim_get_current_tabpage())
 end
 
 ---@private For tests: forget what was recorded.
