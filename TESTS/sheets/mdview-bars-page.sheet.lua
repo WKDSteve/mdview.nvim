@@ -22,6 +22,9 @@ vim.fn.writefile({ "# A" }, _G.fixture .. "/a.md")
 vim.fn.writefile({ "# B" }, _G.fixture .. "/b.md")
 vim.cmd.badd(vim.fn.fnameescape(_G.fixture .. "/a.md"))
 vim.cmd.badd(vim.fn.fnameescape(_G.fixture .. "/b.md"))
+-- Listed before the start and never shown: the group bar must list it as soon as it is on.
+vim.fn.writefile({ "# D" }, _G.fixture .. "/d.md")
+vim.cmd.badd(vim.fn.fnameescape(_G.fixture .. "/d.md"))
 -- The listed buffer whose name ends in "/<tail>", or nil.
 function _G.listed(tail)
   for _, info in ipairs(vim.fn.getbufinfo({ buflisted = 1 })) do
@@ -140,6 +143,12 @@ return vim.bo[b].modified]],
       note = "the group bar has the × too",
     },
     {
+      on = "page",
+      wait = "!!" .. item("mdview-groupbar", "d.md"),
+      timeout = 5000,
+      note = "d.md, listed before :MDView start and never shown, is in the group bar without entering it",
+    },
+    {
       on = "editor",
       lua = [[vim.fn.writefile({ "# C" }, _G.fixture .. "/c.md")
 vim.cmd.badd(vim.fn.fnameescape(_G.fixture .. "/c.md"))
@@ -153,11 +162,24 @@ return _G.listed("c.md") ~= nil and _G.current("doc.md")]],
       note = "the group bar lists it at once, without entering it",
     },
     {
+      on = "editor",
+      lua = [[local names = {}
+for _, info in ipairs(vim.fn.getbufinfo({ buflisted = 1 })) do -- by buffer number, as :ls
+  local tail = vim.fn.fnamemodify(info.name, ":t")
+  if tail:match("%.md$") then
+    names[#names + 1] = tail
+  end
+end
+return table.concat(names, ",")]],
+      as = "order",
+      note = "the order of :ls",
+    },
+    {
       on = "page",
       expect = "[...document.querySelectorAll('#mdview-groupbar .mdview-bufitem button:not(.mdview-tab-close)')]"
         .. ".map(b => b.textContent.trim()).filter(t => /\\.md/.test(t)).map(t => t.replace(/\\.md.*/, '.md'))"
-        .. ".join() === 'doc.md,c.md'",
-      note = "in the order of :ls (buffer number), not at the end by when it was shown",
+        .. ".join() === '${order}'",
+      note = "the group bar in the order of :ls (buffer number), not by when a buffer was first shown",
     },
     { on = "page", wait = "!!document.querySelector('.mdview-copy-button')", timeout = 5000 },
     { on = "page", expect = menu("new-buffer"), note = "Copy menu: Open in a new Neovim buffer" },
