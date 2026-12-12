@@ -15,7 +15,7 @@ end]]
 return {
   id = "mdview.dark-controls-page",
   title = "mdview: a dark theme sets color-scheme dark in the page",
-  task = "mdview.nvim/blaetter-fuer-fokus-zoom-erzeugte-ansichten-und-dunkle",
+  task = "mdview.nvim/abnahme-runde-mdview-nvim-im-echten-editor",
   engine = "multi",
   targets = {
     editor = { engine = "rpc", size = { rows = 30, cols = 120 } },

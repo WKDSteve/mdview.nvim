@@ -43,7 +43,7 @@ local DIALOG = "document.querySelector('dialog.mdview-lightbox')"
 return {
   id = "mdview.images-page",
   title = "mdview: local pictures load, open in a lightbox and follow :MDView images",
-  task = "mdview.nvim/bilder-lightbox-button-und-inline-option",
+  task = "mdview.nvim/abnahme-runde-mdview-nvim-im-echten-editor",
   engine = "multi",
   targets = {
     editor = { engine = "rpc", size = { rows = 30, cols = 120 } },

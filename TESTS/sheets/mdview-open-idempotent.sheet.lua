@@ -12,7 +12,7 @@ local VIEW = '"# Sheet view", "", "VIEW-MARKER-"'
 return {
   id = "mdview.open-idempotent",
   title = "mdview: open of a generated view uses the open tab, under reuse and under new_tab",
-  task = "mdview.nvim/abnahme-post-body-ueber-stdin-grosser-puffer-und-idempotente",
+  task = "mdview.nvim/abnahme-runde-mdview-nvim-im-echten-editor",
   engine = "rpc",
   sizes = { { rows = 30, cols = 120 } },
   fakes = { "mdview-sheet-browser" },

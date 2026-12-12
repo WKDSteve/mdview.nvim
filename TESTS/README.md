@@ -44,11 +44,18 @@ per-case timeout).
 in a child Neovim with a UI attached, one case `sheet:<id>` each.
 The sheets with a real page (`engine = "multi"`: the editor child and a Chromium)
 run in `sheets_page_spec.lua`, so each of the two files has the file time limit
-to itself; they need the client bundle (`npm run build`; CI builds it on its
-ubuntu leg) and Playwright, and are a reported skip without them. CI uploads
+to itself; they need the client bundle (`npm run build`, which needs Rust with
+the `wasm32-unknown-unknown` target and `wasm-pack` for the renderer; on the
+private machine `wasm-pack` comes from the nvim config's `scripts/install-tools`;
+CI builds it on its ubuntu leg) and Playwright at the version of `.testing.lua`
+(`node node_modules/playwright-core/cli.js install chromium-headless-shell`),
+and are a reported skip without them. Some drive a neighbour plugin
+(spotlight.nvim, language.nvim, ui.nvim, color_my_ascii.nvim): checked out
+below `.deps/` in CI, else beside this checkout. CI uploads
 their screenshots (`TESTS/sheets/out`) as `sheet-shots-ubuntu`.
-`mdview-bindings-commands` and `mdview-bindings-views` are the mdview.nvim
-items of the nvim config's bindings checklist: with the setup of that config
+`mdview-bindings-commands`, `mdview-bindings-views` and (with a real page)
+`mdview-bindings-live` are the mdview.nvim items of the nvim config's bindings
+checklist: with the setup of that config
 (`_bindings.lua`: the same `mdview.setup`, `vim.notify` recorded, the relay
 transport `mdview.adapter.ws_client` recorded, a stand-in session state, the
 browser a recording stand-in on the `PATH`) every `:MDView` subcommand that

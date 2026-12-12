@@ -51,7 +51,7 @@ local KEY = [[(document.dispatchEvent(new KeyboardEvent('keydown',
 return {
   id = "mdview.source-view-page",
   title = "mdview: the page switches between rendered view and Markdown source and keeps private blocks blurred",
-  task = "mdview.nvim/schalter-im-browser-gerenderte-ansicht-und",
+  task = "mdview.nvim/abnahme-runde-mdview-nvim-im-echten-editor",
   engine = "multi",
   targets = {
     editor = { engine = "rpc", size = { rows = 30, cols = 120 } },

@@ -12,6 +12,7 @@ return {
   id = "mdview.preview",
   feature = "mdview.preview",
   title = ":MDView start previews the buffer through the relay, a ticked checkbox comes back, :MDView stop ends it",
+  task = "mdview.nvim/abnahme-runde-mdview-nvim-im-echten-editor",
   engine = "rpc",
   sizes = { { rows = 30, cols = 120 } },
   fakes = { "mdview-sheet-browser" },

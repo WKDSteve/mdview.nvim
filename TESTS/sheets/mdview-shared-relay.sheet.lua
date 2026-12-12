@@ -8,6 +8,7 @@ return {
   id = "mdview.shared-relay",
   feature = "mdview.shared-relay",
   title = ":MDView start attaches to the shared relay of another instance, :MDView stop detaches and the relay ends",
+  task = "mdview.nvim/abnahme-runde-mdview-nvim-im-echten-editor",
   engine = "rpc",
   sizes = { { rows = 30, cols = 120 } },
   fakes = { "mdview-sheet-browser" },

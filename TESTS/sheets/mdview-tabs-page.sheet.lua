@@ -44,7 +44,7 @@ local HEADING = "document.querySelector('#mdview-root h1')?.textContent.includes
 return {
   id = "mdview.tabs-page",
   title = "mdview: a click moves the cursor, a link opens a second tab, and a restart takes the tab over",
-  task = "mdview.nvim/klick-im-preview-setzt-nvim-cursor",
+  task = "mdview.nvim/abnahme-runde-mdview-nvim-im-echten-editor",
   engine = "multi",
   targets = {
     editor = { engine = "rpc", size = { rows = 30, cols = 120 } },

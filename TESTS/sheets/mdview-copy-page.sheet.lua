@@ -53,7 +53,7 @@ local HTML = [[(h => /first line<br>\s*second line/.test(h) && h.includes('href=
 return {
   id = "mdview.copy-page",
   title = "mdview: rich text, plain text and Ctrl+C out of a real page keep the line breaks",
-  task = "mdview.nvim/kopieren-aus-mdview-nach-servicenow-ergibt-eine-einzige",
+  task = "mdview.nvim/abnahme-runde-mdview-nvim-im-echten-editor",
   engine = "multi",
   targets = {
     editor = { engine = "rpc", size = { rows = 30, cols = 120 } },

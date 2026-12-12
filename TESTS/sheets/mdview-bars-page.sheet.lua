@@ -2,7 +2,8 @@
 -- Neovim to it, a buffer with unsaved changes shows a dot, the × closes a saved buffer at once (the window shows the
 -- alternate buffer), and closes a modified one only after a second click on "Discard?"; "Open in a new Neovim buffer"
 -- shows it in the current window, "Open in a new Neovim tab" in a tab of its own. The browser adapter is replaced by a
--- recorder, as in mdview-tabs-page.
+-- recorder, as in mdview-tabs-page. A buffer moved in one preview (Alt+ArrowLeft, a pointer drag) moves in Neovim's
+-- order and in a second preview of the same session.
 --   testing sheets step mdview.bars-page --headed
 local SETUP = [[
 _G.relay = dofile(vim.fn.getcwd() .. "/TESTS/sheets/_relay.lua")
@@ -66,6 +67,8 @@ return {
   targets = {
     editor = { engine = "rpc", size = { rows = 30, cols = 120 } },
     page = { engine = "browser", size = { rows = 700, cols = 1000 } },
+    -- a second preview of the same session: the order of a move shows there too
+    other = { engine = "browser", size = { rows = 500, cols = 800 } },
   },
   requires = {
     {
@@ -197,6 +200,17 @@ return #vim.fn.getbufinfo({ buflisted = 1 })]],
       timeout = 5000,
       note = "both bars list the last one: the control message arrived whole",
     },
+    { on = "editor", lua = [[_G.before = #_G.opened; return _G.before]] },
+    { on = "editor", keys = ":MDView open<CR>", note = ":MDView open: a second tab on the session" },
+    { on = "editor", wait = [[#_G.opened > _G.before]], timeout = 5000 },
+    { on = "editor", lua = [[return _G.opened[#_G.opened] ]], as = "second" },
+    { on = "other", open = "${second}" },
+    {
+      on = "other",
+      wait = "!!" .. item("mdview-bufferbar", "many-10.md"),
+      timeout = 15000,
+      note = "a second preview shows the buffer bar too",
+    },
     -- Moving a buffer: Alt+ArrowLeft on a buffer, then a drag with the pointer
     {
       on = "page",
@@ -255,6 +269,13 @@ end)()]],
 end)()]],
       timeout = 5000,
       note = "many-01.md is last in Neovim's order",
+    },
+    {
+      on = "other",
+      wait = "[...document.querySelectorAll('#mdview-bufferbar .mdview-bufitem')].at(-1)"
+        .. "?.querySelector('.mdview-tab-name').textContent === 'many-01.md'",
+      timeout = 5000,
+      note = "the second preview shows the new order",
     },
     {
       on = "editor",

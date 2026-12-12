@@ -26,7 +26,7 @@ end]]
 return {
   id = "mdview.view-testing-page",
   title = "mdview: the testing view opens a clicked failure and renders again on r",
-  task = "mdview.nvim/blaetter-fuer-fokus-zoom-erzeugte-ansichten-und-dunkle",
+  task = "mdview.nvim/abnahme-runde-mdview-nvim-im-echten-editor",
   engine = "multi",
   targets = {
     editor = { engine = "rpc", size = { rows = 30, cols = 120 } },

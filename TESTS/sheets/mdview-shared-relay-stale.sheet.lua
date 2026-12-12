@@ -8,6 +8,7 @@ return {
   id = "mdview.shared-relay-stale",
   feature = "mdview.shared-relay",
   title = ":MDView start with a stale discovery file spawns its own shared relay without waiting on the dead port",
+  task = "mdview.nvim/abnahme-runde-mdview-nvim-im-echten-editor",
   engine = "rpc",
   sizes = { { rows = 30, cols = 120 } },
   fakes = { "mdview-sheet-browser" },

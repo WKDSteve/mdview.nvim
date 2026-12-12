@@ -53,7 +53,7 @@ end
 return {
   id = "mdview.shared-relay-page",
   title = "mdview: two editors share one relay and one real page",
-  task = "mdview.nvim/blatt-shared-relay-mit-zwei-editor-kindern-und-einer-echten",
+  task = "mdview.nvim/abnahme-runde-mdview-nvim-im-echten-editor",
   engine = "multi",
   targets = {
     editor = { engine = "rpc", size = { rows = 30, cols = 120 } },

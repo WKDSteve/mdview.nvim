@@ -16,7 +16,7 @@ end]]
 return {
   id = "mdview.magnifier-page",
   title = "mdview: the focus zoom follows the cursor in the page",
-  task = "mdview.nvim/blaetter-fuer-fokus-zoom-erzeugte-ansichten-und-dunkle",
+  task = "mdview.nvim/abnahme-runde-mdview-nvim-im-echten-editor",
   engine = "multi",
   targets = {
     editor = { engine = "rpc", size = { rows = 30, cols = 120 } },

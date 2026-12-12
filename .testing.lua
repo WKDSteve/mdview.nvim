@@ -122,6 +122,7 @@ return {
         { repo = "WKDSteve/spotlight.nvim", ref = "ci-verified", why = "the spotlight-mirror sheets" },
         { repo = "WKDSteve/language.nvim", ref = "ci-verified", why = "the display-language sheets" },
         { repo = "WKDSteve/color_my_ascii.nvim", ref = "ci-verified", why = "the nvim highlighter sheet" },
+        { repo = "WKDSteve/ui.nvim", ref = "ci-verified", why = "the keycast sheet" },
       },
       artifacts = {
         { name = "sheet-shots", path = "TESTS/sheets/out/**/*.png", why = "what the pages of the sheets looked like" },

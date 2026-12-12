@@ -7,6 +7,7 @@ return {
   id = "mdview.standalone",
   feature = "mdview.standalone",
   title = ":MDView standalone --no-browser starts a detached relay that watches the file and names its pid and URL",
+  task = "mdview.nvim/abnahme-runde-mdview-nvim-im-echten-editor",
   engine = "rpc",
   sizes = { { rows = 30, cols = 120 } },
   fakes = { "mdview-sheet-browser" },
