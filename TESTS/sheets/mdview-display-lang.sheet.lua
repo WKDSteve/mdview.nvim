@@ -108,10 +108,19 @@ return {
       timeout = 20000,
       note = "the tab shows the original of the edit",
     },
+    -- The message comes after the engine (a node process of its own) failed: under load later than the tab's
+    -- original, so wait for it rather than a fixed time; then a window of its own for a second one.
+    {
+      wait = [[#_G.msgs - _G.before >= 1]],
+      timeout = 20000,
+      note = "the failure is said",
+    },
     { lua = [[vim.wait(1500)]], timeout = 5000, note = "time for a second message, if one came" },
     {
-      expect = [[#_G.msgs - _G.before == 1]],
-      note = "said once",
+      lua = [[local new = {}
+      for i = _G.before + 1, #_G.msgs do new[#new + 1] = _G.msgs[i].msg end
+      assert(#new == 1, "said " .. #new .. " times: " .. vim.inspect(new))]],
+      note = "said once (the messages are named when not)",
     },
     { lua = [[_G.fail = false]] },
 
