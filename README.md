@@ -43,7 +43,7 @@ buffer.**
 | spotlight highlights, fence colors, a translated view | **type into a text field** (`<input>` / `<textarea>`) |
 | the document you switch to | click on text, scroll, or follow a link to move Neovim there (opt-in) |
 | your Neovim tabs, as a bar on top (`:MDView tabbar`) | **click a tab in the bar to switch Neovim to it** |
-| your buffers, or each tab with its buffers (`:MDView bufferbar`, `:MDView groupbar`) | **click a buffer to switch Neovim to it, × to close it, Open… to pick a file of the cwd** |
+| your buffers, or each tab with its buffers (`:MDView bufferbar`, `:MDView groupbar`) | **click a buffer to switch Neovim to it, × to close it, drag it to reorder, Open… to pick a file of the cwd** |
 | the document, from the Copy menu | **open the selection (or all of it) in a new Neovim buffer or tab** |
 
 Edits from the browser are written into the buffer as **one undo step** (`u`

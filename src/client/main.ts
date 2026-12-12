@@ -56,6 +56,7 @@ import {
   type BlockEditor,
 } from './render/blockEdit';
 import { initToast, showToast } from './render/toast';
+import { initBarAnnounce } from './render/barReorder';
 import { renderSource } from './render/sourceView';
 import { installViewSwitch, type ViewSwitch } from './render/viewSwitch';
 import { installCopyMenu } from './render/copyMenu';
@@ -264,6 +265,7 @@ async function boot() {
   let firstRender = true;
   // The live region exists before the first message, so a screen reader announces it.
   initToast();
+  initBarAnnounce();
 
   // Code-fence highlighter chosen per session (?hl= from browser.highlighter).
   // The implementation is lazy-imported inside highlight(), so an unselected

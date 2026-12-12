@@ -197,6 +197,70 @@ return #vim.fn.getbufinfo({ buflisted = 1 })]],
       timeout = 5000,
       note = "both bars list the last one: the control message arrived whole",
     },
+    -- Moving a buffer: Alt+ArrowLeft on a buffer, then a drag with the pointer
+    {
+      on = "page",
+      expect = "("
+        .. item("mdview-bufferbar", "many-10.md")
+        .. ".querySelector('button').focus(), "
+        .. "document.activeElement.dispatchEvent(new KeyboardEvent('keydown',"
+        .. " { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true })), true)",
+      note = "Alt+ArrowLeft on many-10.md",
+    },
+    {
+      on = "editor",
+      wait = [[(function()
+  local pos = {}
+  for i, e in ipairs(require("mdview.core.tab_bar").buffer_list()) do
+    pos[e.id] = i
+  end
+  return pos[_G.listed("many-10.md")] + 1 == pos[_G.listed("many-09.md")]
+end)()]],
+      timeout = 5000,
+      note = "Neovim's order has many-10.md right before many-09.md",
+    },
+    {
+      on = "page",
+      wait = "(() => { const names = bar => [...document.querySelectorAll('#' + bar + ' .mdview-bufitem')]"
+        .. ".map(i => i.querySelector('.mdview-tab-name').textContent);"
+        .. " return ['mdview-bufferbar', 'mdview-groupbar'].every(bar => {"
+        .. " const n = names(bar); return n.indexOf('many-10.md') + 1 === n.indexOf('many-09.md'); }); })()",
+      timeout = 5000,
+      note = "both bars show it there",
+    },
+    {
+      on = "page",
+      expect = "(() => { const bar = document.querySelector('#mdview-bufferbar');"
+        .. " const b = "
+        .. item("mdview-bufferbar", "many-01.md")
+        .. ".querySelector('button');"
+        .. " const items = [...bar.querySelectorAll('.mdview-bufitem')];"
+        .. " const r = b.getBoundingClientRect(), last = items.at(-1).getBoundingClientRect();"
+        .. " const at = x => ({ bubbles: true, cancelable: true, pointerId: 1, isPrimary: true,"
+        .. " pointerType: 'mouse', button: 0, clientX: x, clientY: r.top + r.height / 2 });"
+        .. " const x0 = r.left + r.width / 2;"
+        .. " b.dispatchEvent(new PointerEvent('pointerdown', at(x0)));"
+        .. " b.dispatchEvent(new PointerEvent('pointermove', at(x0 + 20)));"
+        .. " b.dispatchEvent(new PointerEvent('pointermove', at(last.right + 5)));"
+        .. " const marked = items.at(-1).dataset.drop === 'after';"
+        .. " b.dispatchEvent(new PointerEvent('pointerup', at(last.right + 5)));"
+        .. " b.click(); return marked; })()",
+      note = "drag many-01.md past the last buffer: the last one is marked, the click after it is no pick",
+    },
+    {
+      on = "editor",
+      wait = [[(function()
+  local list = require("mdview.core.tab_bar").buffer_list()
+  return list[#list].id == _G.listed("many-01.md")
+end)()]],
+      timeout = 5000,
+      note = "many-01.md is last in Neovim's order",
+    },
+    {
+      on = "editor",
+      expect = [[not _G.current("many-01.md")]],
+      note = "and the drag did not switch to it",
+    },
     { on = "page", wait = "!!document.querySelector('.mdview-copy-button')", timeout = 5000 },
     { on = "page", expect = menu("new-buffer"), note = "Copy menu: Open in a new Neovim buffer" },
     {

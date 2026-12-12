@@ -11,12 +11,15 @@
 // never marks an entry current by itself: it shows what Neovim reports, so a
 // switch Neovim refused leaves it where it was. Each buffer has a × next to
 // it: "mdview-tab:close:<buf>", or, for a buffer with unsaved changes and only
-// after a second click, "mdview-tab:discard:<buf>".
+// after a second click, "mdview-tab:discard:<buf>". A buffer is moved by
+// dragging it or with Alt+Arrow keys (render/barReorder).
 //
 // It is navigation, not an ARIA tablist (there are no tab panels): a <nav>
 // with plain buttons in the Tab order, the current one with aria-current. Each
 // bar is one row that scrolls sideways when its entries do not fit; the rows
 // stack in a fixed order (tabs, buffers, groups) above the document.
+
+import { installReorder } from './barReorder';
 
 export interface TabEntry {
   /** Neovim's tabpage handle: what a click sends back. */
@@ -183,6 +186,7 @@ function bar(doc: Document, id: BarId, onPick: (href: string) => void): HTMLElem
     const href = button.getAttribute('data-href');
     if (href) onPick(href);
   });
+  if (id !== 'mdview-tabbar') installReorder(nav, onPick);
   // After the bars that come before it, before the document.
   const order = BARS.findIndex(b => b.id === id);
   let after: Element | null = null;

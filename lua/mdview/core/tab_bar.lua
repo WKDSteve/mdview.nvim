@@ -14,6 +14,8 @@
 --   "mdview-tab:<tab>/<buf>"  switch to that tabpage, then to that buffer there
 --   "mdview-tab:close:<buf>"  close that buffer (refused with unsaved changes)
 --   "mdview-tab:discard:<buf>" close it and discard its unsaved changes
+--   "mdview-tab:move:<buf>:<before>" move that buffer right before buffer
+--                             <before> (0: to the end) in both bars
 --   "mdview-tab:files"        send the files of the cwd ("Open…", core/file_picker)
 --   "mdview-tab:open:<path>"  open one of them in the current window
 -- and a tab that was just (re)loaded asks for the lists with
@@ -175,8 +177,65 @@ function M.adopt(tab)
   end
 end
 
+-- ---- the order of the buffers --------------------------------------------------
+
+--- The order the bars show the buffers in, once one was moved in a bar
+--- (`M.move`): buffer numbers, for this session. Empty: the order of `:ls`.
+--- One order for both bars; a buffer not in it (newer than the last move)
+--- comes after those that are, by number, which is where a new buffer goes.
+---@type integer[]
+local order = {}
+
+--- `bufs` in the order of the bars (see `order`), in place; returns it.
+---@param bufs integer[]
+---@return integer[]
+function M.sort(bufs)
+  local pos = {}
+  for i, b in ipairs(order) do
+    pos[b] = i
+  end
+  local n = #order
+  table.sort(bufs, function(a, b)
+    return (pos[a] or n + a) < (pos[b] or n + b)
+  end)
+  return bufs
+end
+
+--- Move buffer `buf` right before buffer `before` (nil: to the end) in the
+--- order of the bars, and send the lists. Both must be listed buffers.
+---@param buf integer
+---@param before integer|nil
+---@return boolean moved
+function M.move(buf, before)
+  local function listed(b)
+    return b and b > 0 and api.nvim_buf_is_valid(b) and vim.bo[b].buflisted
+  end
+  if not listed(buf) or before == buf or (before and not listed(before)) then
+    return false
+  end
+  local all = {}
+  for _, b in ipairs(api.nvim_list_bufs()) do
+    if listed(b) and b ~= buf then
+      all[#all + 1] = b
+    end
+  end
+  M.sort(all)
+  local at = #all + 1
+  for i, b in ipairs(all) do
+    if b == before then
+      at = i
+      break
+    end
+  end
+  table.insert(all, at, buf)
+  order = all
+  M.schedule()
+  return true
+end
+
 --- The buffers of `tab`: what it showed before and what its windows show now;
---- listed buffers only, each once, by buffer number (the order of `:ls`).
+--- listed buffers only, each once, in the order of the bars (`:ls` unless a
+--- buffer was moved, `M.sort`).
 ---@param tab integer
 ---@return integer[]
 function M.buffers_of(tab)
@@ -202,8 +261,7 @@ function M.buffers_of(tab)
   for _, win in ipairs(api.nvim_tabpage_list_wins(tab)) do
     add(api.nvim_win_get_buf(win))
   end
-  table.sort(out)
-  return out
+  return M.sort(out)
 end
 
 -- ---- the lists -----------------------------------------------------------------
@@ -229,18 +287,23 @@ function M.list()
   return out
 end
 
---- The listed buffers, by number; the one in the current window is current.
+--- The listed buffers, in the order of the bars (`M.sort`); the one in the
+--- current window is current.
 ---@return mdview.BufEntry[]
 function M.buffer_list()
   local current = api.nvim_get_current_buf()
-  local out = {}
+  local bufs = {}
   for _, buf in ipairs(api.nvim_list_bufs()) do
+    if vim.bo[buf].buflisted then
+      bufs[#bufs + 1] = buf
+    end
+  end
+  local out = {}
+  for _, buf in ipairs(M.sort(bufs)) do
     if #out >= M.MAX_BUFS then
       break
     end
-    if vim.bo[buf].buflisted then
-      out[#out + 1] = buf_entry(buf, buf == current)
-    end
+    out[#out + 1] = buf_entry(buf, buf == current)
   end
   return out
 end
@@ -496,6 +559,18 @@ function M.handle(room, href)
     end
     return
   end
+  -- A buffer dragged (or moved with Alt+arrow) in the buffer or group bar.
+  local moved, before = arg:match("^move:(%d+):(%d+)$")
+  if moved then
+    if M.enabled("buffer_bar") or M.enabled("group_bar") then
+      local b = handle_of(before)
+      if not M.move(handle_of(moved) or 0, b ~= 0 and b or nil) then
+        -- A buffer closed since the list was sent: show the lists as they are.
+        M.push(room)
+      end
+    end
+    return
+  end
   local action, closed = arg:match("^(%a+):(%d+)$")
   if action == "close" or action == "discard" then
     M.close_buffer(room, handle_of(closed), action == "discard")
@@ -578,6 +653,7 @@ end
 ---@private For tests: forget what was recorded.
 function M._reset()
   seen = {}
+  order = {}
 end
 
 return M

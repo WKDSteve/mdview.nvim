@@ -181,6 +181,62 @@ describe("the buffer and group bars", function()
     assert.are.same({ a, b, c }, ids)
   end)
 
+  --- The ids among `want` in the order `list` has them.
+  local function ids_of(list, want)
+    local keep, out = {}, {}
+    for _, b in ipairs(want) do
+      keep[b] = true
+    end
+    for _, e in ipairs(list) do
+      if keep[e.id] then
+        out[#out + 1] = e.id
+      end
+    end
+    return out
+  end
+
+  it("a buffer moved in a bar stands there in both bars", function()
+    local a = md_buffer("mdview_spec_move_a.md")
+    local b = md_buffer("mdview_spec_move_b.md")
+    local c = md_buffer("mdview_spec_move_c.md")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. ("move:%d:%d"):format(c, a))
+    assert.are.same({ c, a, b }, ids_of(tab_bar.buffer_list(), { a, b, c }))
+    assert.are.same({ c, a, b }, ids_of(tab_bar.group_list()[1].buffers, { a, b, c }))
+    -- 0: to the end
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. ("move:%d:0"):format(c))
+    assert.are.same({ a, b, c }, ids_of(tab_bar.buffer_list(), { a, b, c }))
+  end)
+
+  it("a buffer made after a move comes at the end", function()
+    local a = md_buffer("mdview_spec_move_new_a.md")
+    local b = md_buffer("mdview_spec_move_new_b.md")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. ("move:%d:%d"):format(b, a))
+    local n = md_buffer("mdview_spec_move_new_n.md")
+    assert.are.same({ b, a, n }, ids_of(tab_bar.buffer_list(), { a, b, n }))
+  end)
+
+  it("a move of a wiped buffer, of 0, or onto itself, changes nothing and sends the lists again", function()
+    local a = md_buffer("mdview_spec_move_gone_a.md")
+    local b = md_buffer("mdview_spec_move_gone_b.md")
+    local gone = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_delete(gone, { force = true })
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. ("move:%d:%d"):format(gone, a))
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. ("move:%d:%d"):format(b, b))
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. ("move:%d:%d"):format(b, gone))
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. ("move:0:%d"):format(a)) -- 0 is no buffer here, not the current one
+    assert.are.same({ a, b }, ids_of(tab_bar.buffer_list(), { a, b }))
+    assert.are.equal(4, #sent)
+  end)
+
+  it("a move needs the buffer or the group bar", function()
+    local a = md_buffer("mdview_spec_move_off_a.md")
+    local b = md_buffer("mdview_spec_move_off_b.md")
+    bcfg.defaults.buffer_bar, bcfg.defaults.group_bar = false, false
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. ("move:%d:%d"):format(b, a))
+    bcfg.defaults.buffer_bar = true
+    assert.are.same({ a, b }, ids_of(tab_bar.buffer_list(), { a, b }))
+  end)
+
   it("leaves wiped and unlisted buffers out of the groups", function()
     local a = md_buffer("mdview_spec_group_wipe_a.md")
     local b = md_buffer("mdview_spec_group_wipe_b.md")

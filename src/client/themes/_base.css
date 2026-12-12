@@ -1380,3 +1380,36 @@ body.mdview-tabbar-on #mdview-root {
     0 4px 18px 6px rgb(0 0 0 / 18%);
   border-radius: 4px;
 }
+
+/* Moving a buffer in the buffer and group bars (render/barReorder): the
+   dragged buffer fades, a bar on the drop side of a buffer marks where it
+   goes. Touch keeps panning the bar sideways (a touch drag is cancelled). */
+.mdview-bufitem {
+  position: relative;
+}
+.mdview-tabbar .mdview-bufitem-dragging {
+  opacity: 0.5;
+}
+.mdview-bufitem[data-drop]::before {
+  content: '';
+  position: absolute;
+  inset-block: 0.2rem;
+  inline-size: 2px;
+  background: currentColor;
+  pointer-events: none;
+}
+.mdview-bufitem[data-drop='before']::before {
+  inset-inline-start: -1px;
+}
+.mdview-bufitem[data-drop='after']::before {
+  inset-inline-end: -1px;
+}
+/* Text for screen readers only. */
+.mdview-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
