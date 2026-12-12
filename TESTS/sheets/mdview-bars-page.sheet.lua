@@ -214,6 +214,14 @@ return #vim.fn.getbufinfo({ buflisted = 1 })]],
     -- Moving a buffer: Alt+ArrowLeft on a buffer, then a drag with the pointer
     {
       on = "page",
+      expect = "(() => { window.__flips = []; const real = Element.prototype.animate;"
+        .. " Element.prototype.animate = function (frames, opts) {"
+        .. " if (this.matches('.mdview-bufitem')) window.__flips.push(this.dataset.buf);"
+        .. " return real.call(this, frames, opts); }; return true; })()",
+      note = "record the glide animations of the buffers",
+    },
+    {
+      on = "page",
       expect = "("
         .. item("mdview-bufferbar", "many-10.md")
         .. ".querySelector('button').focus(), "
@@ -241,6 +249,11 @@ end)()]],
         .. " const n = names(bar); return n.indexOf('many-10.md') + 1 === n.indexOf('many-09.md'); }); })()",
       timeout = 5000,
       note = "both bars show it there",
+    },
+    {
+      on = "page",
+      expect = "window.__flips.length >= 2",
+      note = "and the buffers glided there (FLIP), not jumped",
     },
     {
       on = "page",
@@ -281,6 +294,75 @@ end)()]],
       on = "editor",
       expect = [[not _G.current("many-01.md")]],
       note = "and the drag did not switch to it",
+    },
+    -- The bar scrolls along at its edge; a touch drags after a long press
+    {
+      on = "page",
+      expect = "(() => { const bar = document.querySelector('#mdview-bufferbar');"
+        .. " bar.style.maxWidth = '320px'; bar.scrollLeft = bar.scrollWidth;"
+        .. " window.__scrolled = bar.scrollLeft;"
+        .. " const b = [...bar.querySelectorAll('.mdview-bufitem')].at(-1).querySelector('button');"
+        .. " const r = b.getBoundingClientRect(), box = bar.getBoundingClientRect();"
+        .. " const at = x => ({ bubbles: true, cancelable: true, pointerId: 1, isPrimary: true,"
+        .. " pointerType: 'mouse', button: 0, clientX: x, clientY: r.top + r.height / 2 });"
+        .. " b.dispatchEvent(new PointerEvent('pointerdown', at(r.left + 10)));"
+        .. " b.dispatchEvent(new PointerEvent('pointermove', at(r.left - 20)));"
+        .. " b.dispatchEvent(new PointerEvent('pointermove', at(box.left + 2)));"
+        .. " return window.__scrolled > 0; })()",
+      note = "a bar narrowed to 320 px, scrolled to its end: drag its last buffer to the left edge and hold",
+    },
+    {
+      on = "page",
+      wait = "document.querySelector('#mdview-bufferbar').scrollLeft < window.__scrolled - 50",
+      timeout = 5000,
+      note = "the bar scrolls back under the resting pointer",
+    },
+    {
+      on = "page",
+      expect = "(() => { document.body.dispatchEvent(new KeyboardEvent('keydown',"
+        .. " { key: 'Escape', bubbles: true, cancelable: true }));"
+        .. " const bar = document.querySelector('#mdview-bufferbar');"
+        .. " const b = bar.querySelector('.mdview-bufitem-dragging, .mdview-bufitem');"
+        .. " b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, isPrimary: true }));"
+        .. " b.click();"
+        .. " bar.style.maxWidth = ''; return !bar.querySelector('[data-drop], .mdview-bufitem-dragging'); })()",
+      note = "Escape ends it without a move (the click of the release is no pick)",
+    },
+    {
+      on = "page",
+      expect = "(() => { const b = "
+        .. item("mdview-bufferbar", "many-05.md")
+        .. ".querySelector('button'); const r = b.getBoundingClientRect();"
+        .. " b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 7,"
+        .. " isPrimary: true, pointerType: 'touch', button: 0, clientX: r.left + 10, clientY: r.top + 5 }));"
+        .. " return !b.parentElement.classList.contains('mdview-bufitem-dragging'); })()",
+      note = "a touch on many-05.md: no drag yet",
+    },
+    {
+      on = "page",
+      wait = item("mdview-bufferbar", "many-05.md") .. ".classList.contains('mdview-bufitem-dragging')",
+      timeout = 3000,
+      note = "held still, it drags after the long press",
+    },
+    {
+      on = "page",
+      expect = "(() => { const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });"
+        .. " const b = "
+        .. item("mdview-bufferbar", "many-05.md")
+        .. ".querySelector('button'); b.dispatchEvent(menu);"
+        .. " document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));"
+        .. " b.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7, isPrimary: true, pointerType: 'touch' }));"
+        .. " b.click();"
+        .. " return menu.defaultPrevented && !document.querySelector('.mdview-bufitem-dragging'); })()",
+      note = "the long-press menu is held back; Escape lets go without a move",
+    },
+    {
+      on = "editor",
+      expect = [[(function()
+  local list = require("mdview.core.tab_bar").buffer_list()
+  return list[#list].id == _G.listed("many-01.md")
+end)()]],
+      note = "neither the edge drag nor the touch moved a buffer",
     },
     { on = "page", wait = "!!document.querySelector('.mdview-copy-button')", timeout = 5000 },
     { on = "page", expect = menu("new-buffer"), note = "Copy menu: Open in a new Neovim buffer" },

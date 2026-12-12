@@ -19,7 +19,7 @@
 // bar is one row that scrolls sideways when its entries do not fit; the rows
 // stack in a fixed order (tabs, buffers, groups) above the document.
 
-import { installReorder } from './barReorder';
+import { flipBar, installReorder } from './barReorder';
 
 export interface TabEntry {
   /** Neovim's tabpage handle: what a click sends back. */
@@ -314,6 +314,8 @@ function fill(doc: Document, nav: HTMLElement, children: HTMLElement[]): void {
   // Only the bar scrolls: #mdview-root is the page's scroll viewport, the
   // body does not scroll.
   current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  // After the scroll: the buffers glide from where they stood before a move.
+  flipBar(nav);
 }
 
 /**

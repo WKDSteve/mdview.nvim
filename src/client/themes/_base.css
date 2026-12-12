@@ -1383,9 +1383,15 @@ body.mdview-tabbar-on #mdview-root {
 
 /* Moving a buffer in the buffer and group bars (render/barReorder): the
    dragged buffer fades, a bar on the drop side of a buffer marks where it
-   goes. Touch keeps panning the bar sideways (a touch drag is cancelled). */
+   goes. A swipe keeps panning the bar sideways; a long press drags, so the
+   long-press callout and text selection stay off the buffer buttons. */
 .mdview-bufitem {
   position: relative;
+}
+.mdview-tabbar .mdview-bufitem > button:first-child {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .mdview-tabbar .mdview-bufitem-dragging {
   opacity: 0.5;
