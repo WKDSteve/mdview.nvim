@@ -854,7 +854,8 @@ pushes a control update over the socket.
   Pauses/resumes the nvim->browser scroll sync (`pause`|`resume`|`toggle`).
   While paused, moving the cursor no longer scrolls the preview or moves its
   cursor marker — useful to jump to a reference spot without dragging a
-  screen-sharing viewer along. No argument reports the state.
+  screen-sharing viewer along. `resume` brings the preview to the cursor at
+  once. No argument reports the state.
 
 :MDView pin [action]                                            *:MDView-pin*
   Holds the preview on the document it is showing instead of letting it follow

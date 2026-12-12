@@ -240,6 +240,31 @@ describe("usrcmds.sync", function()
     scroll_sync.set_paused(false)
   end)
 
+  it("resume sends the cursor at once: the preview catches up with moves made while paused", function()
+    state.set_server({ stub = true })
+    scroll_sync.set_paused(true)
+    position_pinged = nil
+    sync.run("pause")
+    assert.is_nil(position_pinged)
+    sync.run("resume")
+    assert.are.equal(vim.api.nvim_get_current_buf(), position_pinged)
+    position_pinged = nil
+    sync.run("toggle") -- paused: nothing
+    assert.is_nil(position_pinged)
+    sync.run("toggle") -- resumed
+    assert.are.equal(vim.api.nvim_get_current_buf(), position_pinged)
+    scroll_sync.set_paused(false)
+    state.set_server(nil)
+  end)
+
+  it("resume without a session sends nothing", function()
+    state.set_server(nil)
+    scroll_sync.set_paused(true)
+    position_pinged = nil
+    sync.run("resume")
+    assert.is_nil(position_pinged)
+  end)
+
   it("reports without mutating when given no argument", function()
     scroll_sync.set_paused(true)
     local ok = pcall(sync.run, nil)

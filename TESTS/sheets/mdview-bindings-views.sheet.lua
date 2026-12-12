@@ -2,7 +2,7 @@
 -- section ":MDView"): the log ring and the relay log in a scratch buffer, the export files, the breadcrumbs, the
 -- diagnostics report, the in-Neovim tab preview, and -- with a stand-in session -- :MDView open and :MDView write,
 -- which hand the URL to the browser and the write mode to the relay. Setup: TESTS/sheets/_bindings.lua. The browser
--- is a recording stand-in (`fakes`); what the page shows is for a person (`manual`).
+-- is a recording stand-in (`fakes`); what the page shows is checked in mdview-bindings-live.sheet.lua.
 
 local steps = {
   {
@@ -162,9 +162,4 @@ return {
   sizes = { { rows = 30, cols = 120 } },
   fakes = { "mdview-sheet-browser" },
   steps = steps,
-  manual = {
-    "In the real config: :MDView start opens the preview of the current buffer in the default browser, :MDView open opens a second tab on the same session, :MDView weblogs then shows the relay's real stdout",
-    ":MDView standalone on a saved file: the preview stays open after :qa and follows saves of the file",
-    ":MDView write without a session starts the preview; in the browser a click on a block opens its editor and the caret follows the Neovim cursor",
-  },
 }

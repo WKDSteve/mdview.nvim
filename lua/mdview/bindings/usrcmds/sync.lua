@@ -2,7 +2,10 @@
 -- Action behind :MDView sync [pause|resume|toggle] — pause/resume the
 -- nvim->browser scroll sync at runtime. While paused, cursor moves in Neovim no
 -- longer scroll the preview or move its cursor marker, so you can jump to a
--- reference spot without dragging a viewer along. No argument reports the state.
+-- reference spot without dragging a viewer along. Resuming sends the cursor at
+-- once, so the preview catches up with the moves made while paused (Neovim
+-- fires no CursorMoved for a cursor back where it last stood). No argument
+-- reports the state.
 
 local notify = require("lib.nvim.notify").create("").notify
 
@@ -36,6 +39,9 @@ function M.run(action)
     return
   end
 
+  if not paused and require("mdview.core.state").get_server() then
+    scroll_sync.send_current_position(vim.api.nvim_get_current_buf())
+  end
   notify("[mdview] scroll sync " .. (paused and "paused" or "resumed"), vim.log.levels.INFO)
 end
 

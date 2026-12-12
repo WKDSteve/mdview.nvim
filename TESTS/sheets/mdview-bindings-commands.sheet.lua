@@ -2,7 +2,8 @@
 -- (BINDINGS-RUNTIME-CHECKLIST.md, section ":MDView"): each is typed on the command line with the setup of the nvim
 -- config (TESTS/sheets/_bindings.lua), first without a session (the setting waits for the next :MDView start), then
 -- with a stand-in session, where the sheet reads what the command handed to the relay. The commands that open a
--- buffer, a tab, a file or the browser are in mdview-bindings-views.sheet.lua.
+-- buffer, a tab, a file or the browser are in mdview-bindings-views.sheet.lua; what they change in a real page in
+-- mdview-bindings-live.sheet.lua.
 
 local steps = {
   {
@@ -239,8 +240,4 @@ return {
   engine = "rpc",
   sizes = { { rows = 30, cols = 120 } },
   steps = steps,
-  manual = {
-    "In a real session (:MDView start): :MDView theme tokyonight-dark re-opens the preview in that theme, :MDView overlay toc shows and hides the floating TOC, :MDView cursor section dims everything but the current section, :MDView blanklines on shows every blank line, :MDView reveal unblurs a ```private block, :MDView sync pause stops the preview from following the cursor, :MDView pin keeps the preview on its document when another Markdown buffer is entered",
-    "With language.nvim installed: :MDView lang de translates the preview, :MDView lang off shows it as written",
-  },
 }
