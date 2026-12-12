@@ -643,13 +643,20 @@ func handlePreview(registry *relay.Registry, token string) http.HandlerFunc {
 	}
 }
 
-const maxControlBodyBytes = 1 << 10 // a small JSON control object
+// maxControlBodyBytes caps a control object. Most are tiny ({"zoom":1.2}), but
+// the bars of Neovim tabs and buffers (lua/mdview/core/tab_bar.lua) send their
+// lists in one: about 170 bytes per buffer with the buffer and group bar on, so
+// 1 KiB was full at five buffers. 256 KiB holds the 200 buffers tab_bar.lua
+// sends at most, in both bars, several times over.
+const maxControlBodyBytes = 256 << 10
 
-// handleControl broadcasts a live preview-control update (small JSON body, e.g.
-// {"cursor":"caret"} / {"zoom":1.2}) to key's room, tagged with
-// controlMessagePrefix. Ephemeral like /scroll — a transient control
-// signal, not the room's content. Powers runtime commands (:MDViewCursor,
-// :MDViewZoom) that change the open tab without a reload.
+// handleControl broadcasts a live preview-control update (a JSON body, e.g.
+// {"cursor":"caret"} / {"zoom":1.2}, or the lists of the bars) to key's room,
+// tagged with controlMessagePrefix. Ephemeral like /scroll — a transient
+// control signal, not the room's content. Powers runtime commands
+// (:MDViewCursor, :MDViewZoom) that change the open tab without a reload. A
+// body over the cap is refused (413), never cut: a cut body is broken JSON the
+// tab would drop without a word.
 func handleControl(registry *relay.Registry, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -665,9 +672,13 @@ func handleControl(registry *relay.Registry, token string) http.HandlerFunc {
 			http.Error(w, "missing key", http.StatusBadRequest)
 			return
 		}
-		body, err := io.ReadAll(io.LimitReader(r.Body, maxControlBodyBytes))
+		body, err := io.ReadAll(io.LimitReader(r.Body, maxControlBodyBytes+1))
 		if err != nil {
 			http.Error(w, "failed to read body", http.StatusBadRequest)
+			return
+		}
+		if len(body) > maxControlBodyBytes {
+			http.Error(w, "payload too large", http.StatusRequestEntityTooLarge)
 			return
 		}
 		registry.BroadcastEphemeral(key, append([]byte(controlMessagePrefix), body...))
