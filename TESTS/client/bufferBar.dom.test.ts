@@ -53,8 +53,13 @@ const GROUPS: GroupEntry[] = [
   },
 ];
 
+/** The entries of a bar: not the × next to each buffer, not "Open…" at the end (filePicker.dom.test.ts). */
 function buttonsOf(id: string): HTMLButtonElement[] {
-  return [...document.querySelectorAll<HTMLButtonElement>(`#${id} button:not(.mdview-tab-close)`)];
+  return [
+    ...document.querySelectorAll<HTMLButtonElement>(
+      `#${id} button:not(.mdview-tab-close, .mdview-tab-open)`,
+    ),
+  ];
 }
 
 function closersOf(id: string): HTMLButtonElement[] {

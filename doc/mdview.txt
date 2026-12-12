@@ -450,8 +450,16 @@ browser.group_bar ~
   A bar of the Neovim tabs, each with its buffers: the ones shown in one of
   its windows, or shown there before during the session. A click on a buffer
   switches Neovim to that tab and buffer, a click on the tab number to the
-  tab. Default: `false` — |:MDView-groupbar| toggles it. With more than one
-  bar on they stack: tabs, buffers, groups.
+  tab. Buffers listed but never shown in a window (`nvim a.md b.md`,
+  |:badd|) belong to the tab they were added in; each group lists its buffers
+  in the order of |:ls|. Default: `false` — |:MDView-groupbar| toggles it.
+  With more than one bar on they stack: tabs, buffers, groups.
+
+  "Open…" at the end of the buffer and the group bar lists the files under
+  Neovim's working directory (hidden ones and `node_modules` left out, at
+  most 2000) in a dialog with a search field; a pick opens the file in the
+  current window. Only a file Neovim listed, and that still lies under the
+  working directory once symlinks are resolved, is opened.
 
 browser.selection_sync ~
   Mirror the Neovim visual selection into the preview: what you select with

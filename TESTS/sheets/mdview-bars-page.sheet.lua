@@ -181,6 +181,22 @@ return table.concat(names, ",")]],
         .. ".join() === '${order}'",
       note = "the group bar in the order of :ls (buffer number), not by when a buffer was first shown",
     },
+    {
+      on = "editor",
+      lua = [[for i = 1, 10 do
+  local f = _G.fixture .. ("/many-%02d.md"):format(i)
+  vim.fn.writefile({ "# Many " .. i }, f)
+  vim.cmd.badd(vim.fn.fnameescape(f))
+end
+return #vim.fn.getbufinfo({ buflisted = 1 })]],
+      note = "ten more buffers: the lists of both bars are now several KiB, over the relay's old 1 KiB cap",
+    },
+    {
+      on = "page",
+      wait = "!!" .. item("mdview-groupbar", "many-10.md") .. " && !!" .. item("mdview-bufferbar", "many-10.md"),
+      timeout = 5000,
+      note = "both bars list the last one: the control message arrived whole",
+    },
     { on = "page", wait = "!!document.querySelector('.mdview-copy-button')", timeout = 5000 },
     { on = "page", expect = menu("new-buffer"), note = "Copy menu: Open in a new Neovim buffer" },
     {
@@ -202,6 +218,56 @@ return table.concat(names, ",")]],
       on = "editor",
       expect = [[vim.api.nvim_buf_get_name(0):find("%-copy") ~= nil and vim.bo.modified]],
       note = "with a new, unsaved copy",
+    },
+    -- "Open…": a file of Neovim's cwd, picked in the page
+    {
+      on = "editor",
+      lua = [[vim.fn.mkdir(_G.fixture .. "/pick", "p")
+vim.fn.writefile({ "# Picked" }, _G.fixture .. "/pick/target.md")
+vim.cmd.lcd(vim.fn.fnameescape(_G.fixture))
+return vim.fn.getcwd()]],
+      note = "the window's cwd is the fixture folder, which has pick/target.md",
+    },
+    {
+      on = "page",
+      wait = "!!document.querySelector('#mdview-bufferbar .mdview-tab-open')",
+      timeout = 5000,
+    },
+    {
+      on = "page",
+      expect = click("document.querySelector('#mdview-bufferbar .mdview-tab-open')"),
+      note = "Open… in the buffer bar",
+    },
+    {
+      on = "page",
+      wait = "document.querySelector('#mdview-filepicker')?.open === true"
+        .. " && !!document.querySelector('#mdview-filepicker button[data-path=\"pick/target.md\"]')",
+      timeout = 5000,
+      note = "a modal dialog with the files of the cwd",
+    },
+    {
+      on = "page",
+      expect = "(() => { const s = document.querySelector('#mdview-filepicker input[type=search]');"
+        .. " s.value = 'targ'; s.dispatchEvent(new Event('input'));"
+        .. " return [...document.querySelectorAll('#mdview-filepicker button[data-path]')]"
+        .. ".map(b => b.dataset.path).join() === 'pick/target.md'; })()",
+      note = "the search narrows it to pick/target.md",
+    },
+    {
+      on = "page",
+      expect = click("document.querySelector('#mdview-filepicker button[data-path=\"pick/target.md\"]')"),
+      note = "pick it",
+    },
+    {
+      on = "editor",
+      wait = [[_G.current("target.md")]],
+      timeout = 5000,
+      note = "Neovim opened it in the current window",
+    },
+    {
+      on = "page",
+      expect = "document.querySelector('#mdview-filepicker').open === false",
+      note = "and the dialog is closed",
     },
   },
 }

@@ -1,0 +1,174 @@
+---@module 'mdview.core.file_picker'
+-- "Open…" in the buffer and group bars of the preview: pick a file under
+-- Neovim's working directory and open it in Neovim.
+--
+--   "mdview-tab:files"         the tab asks for the list; Neovim answers its
+--                              room with the control field `files`:
+--                              { cwd = "~/notes", list = { "a.md", "sub/b.md" },
+--                                truncated = false }
+--   "mdview-tab:open:<path>"   open <path> (relative to the cwd, `/`-separated,
+--                              percent-encoded) in the current window
+--
+-- Only what Neovim offered can be opened: <path> must be in the list last sent
+-- to that room, and after symlinks are resolved it must still lie under the
+-- cwd. The browser never names an arbitrary file.
+
+local api = vim.api
+
+local M = {}
+
+--- At most this many files go into one list.
+M.MAX_FILES = 2000
+--- At most this many directory entries are looked at (a home directory as cwd).
+M.MAX_SCANNED = 20000
+--- How deep the walk goes below the cwd.
+M.MAX_DEPTH = 8
+--- Directories never walked into, besides the hidden ones.
+M.SKIP_DIRS = { node_modules = true, target = true, dist = true, __pycache__ = true }
+
+--- The list last offered to each room: the cwd it was made in and its paths.
+---@type table<string, { cwd: string, paths: table<string, true> }>
+local offered = {}
+
+local is_windows = vim.fn.has("win32") == 1
+
+---@param path string
+---@return string
+local function norm(path)
+  local p = vim.fs.normalize(path)
+  return is_windows and p:lower() or p
+end
+
+--- The files under `cwd`, `/`-separated and relative to it, sorted without
+--- regard to case; hidden entries and M.SKIP_DIRS are left out.
+---@param cwd string
+---@return string[] list
+---@return boolean truncated
+function M.list(cwd)
+  local out, scanned, truncated = {}, 0, false
+  local ok = pcall(function()
+    for name, kind in
+      vim.fs.dir(cwd, {
+        depth = M.MAX_DEPTH,
+        skip = function(dir)
+          local base = vim.fs.basename(dir)
+          return base:sub(1, 1) ~= "." and not M.SKIP_DIRS[base]
+        end,
+      })
+    do
+      scanned = scanned + 1
+      if scanned > M.MAX_SCANNED or #out >= M.MAX_FILES then
+        truncated = true
+        break
+      end
+      local base = vim.fs.basename(name)
+      if (kind == "file" or kind == "link") and base:sub(1, 1) ~= "." then
+        out[#out + 1] = name
+      end
+    end
+  end)
+  if not ok then
+    truncated = true
+  end
+  table.sort(out, function(a, b)
+    local la, lb = a:lower(), b:lower()
+    if la == lb then
+      return a < b
+    end
+    return la < lb
+  end)
+  return out, truncated
+end
+
+--- Send the files of the cwd to the preview watching `room`, and remember them.
+---@param room string
+---@return boolean sent
+function M.send(room)
+  local cwd = vim.fn.getcwd()
+  local list, truncated = M.list(cwd)
+  local paths = {}
+  for _, p in ipairs(list) do
+    paths[p] = true
+  end
+  offered[room] = { cwd = cwd, paths = paths }
+  return require("mdview.adapter.control").send({
+    files = { cwd = vim.fn.fnamemodify(cwd, ":~"), list = list, truncated = truncated },
+  }, room)
+end
+
+--- `%xx` back to bytes (what the tab's encodeURIComponent made); nil when malformed.
+---@param s string
+---@return string|nil
+function M.decode(s)
+  if s:find("%%[^%x]") or s:find("%%%x?$") then
+    return nil
+  end
+  return (s:gsub("%%(%x%x)", function(h)
+    return string.char(tonumber(h, 16))
+  end))
+end
+
+--- The absolute path `rel` names, if it was offered to `room` and lies under
+--- that list's cwd once symlinks are resolved; else nil and why.
+---@param room string
+---@param rel string
+---@return string|nil path
+---@return string|nil why
+function M.resolve(room, rel)
+  local list = offered[room]
+  if not list or not list.paths[rel] then
+    return nil, "not in the list Neovim sent"
+  end
+  local root = vim.uv.fs_realpath(list.cwd)
+  local real = vim.uv.fs_realpath(vim.fs.joinpath(list.cwd, rel))
+  if not root or not real then
+    return nil, "no longer there"
+  end
+  local r, p = norm(root), norm(real)
+  if p ~= r and p:sub(1, #r + 1) ~= r:gsub("/$", "") .. "/" then
+    return nil, "outside " .. vim.fn.fnamemodify(list.cwd, ":~")
+  end
+  local stat = vim.uv.fs_stat(real)
+  if not stat or stat.type ~= "file" then
+    return nil, "not a file"
+  end
+  return vim.fs.joinpath(list.cwd, rel)
+end
+
+--- Open `encoded` (from "mdview-tab:open:<encoded>") for the preview watching `room`.
+---@param room string
+---@param encoded string
+---@return nil
+function M.open(room, encoded)
+  local control = require("mdview.adapter.control")
+  local function tell(message)
+    pcall(control.send, { notice = message }, room)
+  end
+  local rel = M.decode(encoded)
+  local path, why
+  if rel then
+    path, why = M.resolve(room, rel)
+  else
+    why = "a malformed name"
+  end
+  if not path then
+    tell("Not opened: " .. (rel or encoded) .. ": " .. why)
+    return
+  end
+  local mode = api.nvim_get_mode()
+  if mode.blocking or mode.mode:sub(1, 1) ~= "n" then
+    tell("Neovim is busy (" .. mode.mode .. "): open it once Neovim is back in Normal mode")
+    return
+  end
+  local ok, err = pcall(vim.cmd.edit, vim.fn.fnameescape(path))
+  if not ok then
+    tell("Not opened: " .. rel .. ": " .. tostring(err):gsub("^Vim:", ""))
+  end
+end
+
+---@private For tests: forget what was offered.
+function M._reset()
+  offered = {}
+end
+
+return M

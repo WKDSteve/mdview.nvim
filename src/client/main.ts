@@ -79,6 +79,7 @@ import { sendToggle } from './render/toggleSend';
 import { waitForSession } from './render/orphan';
 import { installClickCursor } from './render/clickCursor';
 import { applyBuffers, applyGroups, applyTabs, tabHref, TAB_REFRESH_HREF } from './render/tabBar';
+import { showFiles } from './render/filePicker';
 import { highlight, parseHighlighter } from './highlight';
 import init, { render_markdown, private_line_ranges } from './wasm-render/mdview_wasm_render.js';
 
@@ -866,6 +867,8 @@ async function boot() {
     }
     if (msg.buffers !== undefined) applyBuffers(msg.buffers, href => navigateTo(href));
     if (msg.groups !== undefined) applyGroups(msg.groups, href => navigateTo(href));
+    // The answer to "Open…" of those bars: a pick asks Neovim to open the file.
+    if (msg.files !== undefined) showFiles(msg.files, href => navigateTo(href));
     if (msg.clickCursor !== undefined && container) {
       clickCursorEnabled = msg.clickCursor;
       container.classList.toggle('mdview-click-cursor', clickCursorEnabled);

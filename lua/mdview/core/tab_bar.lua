@@ -14,6 +14,8 @@
 --   "mdview-tab:<tab>/<buf>"  switch to that tabpage, then to that buffer there
 --   "mdview-tab:close:<buf>"  close that buffer (refused with unsaved changes)
 --   "mdview-tab:discard:<buf>" close it and discard its unsaved changes
+--   "mdview-tab:files"        send the files of the cwd ("Open…", core/file_picker)
+--   "mdview-tab:open:<path>"  open one of them in the current window
 -- and a tab that was just (re)loaded asks for the lists with
 -- "mdview-tab:refresh": the relay keeps no controls for later, and it needs
 -- nothing new for any of it.
@@ -480,6 +482,18 @@ function M.handle(room, href)
   local arg = href:sub(#M.PREFIX + 1)
   if arg == M.REFRESH then
     M.push(room)
+    return
+  end
+  -- "Open…" of the buffer and group bars.
+  if arg == "files" or arg:sub(1, 5) == "open:" then
+    if M.enabled("buffer_bar") or M.enabled("group_bar") then
+      local picker = require("mdview.core.file_picker")
+      if arg == "files" then
+        picker.send(room)
+      else
+        picker.open(room, arg:sub(6))
+      end
+    end
     return
   end
   local action, closed = arg:match("^(%a+):(%d+)$")

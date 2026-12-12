@@ -12,6 +12,7 @@ import {
   type GroupEntry,
   type TabEntry,
 } from './tabBar';
+import { parseFiles, type FileList } from './filePicker';
 
 export interface ControlMessage {
   overlay?: { name: string; on: boolean };
@@ -46,6 +47,8 @@ export interface ControlMessage {
   buffers?: BufEntry[] | false;
   /** The bar of Neovim tabs with their buffers, or `false` to remove it. */
   groups?: GroupEntry[] | false;
+  /** The files of Neovim's cwd, the answer to "Open…" (render/filePicker). */
+  files?: FileList;
 }
 
 export const MAX_NOTICE_LENGTH = 200;
@@ -105,5 +108,7 @@ export function parseControl(json: string): ControlMessage | null {
   if (buffers !== undefined) msg.buffers = buffers;
   const groups = parseGroups(raw.groups);
   if (groups !== undefined) msg.groups = groups;
+  const files = parseFiles(raw.files);
+  if (files !== undefined) msg.files = files;
   return msg;
 }

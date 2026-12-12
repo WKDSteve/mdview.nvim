@@ -1173,6 +1173,98 @@ body.mdview-tabbar-on #mdview-root {
   inset: auto 0.5rem 0;
   border-bottom: 2px dashed rgba(147, 197, 253, 0.6);
 }
+/* "Open…" at the end of the buffer and group bars, set apart from the buffers. */
+.mdview-tabbar button.mdview-tab-open {
+  margin-left: 6px;
+  color: rgba(255, 255, 255, 0.6);
+}
+/* The files of Neovim's cwd (render/filePicker): a native modal dialog. The
+   page behind it must not scroll with it (overscroll-behavior on both). */
+#mdview-filepicker {
+  width: min(40rem, calc(100vw - 2rem));
+  max-height: min(36rem, calc(100vh - 4rem));
+  padding: 1rem 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  background: rgb(15, 23, 42);
+  color: rgba(255, 255, 255, 0.9);
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+}
+#mdview-filepicker:modal {
+  overscroll-behavior: contain;
+}
+#mdview-filepicker[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+#mdview-filepicker::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(0, 0, 0, 0.5);
+}
+#mdview-filepicker h1 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+#mdview-filepicker p {
+  margin: 0;
+}
+.mdview-filepicker-cwd {
+  opacity: 0.7;
+  overflow-wrap: anywhere;
+}
+#mdview-filepicker input[type='search'] {
+  padding: 0.35rem 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font: inherit;
+}
+.mdview-filepicker-status {
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+.mdview-filepicker-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.mdview-filepicker-list button,
+#mdview-filepicker form button {
+  width: 100%;
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.mdview-filepicker-list button:hover,
+.mdview-filepicker-list button:focus-visible {
+  background: rgba(147, 197, 253, 0.2);
+}
+.mdview-filepicker-list button:focus-visible,
+#mdview-filepicker form button:focus-visible,
+#mdview-filepicker input[type='search']:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: -2px;
+}
+#mdview-filepicker form button {
+  width: auto;
+  margin-left: auto;
+  display: block;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
 @media print {
   .mdview-tabbar {
     display: none;

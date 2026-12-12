@@ -51,6 +51,8 @@ export interface GroupEntry {
 
 export const TAB_HREF_PREFIX = 'mdview-tab:';
 export const TAB_REFRESH_HREF = `${TAB_HREF_PREFIX}refresh`;
+/** "Open…" at the end of the buffer and group bars: ask Neovim for the files of its cwd (render/filePicker). */
+export const FILES_HREF = `${TAB_HREF_PREFIX}files`;
 export const MAX_TABS = 100;
 export const MAX_BUFS = 200;
 export const MAX_TAB_NAME = 120;
@@ -279,6 +281,18 @@ function armed(button: Element): boolean {
   return false;
 }
 
+/** "Open…": the last entry of the buffer and group bars. */
+function openButton(doc: Document): HTMLButtonElement {
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.className = 'mdview-tab-open';
+  button.dataset.href = FILES_HREF;
+  button.textContent = 'Open…';
+  button.title = "Open a file from Neovim's working directory";
+  button.setAttribute('aria-haspopup', 'dialog');
+  return button;
+}
+
 /** Put `children` into bar `id`, keeping the keyboard focus on the same entry. */
 function fill(doc: Document, nav: HTMLElement, children: HTMLElement[]): void {
   const focused = nav.contains(doc.activeElement)
@@ -342,7 +356,7 @@ export function applyBuffers(
     button.dataset.buf = String(buf.id);
     return bufferItem(doc, button, buf);
   });
-  fill(doc, nav, items);
+  fill(doc, nav, [...items, openButton(doc)]);
 }
 
 /**
@@ -387,5 +401,5 @@ export function applyGroups(
     }
     return box;
   });
-  fill(doc, nav, boxes);
+  fill(doc, nav, [...boxes, openButton(doc)]);
 }
