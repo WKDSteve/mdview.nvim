@@ -51,6 +51,8 @@ describe("Open… of the bars", function()
     picker._reset()
     dir = vim.fn.tempname()
     vim.fn.mkdir(dir, "p")
+    -- Resolved, as getcwd() reports it after :cd (macOS: /tmp is a link to /private/tmp).
+    dir = vim.uv.fs_realpath(dir) or dir
     cwd_before = vim.fn.getcwd()
     vim.cmd.cd(vim.fn.fnameescape(dir))
     bufs_before = {}
