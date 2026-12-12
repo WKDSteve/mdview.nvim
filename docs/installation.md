@@ -38,7 +38,9 @@ from then on. Check what is present with `:checkhealth mdview`.
 [`lib.nvim.binaries`](https://github.com/WKDSteve/lib.nvim/blob/main/lua/lib/nvim/binaries/README.md), shared by all
 plugins that download binaries) stops mdview from downloading anything on its own: `:MDView start` then reports that
 the binaries are on request only. `require("lib.nvim.binaries").fetch("mdview.nvim")` downloads them (a user command
-of your configuration can call it); `"never"` forbids even that. The default is `"auto"`, the behaviour above.
+of your configuration can call it); `"never"` forbids even that. The default is `"auto"`, the behaviour above. To
+download at install time instead of on the first start, use a `build` hook of your plugin manager
+([lazy.nvim](#lazynvim)).
 
 ## Features and the release they need
 
@@ -118,6 +120,32 @@ you set them:
   end,
 }
 ```
+
+*Download relay and client when the plugin is installed or updated (optional):*
+without it the download happens on the first `:MDView start` of a release, which then waits a few seconds. A
+`build` hook does it right away, also after an update that raises the pinned release:
+```lua
+{
+  "WKDSteve/mdview.nvim",
+  dependencies = { "WKDSteve/lib.nvim" },
+  ft = { "markdown" },
+  cmd = { "MDView" },
+  build = function()
+    require("mdview.adapter.install") -- registers mdview's download with lib.nvim.binaries
+    local res = require("lib.nvim.binaries").fetch("mdview.nvim")["mdview.nvim"]
+    if not (res and res.ok) then
+      error(res and res.err or "mdview.nvim: download failed")
+    end
+  end,
+  config = function()
+    require("mdview").setup()
+  end,
+}
+```
+The hook downloads the release `install.version` names (the plugin's pin unless you set one). It is a request
+in the sense of `vim.g.lib_binaries`: with `"manual"` it downloads, with `"never"` it fails with that message (leave
+`build` out then). With `dev.binary_path`/`dev.web_root` set it is not needed. Run it again by hand with
+`:Lazy build mdview.nvim`.
 
 *Load at startup (eager):*
 ```lua
