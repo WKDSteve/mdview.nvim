@@ -64,6 +64,9 @@ setup.
 | a new Neovim buffer from the preview (Copy menu) | v0.4.12 | nothing: the Copy menu has no such item |
 | a new Neovim buffer in the current window, or in a new tab (Copy menu) | v0.4.13 | the one item opens the buffer in the current window |
 | closing a buffer from the buffer and group bars (×) | v0.4.13 | nothing: the bars have no × |
+| the buffer and group bars with many buffers (control messages over 1 KiB) | v0.4.14 | from about 5 buffers (11 with the buffer bar alone) the bars stop updating |
+| Open… in the buffer and group bars (a file of the cwd) | v0.4.14 | nothing: the bars have no Open… |
+| moving a buffer in the buffer and group bars | v0.4.14 | nothing: a buffer cannot be dragged |
 | a Neovim colorscheme as preview theme | v0.4.9 | a warning with `browser.theme = "nvim…"`; the GitHub style |
 | :MDView overlay magnifier (focus zoom) | v0.4.9 | a warning; nothing is enlarged |
 | reusing the tab of an ended session | v0.4.8 | nothing: a new tab opens |

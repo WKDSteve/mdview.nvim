@@ -106,6 +106,24 @@ M.list = {
     client = true,
   },
   {
+    id = "large_bars",
+    label = "the buffer and group bars with many buffers (control messages over 1 KiB)",
+    since = "v0.4.14",
+    relay = true,
+  },
+  {
+    id = "open_file",
+    label = "Open… in the buffer and group bars (a file of the cwd)",
+    since = "v0.4.14",
+    client = true,
+  },
+  {
+    id = "move_buffer",
+    label = "moving a buffer in the buffer and group bars",
+    since = "v0.4.14",
+    client = true,
+  },
+  {
     id = "nvim_theme",
     label = "a Neovim colorscheme as preview theme",
     since = "v0.4.9",
