@@ -1184,7 +1184,7 @@ body.mdview-tabbar-on #mdview-root {
    past it). The icons are small enough that the bar grows only a little.
    scroll-padding keeps scrollIntoView() of the current buffer clear of it. */
 #mdview-groupbar {
-  scroll-padding-inline-start: 2.25rem;
+  scroll-padding-inline-start: 2.75rem;
 }
 .mdview-bar-tools {
   position: sticky;
