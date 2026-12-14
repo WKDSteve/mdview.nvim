@@ -167,6 +167,8 @@ describe("launcher.resolve_browser_url", function()
     with_clean_state(function()
       bcfg.defaults.open_url = nil
       state.set_token("t")
+      -- The group bar is on by default and asks for the bars as well.
+      bcfg.defaults.group_bar = false
       assert.is_nil(query_of(launcher.resolve_browser_url({ key = "k" })).tabbar)
       bcfg.defaults.tab_bar = true
       assert.are.equal("1", query_of(launcher.resolve_browser_url({ key = "k" })).tabbar)

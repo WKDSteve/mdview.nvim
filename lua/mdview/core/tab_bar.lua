@@ -16,7 +16,10 @@
 --   "mdview-tab:discard:<buf>" close it and discard its unsaved changes
 --   "mdview-tab:move:<buf>:<before>" move that buffer right before buffer
 --                             <before> (0: to the end) in both bars
---   "mdview-tab:files"        send the files of the cwd ("Open…", core/file_picker)
+--   "mdview-tab:files"        send the files of the cwd ("Open…", the explorer
+--                             icon; core/file_picker)
+--   "mdview-tab:files:case"   the same for browser.case_dir (the case icon)
+--   "mdview-tab:files:dir:<dir>" the same for a folder typed into the explorer
 --   "mdview-tab:open:<path>"  open one of them in the current window
 -- and a tab that was just (re)loaded asks for the lists with
 -- "mdview-tab:refresh": the relay keeps no controls for later, and it needs
@@ -346,6 +349,8 @@ function M.fields()
     tabs = browser.tab_bar == true and M.list() or false,
     buffers = browser.buffer_bar == true and M.buffer_list() or false,
     groups = browser.group_bar == true and M.group_list() or false,
+    -- The case icon of the group bar: the folder's name as a label, or false.
+    caseDir = browser.group_bar == true and require("mdview.core.file_picker").case_dir() or false,
   }
 end
 
@@ -547,12 +552,12 @@ function M.handle(room, href)
     M.push(room)
     return
   end
-  -- "Open…" of the buffer and group bars.
-  if arg == "files" or arg:sub(1, 5) == "open:" then
+  -- The file explorer: "Open…" of the buffer bar, the icons of the group bar.
+  if arg == "files" or arg:sub(1, 6) == "files:" or arg:sub(1, 5) == "open:" then
     if M.enabled("buffer_bar") or M.enabled("group_bar") then
       local picker = require("mdview.core.file_picker")
-      if arg == "files" then
-        picker.send(room)
+      if arg:sub(1, 5) == "files" then
+        picker.request(room, arg)
       else
         picker.open(room, arg:sub(6))
       end

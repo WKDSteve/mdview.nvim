@@ -1173,10 +1173,52 @@ body.mdview-tabbar-on #mdview-root {
   inset: auto 0.5rem 0;
   border-bottom: 2px dashed rgba(147, 197, 253, 0.6);
 }
-/* "Open…" at the end of the buffer and group bars, set apart from the buffers. */
+/* "Open…" at the end of the buffer bar, set apart from the buffers. */
 .mdview-tabbar button.mdview-tab-open {
   margin-left: 6px;
   color: rgba(255, 255, 255, 0.6);
+}
+/* The start of the group bar: the case icon above the file explorer icon, in a
+   column that stays put while the groups scroll sideways under it (sticky in
+   the bar, its own background; -6px: over the bar's padding, so nothing shows
+   past it). The icons are small enough that the bar grows only a little.
+   scroll-padding keeps scrollIntoView() of the current buffer clear of it. */
+#mdview-groupbar {
+  scroll-padding-inline-start: 2.25rem;
+}
+.mdview-bar-tools {
+  position: sticky;
+  inset-inline-start: -6px;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  margin: -3px 4px 0 -6px;
+  padding: 1px 4px 1px 6px;
+  background: rgb(15, 23, 42);
+  border-inline-end: 1px solid rgba(255, 255, 255, 0.18);
+}
+.mdview-tabbar .mdview-bar-tools button.mdview-tab-icon {
+  justify-content: center;
+  align-items: center;
+  min-height: 0;
+  width: 1.6rem;
+  height: 1.125rem;
+  padding: 0;
+  border-radius: 4px;
+  color: rgba(255, 255, 255, 0.75);
+}
+.mdview-tab-icon svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 /* The files of Neovim's cwd (render/filePicker): a native modal dialog. The
    page behind it must not scroll with it (overscroll-behavior on both). */
@@ -1216,6 +1258,16 @@ body.mdview-tabbar-on #mdview-root {
   opacity: 0.7;
   overflow-wrap: anywhere;
 }
+.mdview-filepicker-folder {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.mdview-filepicker-folder input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#mdview-filepicker input[type='text'],
 #mdview-filepicker input[type='search'] {
   padding: 0.35rem 0.5rem;
   border: 1px solid rgba(255, 255, 255, 0.3);
@@ -1255,15 +1307,18 @@ body.mdview-tabbar-on #mdview-root {
 }
 .mdview-filepicker-list button:focus-visible,
 #mdview-filepicker form button:focus-visible,
+#mdview-filepicker input[type='text']:focus-visible,
 #mdview-filepicker input[type='search']:focus-visible {
   outline: 2px solid #93c5fd;
   outline-offset: -2px;
 }
 #mdview-filepicker form button {
   width: auto;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+#mdview-filepicker form.mdview-filepicker-close button {
   margin-left: auto;
   display: block;
-  border: 1px solid rgba(255, 255, 255, 0.3);
 }
 @media print {
   .mdview-tabbar {

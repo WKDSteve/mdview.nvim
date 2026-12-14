@@ -124,6 +124,15 @@ M.list = {
     client = true,
   },
   {
+    id = "explorer_icons",
+    label = "the explorer and case icons of the group bar (another folder, browser.case_dir)",
+    since = "v0.4.15",
+    client = true,
+    used = function(browser)
+      return browser.group_bar == true and type(browser.case_dir) == "string" and browser.case_dir ~= ""
+    end,
+  },
+  {
     id = "nvim_theme",
     label = "a Neovim colorscheme as preview theme",
     since = "v0.4.9",

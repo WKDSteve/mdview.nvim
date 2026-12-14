@@ -1,7 +1,7 @@
 ---@module 'tests.nvim.file_picker_spec'
--- "Open…" in the buffer and group bars (core/file_picker, reached through
--- core/tab_bar): the files of the cwd Neovim sends, and which of them a pick
--- from the browser may open.
+-- The file explorer of the bars (core/file_picker, reached through
+-- core/tab_bar): the files of the cwd, of the case folder or of a folder typed
+-- in that Neovim sends, and which of them a pick from the browser may open.
 
 ---@diagnostic disable: undefined-global, duplicate-set-field
 
@@ -34,6 +34,7 @@ describe("Open… of the bars", function()
       get_mode = vim.api.nvim_get_mode,
       buffer_bar = bcfg.defaults.buffer_bar,
       group_bar = bcfg.defaults.group_bar,
+      case_dir = bcfg.defaults.case_dir,
     }
     sent, notes = {}, {}
     control.send = function(fields, room)
@@ -68,6 +69,7 @@ describe("Open… of the bars", function()
     control.send, state.get_server = saved.send, saved.get_server
     vim.api.nvim_get_mode = saved.get_mode
     bcfg.defaults.buffer_bar, bcfg.defaults.group_bar = saved.buffer_bar, saved.group_bar
+    bcfg.defaults.case_dir = saved.case_dir
     vim.cmd.cd(vim.fn.fnameescape(cwd_before))
     for _, b in ipairs(vim.api.nvim_list_bufs()) do
       if not bufs_before[b] then
@@ -195,5 +197,91 @@ describe("Open… of the bars", function()
     assert.are.equal("plain.md", picker.decode("plain.md"))
     assert.is_nil(picker.decode("a%2"))
     assert.is_nil(picker.decode("a%zz"))
+  end)
+
+  local function enc(s)
+    return (s:gsub("[^%w%-%._~]", function(c)
+      return ("%%%02X"):format(c:byte())
+    end))
+  end
+
+  it("lists the case folder for the case icon, and opens a file of it", function()
+    local path = write("Cases/2026-001/notes.md")
+    write("elsewhere.md")
+    bcfg.defaults.case_dir = vim.fs.joinpath(dir, "Cases")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:case")
+    assert.are.same({ "2026-001/notes.md" }, sent[1].files.list)
+    assert.are.equal(vim.fn.fnamemodify(vim.fs.joinpath(dir, "Cases"), ":~"), sent[1].files.cwd)
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:" .. enc("2026-001/notes.md"))
+    assert.is_true(same_file(vim.api.nvim_buf_get_name(0), path))
+    assert.are.same({}, notes)
+  end)
+
+  it("expands ~ and $VARS in the case folder", function()
+    write("Cases/a.md")
+    vim.env.MDVIEW_SPEC_CASES = vim.fs.joinpath(dir, "Cases")
+    bcfg.defaults.case_dir = "$MDVIEW_SPEC_CASES"
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:case")
+    vim.env.MDVIEW_SPEC_CASES = nil
+    assert.are.same({ "a.md" }, sent[1] and sent[1].files.list)
+  end)
+
+  it("without a case folder, or one that is gone, lists nothing and says so", function()
+    bcfg.defaults.case_dir = nil
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:case")
+    bcfg.defaults.case_dir = vim.fs.joinpath(dir, "no-such-folder")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:case")
+    assert.are.equal(0, #sent)
+    assert.are.equal(2, #notes)
+    assert.is_truthy(notes[1]:find("browser.case_dir", 1, true), notes[1])
+    assert.is_truthy(notes[2]:find("not a folder", 1, true), notes[2])
+  end)
+
+  it("lists a folder typed in, absolute or relative to the one shown", function()
+    write("top.md")
+    write("sub/deeper/x.md")
+    write("other/y.md")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:dir:" .. enc(vim.fs.joinpath(dir, "sub")))
+    assert.are.same({ "deeper/x.md" }, sent[1].files.list)
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:dir:" .. enc("../other"))
+    assert.are.same({ "y.md" }, sent[2].files.list)
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:y.md")
+    assert.is_true(same_file(vim.api.nvim_buf_get_name(0), vim.fs.joinpath(dir, "other/y.md")))
+    assert.are.same({}, notes)
+  end)
+
+  it("opens only from the folder listed last", function()
+    write("a.md")
+    write("sub/b.md")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:dir:sub")
+    local before = vim.api.nvim_get_current_buf()
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:a.md")
+    assert.are.equal(before, vim.api.nvim_get_current_buf())
+    assert.is_truthy(notes[1]:find("not in the list", 1, true), notes[1])
+  end)
+
+  it("refuses a typed-in folder that is none, or a malformed name", function()
+    write("a.md")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:dir:a.md")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:dir:nope")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:dir:a%2")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:dir:")
+    assert.are.equal(0, #sent)
+    assert.are.equal(4, #notes)
+    for _, n in ipairs(notes) do
+      assert.is_truthy(n:find("^Not listed: "), n)
+    end
+  end)
+
+  it("names the case folder with the group bar's lists", function()
+    bcfg.defaults.group_bar = true
+    bcfg.defaults.case_dir = "~/Cases"
+    assert.are.equal("~/Cases", tab_bar.fields().caseDir)
+    bcfg.defaults.case_dir = nil
+    assert.is_false(tab_bar.fields().caseDir)
+    bcfg.defaults.case_dir = "~/Cases"
+    bcfg.defaults.group_bar = false
+    assert.is_false(tab_bar.fields().caseDir)
   end)
 end)

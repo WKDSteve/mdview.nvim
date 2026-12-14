@@ -56,7 +56,8 @@
 ---@field reuse_orphan_tab boolean keep the tab when the session ends and let the next :MDView start take it over instead of opening a second one (default true; not with open_mode = "isolated"). false: the tab closes itself
 ---@field tab_bar boolean a bar of the Neovim tabs at the top of the preview; a click there switches Neovim to that tab (default false; needs experimental.click_navigate). Switch at runtime with `:MDView tabbar`, passed to the client as ?tabbar=1 and pushed live
 ---@field buffer_bar boolean a bar of the listed Neovim buffers at the top of the preview; a click there shows that buffer in the current window (default false; needs experimental.click_navigate). Switch at runtime with `:MDView bufferbar`
----@field group_bar boolean a bar of the Neovim tabs, each with the buffers shown in it; a click there switches Neovim to that tab and buffer (default false; needs experimental.click_navigate). Switch at runtime with `:MDView groupbar`
+---@field group_bar boolean a bar of the Neovim tabs, each with the buffers shown in it; a click there switches Neovim to that tab and buffer (on by default; set false to leave it out; needs experimental.click_navigate). Switch at runtime with `:MDView groupbar`. Its fixed column at the start holds the file explorer icon and, with case_dir set, the case folder icon above it
+---@field case_dir string|nil a folder the case icon of the group bar opens the file explorer in (e.g. "~/Cases"; `~` and $VARS are expanded); nil (default) leaves the icon out
 ---@field click_sets_cursor boolean a click on the text of the preview puts the Neovim cursor there (default false); switch at runtime with `:MDView clickcursor`, passed to the client as ?clickcursor=1 and pushed live
 ---@field preserve_blank_lines boolean show every blank line between blocks as extra vertical space instead of CommonMark's default (any run of blank lines collapses to one paragraph gap); off by default, toggle at runtime with `:MDView blanklines`, passed to the client as ?blanklines=1 and pushed live
 
@@ -324,7 +325,12 @@ return {
     -- A bar of the listed Neovim buffers (`:MDView bufferbar`).
     buffer_bar = false,
     -- A bar of the Neovim tabs, each with its buffers (`:MDView groupbar`).
-    group_bar = false,
+    -- On by default: it shows where every buffer lives and its explorer icon
+    -- opens files; set false to leave it out.
+    group_bar = true,
+    -- The folder the case icon of the group bar opens the file explorer in
+    -- (e.g. "~/Cases"); nil leaves the icon out. No default: it is yours.
+    case_dir = nil,
     -- Off by default, and switched on for as long as you are showing the
     -- document to someone (`:MDView selection`). While editing, every v/V drag
     -- reaching the browser is noise -- the audience would watch you select

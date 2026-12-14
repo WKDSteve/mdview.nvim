@@ -1,17 +1,26 @@
 ---@module 'mdview.core.file_picker'
--- "Open…" in the buffer and group bars of the preview: pick a file under
--- Neovim's working directory and open it in Neovim.
+-- The file explorer of the preview ("Open…" of the buffer bar, the explorer
+-- and case icons of the group bar): pick a file under a folder and open it in
+-- Neovim.
 --
---   "mdview-tab:files"         the tab asks for the list; Neovim answers its
---                              room with the control field `files`:
---                              { cwd = "~/notes", list = { "a.md", "sub/b.md" },
---                                truncated = false }
---   "mdview-tab:open:<path>"   open <path> (relative to the cwd, `/`-separated,
---                              percent-encoded) in the current window
+--   "mdview-tab:files"           the tab asks for the files of Neovim's cwd;
+--                                Neovim answers its room with the control
+--                                field `files`:
+--                                { cwd = "~/notes", list = { "a.md", "sub/b.md" },
+--                                  truncated = false }
+--   "mdview-tab:files:case"      the same for browser.case_dir (the case icon)
+--   "mdview-tab:files:dir:<dir>" the same for the folder typed into the
+--                                explorer (percent-encoded; `~` and $VARS
+--                                expanded, a relative one is taken from the
+--                                folder shown last)
+--   "mdview-tab:open:<path>"     open <path> (relative to that folder,
+--                                `/`-separated, percent-encoded) in the
+--                                current window
 --
 -- Only what Neovim offered can be opened: <path> must be in the list last sent
 -- to that room, and after symlinks are resolved it must still lie under the
--- cwd. The browser never names an arbitrary file.
+-- listed folder. The browser can ask for the names in a folder, but it never
+-- opens a file that was not in such a list.
 
 local api = vim.api
 
@@ -80,11 +89,13 @@ function M.list(cwd)
   return out, truncated
 end
 
---- Send the files of the cwd to the preview watching `room`, and remember them.
+--- Send the files under `root` (default: Neovim's cwd) to the preview watching
+--- `room`, and remember them.
 ---@param room string
+---@param root string|nil
 ---@return boolean sent
-function M.send(room)
-  local cwd = vim.fn.getcwd()
+function M.send(room, root)
+  local cwd = root or vim.fn.getcwd()
   local list, truncated = M.list(cwd)
   local paths = {}
   for _, p in ipairs(list) do
@@ -94,6 +105,80 @@ function M.send(room)
   return require("mdview.adapter.control").send({
     files = { cwd = vim.fn.fnamemodify(cwd, ":~"), list = list, truncated = truncated },
   }, room)
+end
+
+--- The folder `dir` names as an absolute path: `~` and $VARS expanded, a
+--- relative one taken from `base`; nil and why when it is no folder.
+---@param dir string
+---@param base string
+---@return string|nil path
+---@return string|nil why
+function M.folder(dir, base)
+  if dir == "" then
+    return nil, "no folder given"
+  end
+  local path = vim.fs.normalize(dir)
+  local absolute = path:sub(1, 1) == "/" or path:match("^%a:") ~= nil
+  if not absolute then
+    path = vim.fs.joinpath(base, path)
+  end
+  path = vim.fs.normalize(vim.fn.fnamemodify(path, ":p"))
+  if #path > 1 and not path:match("^%a:/$") then
+    path = path:gsub("/$", "")
+  end
+  if vim.fn.isdirectory(path) ~= 1 then
+    return nil, "not a folder"
+  end
+  return path
+end
+
+--- The configured case folder (browser.case_dir), or nil when none is set.
+---@return string|nil
+function M.case_dir()
+  local dir = require("mdview.config.browser").defaults.case_dir
+  if type(dir) ~= "string" or dir == "" then
+    return nil
+  end
+  return dir
+end
+
+--- Answer "mdview-tab:files…" (`arg` is what follows "mdview-tab:") for `room`.
+---@param room string
+---@param arg string "files", "files:case" or "files:dir:<encoded>"
+---@return nil
+function M.request(room, arg)
+  local function tell(message)
+    pcall(require("mdview.adapter.control").send, { notice = message }, room)
+  end
+  if arg == "files" then
+    M.send(room)
+    return
+  end
+  local dir, label
+  if arg == "files:case" then
+    dir = M.case_dir()
+    if not dir then
+      tell("No case folder: set browser.case_dir")
+      return
+    end
+    label = dir
+  elseif arg:sub(1, 10) == "files:dir:" then
+    dir = M.decode(arg:sub(11))
+    if not dir then
+      tell("Not listed: a malformed folder name")
+      return
+    end
+    label = dir
+  else
+    return
+  end
+  local base = offered[room] and offered[room].cwd or vim.fn.getcwd()
+  local path, why = M.folder(dir, base)
+  if not path then
+    tell("Not listed: " .. label .. ": " .. why)
+    return
+  end
+  M.send(room, path)
 end
 
 --- `%xx` back to bytes (what the tab's encodeURIComponent made); nil when malformed.

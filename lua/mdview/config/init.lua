@@ -53,6 +53,7 @@ local KNOWN_NIL_KEYS = {
     display_lang_source = true,
     display_lang_engine = true,
     transform = true,
+    case_dir = true,
   },
   start = { try_push_opts = true, wait_timeout_ms = true },
   dev = { binary_path = true, web_root = true },

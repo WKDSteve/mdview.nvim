@@ -1,11 +1,14 @@
 // src/client/render/filePicker.ts
 //
-// "Open…" in the buffer and group bars: the files under Neovim's working
-// directory, in a modal <dialog> with a search field. The button asks Neovim
-// for the list ("mdview-tab:files"); Neovim answers with the `files` field of a
-// control message; a pick sends "mdview-tab:open:<path>" (path relative to the
-// cwd, percent-encoded). Neovim opens only what it offered, so the page never
-// names an arbitrary file.
+// The file explorer ("Open…" of the buffer bar, the explorer and case icons of
+// the group bar): the files under a folder, in a modal <dialog> with a search
+// field. The button asks Neovim for the list ("mdview-tab:files" for its cwd,
+// "mdview-tab:files:case" for browser.case_dir); Neovim answers with the
+// `files` field of a control message. The folder field above the list asks
+// for another folder ("mdview-tab:files:dir:<dir>", percent-encoded; Neovim
+// expands `~` and takes a relative one from the folder shown). A pick sends
+// "mdview-tab:open:<path>" (path relative to the folder, percent-encoded).
+// Neovim opens only what it offered, so the page never names an arbitrary file.
 //
 // A native modal dialog: the browser makes the page inert, keeps the focus in
 // it, closes it on Esc and gives the focus back to "Open…". `closedby="any"`
@@ -15,6 +18,7 @@ import { TAB_HREF_PREFIX } from './tabBar';
 
 export { FILES_HREF } from './tabBar';
 export const OPEN_HREF_PREFIX = `${TAB_HREF_PREFIX}open:`;
+export const DIR_HREF_PREFIX = `${TAB_HREF_PREFIX}files:dir:`;
 export const MAX_FILES = 2000;
 export const MAX_PATH = 1000;
 /** At most this many matches are shown; the search narrows the rest. */
@@ -47,6 +51,11 @@ export function parseFiles(raw: unknown): FileList | undefined {
 /** The href a pick of `path` sends to /nav. */
 export function openHref(path: string): string {
   return OPEN_HREF_PREFIX + encodeURIComponent(path);
+}
+
+/** The href the folder field sends for `dir`: list that folder instead. */
+export function dirHref(dir: string): string {
+  return DIR_HREF_PREFIX + encodeURIComponent(dir);
 }
 
 /**
@@ -89,6 +98,29 @@ function dialog(doc: Document, onPick: (href: string) => void): HTMLDialogElemen
   const where = doc.createElement('p');
   where.className = 'mdview-filepicker-cwd';
 
+  // Another folder: Neovim lists it and answers with a new `files` field.
+  const folder = doc.createElement('form');
+  folder.className = 'mdview-filepicker-folder';
+  const folderLabel = doc.createElement('label');
+  folderLabel.htmlFor = `${DIALOG_ID}-folder`;
+  folderLabel.textContent = 'Folder';
+  const folderInput = doc.createElement('input');
+  folderInput.type = 'text';
+  folderInput.id = `${DIALOG_ID}-folder`;
+  folderInput.name = 'folder';
+  folderInput.autocomplete = 'off';
+  folderInput.spellcheck = false;
+  folderInput.enterKeyHint = 'go';
+  const folderGo = doc.createElement('button');
+  folderGo.type = 'submit';
+  folderGo.textContent = 'Show';
+  folder.append(folderLabel, folderInput, folderGo);
+  folder.addEventListener('submit', event => {
+    event.preventDefault();
+    const dir = folderInput.value.trim();
+    if (dir !== '') onPick(dirHref(dir));
+  });
+
   const label = doc.createElement('label');
   label.htmlFor = `${DIALOG_ID}-search`;
   label.textContent = 'Search';
@@ -107,13 +139,14 @@ function dialog(doc: Document, onPick: (href: string) => void): HTMLDialogElemen
 
   const form = doc.createElement('form');
   form.method = 'dialog';
+  form.className = 'mdview-filepicker-close';
   const close = doc.createElement('button');
   close.type = 'submit';
   close.value = '';
   close.textContent = 'Close';
   form.append(close);
 
-  dlg.append(title, where, label, search, status, list, form);
+  dlg.append(title, where, folder, label, search, status, list, form);
 
   list.addEventListener('click', event => {
     const button = (event.target as Element | null)?.closest?.('button[data-path]');
@@ -187,11 +220,20 @@ export function showFiles(
   doc: Document = document,
 ): void {
   const dlg = dialog(doc, onPick);
+  const before = files.get(dlg);
   files.set(dlg, data);
   dlg.querySelector<HTMLElement>('.mdview-filepicker-cwd')!.textContent = data.cwd;
+  const search = dlg.querySelector<HTMLInputElement>('input[type="search"]')!;
+  const folder = dlg.querySelector<HTMLInputElement>(`#${DIALOG_ID}-folder`)!;
   if (!dlg.open) {
-    dlg.querySelector<HTMLInputElement>('input[type="search"]')!.value = '';
+    search.value = '';
+    folder.value = data.cwd;
     dlg.showModal();
+  } else if (before?.cwd !== data.cwd) {
+    // Another folder: its own names, so the old search would hide them.
+    search.value = '';
+    folder.value = data.cwd;
+    search.focus();
   }
   render(dlg);
 }

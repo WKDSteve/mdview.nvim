@@ -543,14 +543,15 @@ buffer switch. Off by default.
 
 ## Buffer bar and group bar
 
-Two more bars of the same kind, each switched on its own and off by default:
+Two more bars of the same kind, each switched on its own; the buffer bar is
+off by default, the group bar on (`browser.group_bar = false` leaves it out):
 
 - **Buffer bar** (`:MDView bufferbar`, `browser.buffer_bar`): the listed
   buffers (as `:ls` shows them), the one in the current window underlined. A
   click shows that buffer in the current window (`:buffer N`), or moves to a
   window of the current tab that already shows it.
-- **Group bar** (`:MDView groupbar`, `browser.group_bar`): each tab as a group,
-  its number first, then its buffers. The current tab's group is outlined;
+- **Group bar** (`:MDView groupbar`, `browser.group_bar`, on by default): each
+  tab as a group, its number first, then its buffers. The current tab's group is outlined;
   in another tab the buffer in front is underlined dashed. A click on a buffer
   switches Neovim to that tab and then to that buffer there (to the window
   that shows it, or `:buffer N` in the tab's current window); a click on the
@@ -578,7 +579,42 @@ move by themselves, a click while Neovim is not in Normal mode does not
 switch, clicks need `experimental.click_navigate`, and a bar with too many
 entries scrolls sideways.
 
-- **Module:** `lua/mdview/core/tab_bar.lua`, `src/client/render/tabBar.ts`
+### Opening a file: Open…, the explorer and the case icon
+
+The buffer bar ends in **Open…**; the group bar starts with a column of icons
+that stays put while the groups scroll sideways under it: the **file
+explorer** icon (an open folder) and, above it, the **case** icon (a
+briefcase) when `browser.case_dir` names a folder. Open… and the explorer icon
+show the files under Neovim's working directory, the case icon the files
+under `browser.case_dir`, in a dialog with a search field: every word typed
+must appear in the path, file names that start with the first word come
+first, Enter opens the first match. A pick opens the file in Neovim's current
+window (`:edit`), so it becomes a buffer like any other and the preview
+follows it.
+
+The **Folder** field at the top of the dialog lists another folder: type a
+path and press Enter (or *Show*). `~` and `$VARS` are expanded; a relative
+path is taken from the folder shown, so `..` goes up one. The case folder is
+set like this:
+
+```lua
+require("mdview").setup({
+  browser = {
+    case_dir = "~/Cases", -- the case icon opens the explorer here; nil: no icon
+  },
+})
+```
+
+The list leaves out hidden files and folders and `node_modules`, `target`,
+`dist`, `__pycache__`, goes at most 8 folders deep and stops after 2000 files
+(the dialog says so). Only a file Neovim listed in the dialog can be opened,
+and only while it still lies under the listed folder once symlinks are
+resolved: the browser can ask for the names in a folder, but never for a file
+that was not in such a list. A folder that does not exist, or a pick while
+Neovim is not in Normal mode, opens nothing and says why in the preview.
+
+- **Module:** `lua/mdview/core/tab_bar.lua`, `lua/mdview/core/file_picker.lua`,
+  `src/client/render/tabBar.ts`, `src/client/render/filePicker.ts`
 
 ## Task-list checkbox sync
 

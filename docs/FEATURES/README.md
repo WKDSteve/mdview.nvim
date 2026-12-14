@@ -78,7 +78,9 @@ In detail in [`PREVIEW.md`](PREVIEW.md).
 - **Buffer bar and group bar** — the listed buffers as a bar (`:MDView
   bufferbar`), or each tab with its buffers (`:MDView groupbar`); a click
   switches Neovim there, the × next to a buffer closes it (unsaved changes only
-  after a second click); off by default. See
+  after a second click); the buffer bar is off by default, the group bar on.
+  Open… of the buffer bar, and the explorer and case icons at the start of the
+  group bar (`browser.case_dir`), open a file in Neovim from a folder. See
   [`PREVIEW.md`](PREVIEW.md#buffer-bar-and-group-bar).
 - **New buffer from the preview** — *Open in a new Neovim buffer* / *tab* in
   the Copy menu puts the Markdown of the selection (or the whole document) into

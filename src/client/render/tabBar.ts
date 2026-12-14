@@ -14,6 +14,10 @@
 // after a second click, "mdview-tab:discard:<buf>". A buffer is moved by
 // dragging it or with Alt+Arrow keys (render/barReorder).
 //
+// The group bar starts with a fixed column that does not scroll with it: the
+// case icon ("mdview-tab:files:case", only with browser.case_dir set) above
+// the file explorer icon (FILES_HREF), both opening render/filePicker.
+//
 // It is navigation, not an ARIA tablist (there are no tab panels): a <nav>
 // with plain buttons in the Tab order, the current one with aria-current. Each
 // bar is one row that scrolls sideways when its entries do not fit; the rows
@@ -54,8 +58,10 @@ export interface GroupEntry {
 
 export const TAB_HREF_PREFIX = 'mdview-tab:';
 export const TAB_REFRESH_HREF = `${TAB_HREF_PREFIX}refresh`;
-/** "Open…" at the end of the buffer and group bars: ask Neovim for the files of its cwd (render/filePicker). */
+/** "Open…" of the buffer bar and the explorer icon of the group bar: ask Neovim for the files of its cwd (render/filePicker). */
 export const FILES_HREF = `${TAB_HREF_PREFIX}files`;
+/** The case icon of the group bar: the file explorer in browser.case_dir. */
+export const CASE_FILES_HREF = `${TAB_HREF_PREFIX}files:case`;
 export const MAX_TABS = 100;
 export const MAX_BUFS = 200;
 export const MAX_TAB_NAME = 120;
@@ -285,7 +291,7 @@ function armed(button: Element): boolean {
   return false;
 }
 
-/** "Open…": the last entry of the buffer and group bars. */
+/** "Open…": the last entry of the buffer bar. */
 function openButton(doc: Document): HTMLButtonElement {
   const button = doc.createElement('button');
   button.type = 'button';
@@ -295,6 +301,62 @@ function openButton(doc: Document): HTMLButtonElement {
   button.title = "Open a file from Neovim's working directory";
   button.setAttribute('aria-haspopup', 'dialog');
   return button;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** A 24×24 line icon drawn in the text color, hidden from assistive technology. */
+function icon(doc: Document, paths: string[]): SVGSVGElement {
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  for (const d of paths) {
+    const path = doc.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+/** A briefcase: the case folder. */
+const CASE_ICON = [
+  'M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6',
+  'M3.5 6h17a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2V7a1 1 0 0 1 1-1Z',
+  'M2.5 12h19',
+];
+/** An open folder: the file explorer. */
+const FOLDER_ICON = [
+  'M3 19V6a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v2',
+  'M3 19l2.6-7.4A1 1 0 0 1 6.5 11H21a1 1 0 0 1 .95 1.3L19.6 18.6a2 2 0 0 1-1.9 1.4H4a1 1 0 0 1-1-1Z',
+];
+
+function iconButton(doc: Document, href: string, paths: string[], name: string): HTMLButtonElement {
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.className = 'mdview-tab-icon';
+  button.dataset.href = href;
+  button.title = name;
+  button.setAttribute('aria-label', name);
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.append(icon(doc, paths));
+  return button;
+}
+
+/**
+ * The fixed column at the start of the group bar: the case icon (with a case
+ * folder) above the file explorer icon.
+ */
+function groupTools(doc: Document, caseDir: string | false): HTMLElement {
+  const tools = doc.createElement('div');
+  tools.className = 'mdview-bar-tools';
+  if (caseDir) {
+    tools.append(
+      iconButton(doc, CASE_FILES_HREF, CASE_ICON, `Open a file from the case folder ${caseDir}`),
+    );
+  }
+  tools.append(iconButton(doc, FILES_HREF, FOLDER_ICON, 'Open a file (file explorer)'));
+  return tools;
 }
 
 /** Put `children` into bar `id`, keeping the keyboard focus on the same entry. */
@@ -366,14 +428,17 @@ export function applyBuffers(
 }
 
 /**
- * Show `groups` in the group bar (or remove it): per tab its number, which
- * switches to the tab, then its buffers. In the current tab the buffer in
- * front is current; in the others it is only marked as the one in front.
+ * Show `groups` in the group bar (or remove it): first the fixed column of
+ * the case icon (only with `caseDir`, the case folder's label) and the file
+ * explorer icon, then per tab its number, which switches to the tab, then its
+ * buffers. In the current tab the buffer in front is current; in the others it
+ * is only marked as the one in front.
  */
 export function applyGroups(
   groups: GroupEntry[] | false,
   onPick: (href: string) => void,
   doc: Document = document,
+  caseDir: string | false = false,
 ): void {
   if (groups === false || groups.length === 0) {
     remove(doc, 'mdview-groupbar');
@@ -407,5 +472,5 @@ export function applyGroups(
     }
     return box;
   });
-  fill(doc, nav, [...boxes, openButton(doc)]);
+  fill(doc, nav, [groupTools(doc, caseDir), ...boxes]);
 }

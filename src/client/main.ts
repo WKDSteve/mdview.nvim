@@ -868,7 +868,10 @@ async function boot() {
       applyTabs(msg.tabs, id => navigateTo(tabHref(id)));
     }
     if (msg.buffers !== undefined) applyBuffers(msg.buffers, href => navigateTo(href));
-    if (msg.groups !== undefined) applyGroups(msg.groups, href => navigateTo(href));
+    // Neovim sends `caseDir` with the lists: the case icon of the group bar.
+    if (msg.groups !== undefined) {
+      applyGroups(msg.groups, href => navigateTo(href), document, msg.caseDir ?? false);
+    }
     // The answer to "Open…" of those bars: a pick asks Neovim to open the file.
     if (msg.files !== undefined) showFiles(msg.files, href => navigateTo(href));
     if (msg.clickCursor !== undefined && container) {

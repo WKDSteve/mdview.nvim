@@ -22,6 +22,7 @@ describe("the tab bar", function()
       get_server = state.get_server,
       get_mode = vim.api.nvim_get_mode,
       tab_bar = bcfg.defaults.tab_bar,
+      group_bar = bcfg.defaults.group_bar,
     }
     sent, notes = {}, {}
     control.send = function(fields, room)
@@ -41,6 +42,8 @@ describe("the tab bar", function()
       return {}
     end
     bcfg.defaults.tab_bar = true
+    -- The tab bar alone: the group bar (on by default) would keep it running.
+    bcfg.defaults.group_bar = false
     home = vim.api.nvim_get_current_tabpage()
     bufs_before = {}
     for _, b in ipairs(vim.api.nvim_list_bufs()) do
@@ -52,6 +55,7 @@ describe("the tab bar", function()
     control.send, control.broadcast, state.get_server = saved.send, saved.broadcast, saved.get_server
     vim.api.nvim_get_mode = saved.get_mode
     bcfg.defaults.tab_bar = saved.tab_bar
+    bcfg.defaults.group_bar = saved.group_bar
     vim.api.nvim_set_current_tabpage(home)
     vim.cmd("silent! tabonly!")
     for _, b in ipairs(vim.api.nvim_list_bufs()) do

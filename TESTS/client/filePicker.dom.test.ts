@@ -1,20 +1,22 @@
 // @vitest-environment jsdom
 // tests/client/filePicker.dom.test.ts
 //
-// "Open…" of the buffer and group bars and the file dialog it opens
-// (render/filePicker.ts): what it accepts from Neovim, how the search narrows
-// the list, and what a pick sends back.
+// "Open…" of the buffer bar, the explorer and case icons of the group bar and
+// the file dialog they open (render/filePicker.ts): what it accepts from
+// Neovim, how the search narrows the list, what the folder field asks for and
+// what a pick sends back.
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   FILES_HREF,
   MAX_SHOWN,
+  dirHref,
   match,
   openHref,
   parseFiles,
   showFiles,
 } from '../../src/client/render/filePicker';
-import { applyBuffers, applyGroups } from '../../src/client/render/tabBar';
+import { CASE_FILES_HREF, applyBuffers, applyGroups } from '../../src/client/render/tabBar';
 import { parseControl } from '../../src/client/render/controlMessage';
 
 beforeAll(() => {
@@ -87,30 +89,64 @@ describe('the search', () => {
   });
 });
 
-describe('"Open…" in the bars', () => {
-  it('is the last entry of the buffer bar and of the group bar, and asks for the files', () => {
+const GROUP = [
+  {
+    id: 1,
+    nr: 1,
+    current: true,
+    buffers: [{ id: 1, name: 'a.md', md: true, modified: false, current: true }],
+  },
+];
+
+describe('"Open…" in the buffer bar', () => {
+  it('is its last entry, and asks for the files', () => {
     const picks: string[] = [];
     applyBuffers([{ id: 1, name: 'a.md', md: true, modified: false, current: true }], h =>
       picks.push(h),
     );
-    applyGroups(
-      [
-        {
-          id: 1,
-          nr: 1,
-          current: true,
-          buffers: [{ id: 1, name: 'a.md', md: true, modified: false, current: true }],
-        },
-      ],
-      h => picks.push(h),
-    );
-    for (const id of ['mdview-bufferbar', 'mdview-groupbar']) {
-      const last = document.getElementById(id)!.lastElementChild as HTMLButtonElement;
-      expect(last.textContent).toBe('Open…');
-      expect(last.getAttribute('aria-haspopup')).toBe('dialog');
-      last.click();
-    }
-    expect(picks).toEqual([FILES_HREF, FILES_HREF]);
+    const last = document.getElementById('mdview-bufferbar')!.lastElementChild as HTMLButtonElement;
+    expect(last.textContent).toBe('Open…');
+    expect(last.getAttribute('aria-haspopup')).toBe('dialog');
+    last.click();
+    expect(picks).toEqual([FILES_HREF]);
+  });
+});
+
+describe('the icons of the group bar', () => {
+  const icons = () => [
+    ...document.querySelectorAll<HTMLButtonElement>('#mdview-groupbar .mdview-bar-tools button'),
+  ];
+
+  it('start the bar with the file explorer, and no Open… at its end', () => {
+    const picks: string[] = [];
+    applyGroups(GROUP, h => picks.push(h));
+    const bar = document.getElementById('mdview-groupbar')!;
+    expect(bar.firstElementChild!.classList.contains('mdview-bar-tools')).toBe(true);
+    expect(bar.querySelector('.mdview-tab-open')).toBeNull();
+    expect(icons().map(b => b.getAttribute('aria-label'))).toEqual(['Open a file (file explorer)']);
+    expect(icons()[0].getAttribute('aria-haspopup')).toBe('dialog');
+    expect(icons()[0].querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
+    icons()[0].click();
+    expect(picks).toEqual([FILES_HREF]);
+  });
+
+  it('put the case icon above the explorer when Neovim names a case folder', () => {
+    const picks: string[] = [];
+    applyGroups(GROUP, h => picks.push(h), document, '~/Cases');
+    expect(icons().map(b => b.dataset.href)).toEqual([CASE_FILES_HREF, FILES_HREF]);
+    expect(icons()[0].getAttribute('aria-label')).toBe('Open a file from the case folder ~/Cases');
+    icons()[0].click();
+    expect(picks).toEqual([CASE_FILES_HREF]);
+    // Without one (the next list says false) the case icon goes again.
+    applyGroups(GROUP, () => {}, document, false);
+    expect(icons().map(b => b.dataset.href)).toEqual([FILES_HREF]);
+  });
+
+  it('take caseDir from the control message', () => {
+    expect(parseControl(JSON.stringify({ caseDir: '~/Cases' }))!.caseDir).toBe('~/Cases');
+    expect(parseControl(JSON.stringify({ caseDir: false }))!.caseDir).toBe(false);
+    expect(parseControl(JSON.stringify({ caseDir: '' }))!.caseDir).toBeUndefined();
+    expect(parseControl(JSON.stringify({ caseDir: 3 }))!.caseDir).toBeUndefined();
   });
 });
 
@@ -171,5 +207,43 @@ describe('the dialog', () => {
     );
     expect(dialog().querySelector('img')).toBeNull();
     expect(dialog().querySelector('b')).toBeNull();
+  });
+});
+
+describe('the folder field', () => {
+  const folder = () => dialog().querySelector<HTMLInputElement>('#mdview-filepicker-folder')!;
+
+  it('shows the folder listed, and asks Neovim for the one typed in', () => {
+    const onPick = vi.fn();
+    showFiles({ cwd: '~/notes', list: LIST, truncated: false }, onPick);
+    expect(folder().value).toBe('~/notes');
+    expect(document.querySelector(`label[for="${folder().id}"]`)!.textContent).toBe('Folder');
+    folder().value = ' ~/Cases/2026 a&b ';
+    folder().form!.requestSubmit();
+    expect(onPick).toHaveBeenCalledWith(dirHref('~/Cases/2026 a&b'));
+    expect(dirHref('~/Cases/2026 a&b')).toBe('mdview-tab:files:dir:~%2FCases%2F2026%20a%26b');
+    // The dialog stays open for the answer.
+    expect(dialog().open).toBe(true);
+  });
+
+  it('sends nothing for an empty folder', () => {
+    const onPick = vi.fn();
+    showFiles({ cwd: '~', list: LIST, truncated: false }, onPick);
+    folder().value = '  ';
+    folder().form!.requestSubmit();
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('starts over with the new list: its folder, no search', () => {
+    showFiles({ cwd: '~/notes', list: LIST, truncated: false }, () => {});
+    search('docs');
+    showFiles({ cwd: '~/Cases', list: ['x.md', 'y/z.md'], truncated: false }, () => {});
+    expect(folder().value).toBe('~/Cases');
+    expect(dialog().querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('');
+    expect(shown()).toEqual(['x.md', 'y/z.md']);
+    // The same folder again (a refresh) keeps what was typed.
+    search('y');
+    showFiles({ cwd: '~/Cases', list: ['x.md', 'y/z.md'], truncated: false }, () => {});
+    expect(shown()).toEqual(['y/z.md']);
   });
 });

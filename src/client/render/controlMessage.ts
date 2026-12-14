@@ -47,6 +47,8 @@ export interface ControlMessage {
   buffers?: BufEntry[] | false;
   /** The bar of Neovim tabs with their buffers, or `false` to remove it. */
   groups?: GroupEntry[] | false;
+  /** The case icon of the group bar: browser.case_dir as a label, or `false` for none. */
+  caseDir?: string | false;
   /** The files of Neovim's cwd, the answer to "Open…" (render/filePicker). */
   files?: FileList;
 }
@@ -56,6 +58,9 @@ export const MAX_NOTICE_LENGTH = 200;
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
+
+/** At most this many characters of the case folder's label. */
+const MAX_CASE_DIR = 1000;
 
 /** The control message in `json`, or null when it is not a JSON object. */
 export function parseControl(json: string): ControlMessage | null {
@@ -108,6 +113,10 @@ export function parseControl(json: string): ControlMessage | null {
   if (buffers !== undefined) msg.buffers = buffers;
   const groups = parseGroups(raw.groups);
   if (groups !== undefined) msg.groups = groups;
+  if (raw.caseDir === false) msg.caseDir = false;
+  else if (typeof raw.caseDir === 'string' && raw.caseDir !== '') {
+    msg.caseDir = raw.caseDir.slice(0, MAX_CASE_DIR);
+  }
   const files = parseFiles(raw.files);
   if (files !== undefined) msg.files = files;
   return msg;

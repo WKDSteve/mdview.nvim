@@ -26,11 +26,12 @@ local function ids(list)
 end
 
 describe("features and the release they need", function()
-  local version, click, msgs, notify
+  local version, click, group, msgs, notify
 
   before_each(function()
     version = config.defaults.install.version
     click = bcfg.defaults.click_sets_cursor
+    group = bcfg.defaults.group_bar
     msgs, notify = {}, vim.notify
     vim.notify = function(msg)
       msgs[#msgs + 1] = msg
@@ -41,6 +42,7 @@ describe("features and the release they need", function()
   after_each(function()
     config.defaults.install.version = version
     bcfg.defaults.click_sets_cursor = click
+    bcfg.defaults.group_bar = group
     vim.notify = notify
   end)
 
@@ -65,6 +67,8 @@ describe("features and the release they need", function()
   it("warns once at the start about what the configuration turns on", function()
     config.defaults.install.version = "v0.4.6"
     bcfg.defaults.click_sets_cursor = true
+    -- On by default, and newer than v0.4.6 too: one feature at a time here.
+    bcfg.defaults.group_bar = false
     features.warn_configured(sources("release", "release"))
     features.warn_configured(sources("release", "release"))
     assert.are.equal(1, #msgs)
