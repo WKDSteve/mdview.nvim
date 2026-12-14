@@ -258,7 +258,8 @@ end)()]],
     {
       on = "page",
       -- A drag measures where the buffers stand on screen: mid-glide, the one that moved still stands at its old place.
-      wait = "document.getAnimations().length === 0",
+      wait = "['#mdview-bufferbar', '#mdview-groupbar'].every(bar =>"
+        .. " (document.querySelector(bar)?.getAnimations({ subtree: true }).length ?? 0) === 0)",
       timeout = 5000,
       note = "the glide is over",
     },
