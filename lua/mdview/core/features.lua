@@ -141,6 +141,14 @@ M.list = {
       return browser.group_bar == true and type(browser.case_dir) == "string" and browser.case_dir ~= ""
     end,
   },
+  -- Nothing to warn about: an older relay does not say which tabs got a
+  -- control, and adapter/control sends again what was sent while a tab opened.
+  {
+    id = "control_answer",
+    label = "a control sent while a tab opens reaches it once (the relay says which tabs got it)",
+    since = "v0.4.16",
+    relay = true,
+  },
   {
     id = "nvim_theme",
     label = "a Neovim colorscheme as preview theme",

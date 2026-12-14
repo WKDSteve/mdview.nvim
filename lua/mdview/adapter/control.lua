@@ -36,13 +36,26 @@ end
 
 -- A tab that was just opened is not connected yet, and the relay does not keep
 -- controls for later. What is sent in that window is kept and sent again, in
--- order, once the relay reports the tab. The tab may have been connected for a
--- while before the relay is asked, and got all of it already: that is fine for
--- a control that sets something (sent again, it sets the same) or that comes
--- with the ones before it (`sourceView = "toggle"` after `true`), but a bar
--- list from before a buffer changed would replace the current one for a
--- moment. A field that is the whole state of something (WHOLE) is therefore
--- sent again only in the last control that has it.
+-- order, for the tabs that missed it.
+--
+-- The relay numbers the tabs as they join and answers each POST /control with
+-- the numbers of the tabs that got it. Before the tab is opened Neovim asks
+-- for the number of the room's newest tab (`after`): a tab with a higher one
+-- is the new tab, a lower one a tab that was there already (a second tab in
+-- the same room). Once a new tab is there, the controls that reached none are
+-- sent again, to the new tabs only (`after`), so the old tab does not get one
+-- twice. A control the new tab got live is not sent again: twice,
+-- `sourceView = "toggle"` undoes itself, and sent again while the page
+-- reloads it is lost, the page boots in the other view.
+--
+-- A relay before v0.4.16 says neither (features.lua, `control_answer`); then
+-- every kept control is sent again once the relay reports a tab for the room,
+-- as before. Sent again, a control that sets something sets the same, one that
+-- comes with the ones before it (`sourceView = "toggle"` after `true`) too;
+-- but a bar list from before a buffer changed would replace the current one
+-- for a moment. A field that is the whole state of something (WHOLE) is
+-- therefore sent again only in the last control that has it, kept for the new
+-- tab or not.
 M.AWAIT_POLL_MS = 300
 M.AWAIT_LIMIT_MS = 20000
 local KEPT = 50
@@ -50,8 +63,18 @@ local KEPT = 50
 --- The fields whose latest value says all: the lists of the bars (core/tab_bar).
 local WHOLE = { tabs = true, buffers = true, groups = true, caseDir = true }
 
----@alias mdview.control.Kept { json: string, fields: table }
----@alias mdview.control.Awaiting { sent: mdview.control.Kept[], till: integer, polling: boolean }
+---@class mdview.control.Kept
+---@field json string
+---@field fields table
+---@field answered boolean # the relay answered the POST (or it failed, or was dropped)
+---@field tabs integer[]|nil # the tabs that got it; nil: the relay did not say
+---@field dropped boolean|nil # a newer control replaced it before it was sent
+
+---@class mdview.control.Awaiting
+---@field sent mdview.control.Kept[]
+---@field till integer
+---@field polling boolean
+---@field after integer|false|nil # the newest tab of the room before; nil: not known yet; false: the relay does not say
 
 ---@type table<string, mdview.control.Awaiting>
 local awaiting = {}
@@ -60,11 +83,13 @@ local function now()
   return (vim.uv or vim.loop).now()
 end
 
---- The controls of `sent` to send again: each WHOLE field only in the last one
---- that has it; a control left with nothing is not sent.
+--- The controls of `sent` to send again, those `include` takes: each WHOLE
+--- field only in the last control of all that has it; a control left with
+--- nothing is not sent.
 ---@param sent mdview.control.Kept[]
+---@param include fun(kept: mdview.control.Kept): boolean
 ---@return string[]
-local function replay(sent)
+local function replay(sent, include)
   local last = {}
   for i, kept in ipairs(sent) do
     for name in pairs(kept.fields) do
@@ -75,26 +100,74 @@ local function replay(sent)
   end
   local out = {}
   for i, kept in ipairs(sent) do
-    local rest, dropped = {}, false
-    for name, value in pairs(kept.fields) do
-      if WHOLE[name] and last[name] ~= i then
-        dropped = true
-      else
-        rest[name] = value
+    if include(kept) then
+      local rest, dropped = {}, false
+      for name, value in pairs(kept.fields) do
+        if WHOLE[name] and last[name] ~= i then
+          dropped = true
+        else
+          rest[name] = value
+        end
       end
-    end
-    if not dropped then
-      out[#out + 1] = kept.json
-    elseif next(rest) ~= nil then
-      -- The callers' own tables, not decoded JSON (that would turn an empty
-      -- list into {}).
-      local ok, json = pcall(vim.json.encode, rest)
-      if ok and type(json) == "string" then
-        out[#out + 1] = json
+      if not dropped then
+        out[#out + 1] = kept.json
+      elseif next(rest) ~= nil then
+        -- The callers' own tables, not decoded JSON (that would turn an empty
+        -- list into {}).
+        local ok, json = pcall(vim.json.encode, rest)
+        if ok and type(json) == "string" then
+          out[#out + 1] = json
+        end
       end
     end
   end
   return out
+end
+
+---@param kept mdview.control.Kept
+---@param after integer
+---@return boolean # a tab that joined after `after` got it
+local function reached_new(kept, after)
+  for _, seq in ipairs(kept.tabs or {}) do
+    if seq > after then
+      return true
+    end
+  end
+  return false
+end
+
+--- What to do now, given what the relay reports: nil to ask again later, else
+--- the controls to send again and the `after` to send them with.
+---@param room string
+---@param entry mdview.control.Awaiting
+---@param rooms string[]|nil
+---@param seqs table<string, integer>|nil
+---@return string[]|nil jsons
+---@return integer|nil after
+local function decide(room, entry, rooms, seqs)
+  for _, kept in ipairs(entry.sent) do
+    if not kept.answered then
+      return nil
+    end
+  end
+  local after = entry.after
+  if after == nil then
+    return nil
+  end
+  if after == false or seqs == nil then
+    if not (rooms and vim.tbl_contains(rooms, room)) then
+      return nil
+    end
+    return replay(entry.sent, function(kept)
+      return not kept.dropped
+    end)
+  end
+  if (seqs[room] or 0) <= after then
+    return nil
+  end
+  return replay(entry.sent, function(kept)
+    return not kept.dropped and not reached_new(kept, after)
+  end), after
 end
 
 ---@param room string
@@ -108,44 +181,63 @@ local function poll(room, entry)
       awaiting[room] = nil
       return
     end
-    ws_client.tab_rooms(function(rooms)
+    ws_client.tab_status(function(rooms, seqs)
       if awaiting[room] ~= entry then
         return
       end
-      if rooms and vim.tbl_contains(rooms, room) then
-        awaiting[room] = nil
-        for _, json in ipairs(replay(entry.sent)) do
-          ws_client.send_control(room, json)
-        end
-      else
+      local jsons, after = decide(room, entry, rooms, seqs)
+      if not jsons then
         poll(room, entry)
+        return
+      end
+      awaiting[room] = nil
+      for _, json in ipairs(jsons) do
+        ws_client.send_control(room, json, after and { after = after } or nil)
       end
     end)
   end, M.AWAIT_POLL_MS)
 end
 
---- A browser tab for `room` is being opened.
+--- A browser tab for `room` is being opened. Call it before the tab is: the
+--- relay is asked for the room's newest tab so far.
 ---@param room string|nil
 ---@return nil
 function M.await_tab(room)
-  if type(room) == "string" and room ~= "" then
-    awaiting[room] = { sent = {}, till = now() + M.AWAIT_LIMIT_MS, polling = false }
+  if type(room) ~= "string" or room == "" then
+    return
   end
+  local entry = { sent = {}, till = now() + M.AWAIT_LIMIT_MS, polling = false }
+  awaiting[room] = entry
+  ws_client.tab_status(function(_, seqs)
+    if awaiting[room] == entry and entry.after == nil then
+      entry.after = seqs and (seqs[room] or 0) or false
+    end
+  end)
 end
 
 ---@param room string
 ---@param json string # `fields`, encoded
 ---@param fields table
 local function deliver(room, json, fields)
-  ws_client.send_control(room, json)
   local entry = awaiting[room]
   if not entry then
+    ws_client.send_control(room, json)
     return
   end
-  entry.sent[#entry.sent + 1] = { json = json, fields = fields }
+  ---@type mdview.control.Kept
+  local kept = { json = json, fields = fields, answered = false }
+  entry.sent[#entry.sent + 1] = kept
   if #entry.sent > KEPT then
     table.remove(entry.sent, 1)
   end
+  ws_client.send_control(room, json, {
+    on_answer = function(tabs)
+      kept.answered, kept.tabs = true, tabs
+    end,
+    on_drop = function()
+      kept.answered, kept.dropped = true, true
+    end,
+  })
   if not entry.polling then
     entry.polling = true
     poll(room, entry)

@@ -178,6 +178,24 @@ describe('view switch', () => {
     expect(view.isSource()).toBe(true);
   });
 
+  // Why Neovim sends a control again only to a tab that missed it
+  // (lua/mdview/adapter/control.lua): a "toggle" that arrives twice undoes
+  // itself, and the page loaded again boots in the view it remembered.
+  it('undoes a toggle that arrives twice, also for the page loaded again', () => {
+    const { view, storage } = install();
+    const apply = (json: string) => {
+      const msg = parseControl(json);
+      if (msg?.sourceView === 'toggle') view.toggle();
+      else if (msg?.sourceView !== undefined) view.set(msg.sourceView);
+    };
+    apply('{"sourceView":"toggle"}');
+    expect(view.isSource()).toBe(true);
+    expect(readViewState('t', 'k', storage).source).toBe(true);
+    apply('{"sourceView":"toggle"}');
+    expect(view.isSource()).toBe(false);
+    expect(readViewState('t', 'k', storage).source).toBe(false);
+  });
+
   it('is reachable from Neovim', () => {
     expect(parseControl('{"sourceView":true}')?.sourceView).toBe(true);
     expect(parseControl('{"sourceView":"toggle"}')?.sourceView).toBe('toggle');

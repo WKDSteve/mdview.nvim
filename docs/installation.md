@@ -69,6 +69,7 @@ setup.
 | moving a buffer in the buffer and group bars | v0.4.14 | nothing: a buffer cannot be dragged |
 | a buffer moved in the group bar moves in the tabline order (vim.t.bufs) of its tab | v0.4.16 | a warning with a tabline order; a buffer moved in another tab's group moves in the current tab's tabline order |
 | the explorer and case icons of the group bar (another folder, browser.case_dir) | v0.4.15 | a warning with `browser.case_dir` set; the group bar ends in Open… of the cwd |
+| a control sent while a tab opens reaches it once (the relay says which tabs got it) | v0.4.16 | nothing: what was sent while the tab opened is sent again; now and then a toggle sent then (`:MDView source toggle`) is undone |
 | a Neovim colorscheme as preview theme | v0.4.9 | a warning with `browser.theme = "nvim…"`; the GitHub style |
 | :MDView overlay magnifier (focus zoom) | v0.4.9 | a warning; nothing is enlarged |
 | reusing the tab of an ended session | v0.4.8 | nothing: a new tab opens |

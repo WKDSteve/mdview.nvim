@@ -60,6 +60,7 @@ describe("a preview tab of its own for a link", function()
       doc = ws.send_doc,
       control = ws.send_control,
       tabs = ws.tab_rooms,
+      status = ws.tab_status,
       open = browser.open,
       server = state.get_server(),
       key = state.get_preview_key(),
@@ -78,6 +79,10 @@ describe("a preview tab of its own for a link", function()
     ws.tab_rooms = function(cb)
       cb(tabs)
     end
+    -- adapter/control asks it for a tab that opens; a relay that does not say the tabs' numbers.
+    ws.tab_status = function(cb)
+      cb(tabs, nil)
+    end
     browser.open = function(url)
       opened[#opened + 1] = url
       return true
@@ -93,6 +98,7 @@ describe("a preview tab of its own for a link", function()
 
   after_each(function()
     ws.send_content, ws.send_doc, ws.send_control, ws.tab_rooms = orig.content, orig.doc, orig.control, orig.tabs
+    ws.tab_status = orig.status
     browser.open = orig.open
     state.set_server(orig.server)
     state.set_preview_key(orig.key)

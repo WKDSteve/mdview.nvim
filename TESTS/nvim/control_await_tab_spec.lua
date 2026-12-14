@@ -1,6 +1,7 @@
 ---@module 'tests.nvim.control_await_tab_spec'
 -- A control sent while a freshly opened tab is not connected yet reaches it once
--- it is: the relay keeps no controls.
+-- it is: the relay keeps no controls. The first part is a relay before v0.4.16,
+-- which does not say which tabs got a control; the second one says it.
 
 ---@diagnostic disable: undefined-global, duplicate-set-field
 
@@ -8,18 +9,23 @@ local control = require("mdview.adapter.control")
 local ws = require("mdview.adapter.ws_client")
 local state = require("mdview.core.state")
 
-describe("control and a tab that is still connecting", function()
+describe("control and a tab that is still connecting (a relay that does not answer)", function()
   local saved, sent, rooms, asked
 
   before_each(function()
-    saved = { ws.send_control, ws.tab_rooms, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS }
+    saved = { ws.send_control, ws.tab_status, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS }
     sent, rooms, asked = {}, {}, 0
-    ws.send_control = function(room, json)
+    ws.send_control = function(room, json, opts)
       sent[#sent + 1] = room .. " " .. json
+      if opts and opts.on_answer then
+        vim.schedule(function()
+          opts.on_answer(nil)
+        end)
+      end
     end
-    ws.tab_rooms = function(cb)
+    ws.tab_status = function(cb)
       asked = asked + 1
-      cb(rooms)
+      cb(rooms, nil)
     end
     state.get_server = function()
       return {}
@@ -29,7 +35,7 @@ describe("control and a tab that is still connecting", function()
   end)
   after_each(function()
     control.reset()
-    ws.send_control, ws.tab_rooms, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS = unpack(saved)
+    ws.send_control, ws.tab_status, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS = unpack(saved)
   end)
 
   local function wait(ms, done)
@@ -103,11 +109,11 @@ describe("control and a tab that is still connecting", function()
     assert.are.equal("/a.md " .. vim.json.encode({ selection = fields.selection }), sent[3])
   end)
 
-  it("asks the relay only when something was sent, and only for an opened tab", function()
+  it("polls the relay only when something was sent, and only for an opened tab", function()
     control.await_tab("/a.md")
     control.send({ zoom = 2 }, "/b.md")
     wait(40)
-    assert.are.equal(0, asked)
+    assert.are.equal(1, asked, "once, for the newest tab before")
     assert.are.equal(1, #sent)
   end)
 
@@ -120,5 +126,201 @@ describe("control and a tab that is still connecting", function()
     wait(40)
     assert.are.equal(so_far, asked)
     assert.are.equal(1, #sent)
+  end)
+end)
+
+-- A relay from v0.4.16 on numbers the tabs as they join and answers which ones
+-- got a control.
+describe("control and a tab that is still connecting (a relay that answers)", function()
+  local saved, tabs, seq, received, posts
+
+  --- A tab joins room `room`; returns its number.
+  local function join(room)
+    seq = seq + 1
+    tabs[#tabs + 1] = { room = room, seq = seq }
+    received[seq] = {}
+    return seq
+  end
+
+  before_each(function()
+    saved = { ws.send_control, ws.tab_status, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS }
+    tabs, seq, received, posts = {}, 0, {}, {}
+    ws.send_control = function(room, json, opts)
+      local after = opts and opts.after or 0
+      posts[#posts + 1] = { room = room, json = json, after = opts and opts.after }
+      local reached = {}
+      for _, tab in ipairs(tabs) do
+        if tab.room == room and tab.seq > after then
+          table.insert(received[tab.seq], json)
+          reached[#reached + 1] = tab.seq
+        end
+      end
+      if opts and opts.on_answer then
+        vim.schedule(function()
+          opts.on_answer(reached)
+        end)
+      end
+    end
+    ws.tab_status = function(cb)
+      local rooms, seqs = {}, {}
+      for _, tab in ipairs(tabs) do
+        if not seqs[tab.room] then
+          rooms[#rooms + 1] = tab.room
+        end
+        seqs[tab.room] = math.max(seqs[tab.room] or 0, tab.seq)
+      end
+      cb(rooms, seqs)
+    end
+    state.get_server = function()
+      return {}
+    end
+    control.AWAIT_POLL_MS = 5
+    control.reset()
+  end)
+  after_each(function()
+    control.reset()
+    ws.send_control, ws.tab_status, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS = unpack(saved)
+  end)
+
+  local function wait(ms, done)
+    vim.wait(ms, done or function()
+      return false
+    end, 2)
+  end
+
+  local function decoded(list)
+    return vim.tbl_map(vim.json.decode, list)
+  end
+
+  it("sends again, in order, what reached no tab, once the tab is there", function()
+    control.await_tab("/a.md")
+    control.send({ sourceView = true }, "/a.md")
+    control.send({ sourceView = "toggle" }, "/a.md")
+    wait(40)
+    assert.are.equal(2, #posts, "nothing again while the tab is not there")
+    local tab = join("/a.md")
+    wait(1000, function()
+      return #received[tab] == 2
+    end)
+    wait(40)
+    assert.are.same({ { sourceView = true }, { sourceView = "toggle" } }, decoded(received[tab]))
+    assert.are.equal(0, posts[3].after)
+  end)
+
+  -- The source-view-page sheet: the tab joined before the controls were sent
+  -- and got them live; sent again, "toggle" undid itself (or was lost in the
+  -- reload of the page) and the page booted in the other view.
+  it("does not send again what the new tab got live", function()
+    control.await_tab("/a.md")
+    local tab = join("/a.md")
+    control.send({ sourceView = true }, "/a.md")
+    control.send({ sourceView = "toggle" }, "/a.md")
+    wait(80)
+    assert.are.same({ { sourceView = true }, { sourceView = "toggle" } }, decoded(received[tab]))
+    assert.are.equal(2, #posts)
+  end)
+
+  -- A second tab in the same room: the first one got everything live and must
+  -- not get it twice; the new one gets what it missed.
+  it("sends again only to the new tab when the room has an older one", function()
+    local old = join("/a.md")
+    control.await_tab("/a.md")
+    control.send({ sourceView = "toggle" }, "/a.md")
+    control.send({ zoom = 1.5 }, "/a.md")
+    wait(40)
+    assert.are.equal(2, #posts, "the old tab is no sign of the new one")
+    local new = join("/a.md")
+    control.send({ zoom = 2 }, "/a.md")
+    wait(1000, function()
+      return #received[new] == 3
+    end)
+    wait(40)
+    assert.are.same({ { sourceView = "toggle" }, { zoom = 1.5 }, { zoom = 2 } }, decoded(received[old]))
+    assert.are.same({ { zoom = 2 }, { sourceView = "toggle" }, { zoom = 1.5 } }, decoded(received[new]))
+    assert.are.equal(old, posts[4].after)
+  end)
+
+  it("leaves out an older bar list the new tab has a newer one of", function()
+    control.await_tab("/a.md")
+    control.send({ buffers = { { id = 1 } }, notice = "a.md closed" }, "/a.md")
+    local tab = join("/a.md")
+    control.send({ buffers = { { id = 2 } } }, "/a.md")
+    wait(1000, function()
+      return #received[tab] == 2
+    end)
+    wait(40)
+    assert.are.same({ { buffers = { { id = 2 } } }, { notice = "a.md closed" } }, decoded(received[tab]))
+  end)
+
+  it("does not send again a control a newer one replaced before it was sent", function()
+    local real = ws.send_control
+    ws.send_control = function(room, json, opts)
+      if json:find("selection", 1, true) and opts and opts.on_drop and not json:find("2", 1, true) then
+        posts[#posts + 1] = { room = room, json = json, dropped = true }
+        vim.schedule(opts.on_drop)
+        return
+      end
+      real(room, json, opts)
+    end
+    control.await_tab("/a.md")
+    control.send({ selection = { lines = { 1 } } }, "/a.md")
+    control.send({ selection = { lines = { 2 } } }, "/a.md")
+    local tab = join("/a.md")
+    wait(1000, function()
+      return #received[tab] == 1
+    end)
+    wait(40)
+    assert.are.same({ { selection = { lines = { 2 } } } }, decoded(received[tab]))
+  end)
+end)
+
+describe("the relay's answers about tabs", function()
+  it("reads which tabs got a control", function()
+    assert.are.same({ 1, 4 }, ws.parse_control_answer({ '{"tabs":[1,"x",4]}' }))
+    assert.are.same({}, ws.parse_control_answer({ '{"tabs":[]}' }))
+    assert.is_nil(ws.parse_control_answer(nil), "a relay before v0.4.16: 204, no body")
+    assert.is_nil(ws.parse_control_answer({ "payload too large" }))
+  end)
+
+  it("reads the newest tab of each room", function()
+    local body = '{"protocol":1,"tabs":["/a.md"],"tabSeq":{"/a.md":3,"/b.md":"x"}}'
+    assert.are.same({ ["/a.md"] = 3 }, ws.parse_tab_seqs(body))
+    assert.are.same({}, ws.parse_tab_seqs('{"tabs":[],"tabSeq":{}}'))
+    assert.is_nil(ws.parse_tab_seqs('{"protocol":1,"tabs":[]}'), "a relay before v0.4.16")
+    assert.is_nil(ws.parse_tab_seqs(nil))
+  end)
+
+  it("posts after= and hands the answer on", function()
+    local relay_http = require("mdview.adapter.relay_http")
+    local real = relay_http.post_async
+    local urls, answers = {}, {}
+    relay_http.post_async = function(url, _, _, cb)
+      urls[#urls + 1] = url
+      vim.schedule(function()
+        cb(#urls == 1 and 0 or 7, #urls == 1 and { '{"tabs":[2]}' } or nil, nil)
+      end)
+    end
+    local ok, err = pcall(function()
+      ws.send_control("/x.md", '{"zoom":1}', {
+        after = 1,
+        on_answer = function(tabs)
+          answers[#answers + 1] = tabs
+        end,
+      })
+      ws.send_control("/x.md", '{"zoom":2}', {
+        on_answer = function(tabs)
+          answers[#answers + 1] = tabs
+        end,
+      })
+      vim.wait(1000, function()
+        return #answers == 2
+      end, 2)
+    end)
+    relay_http.post_async = real
+    ws.reset_lanes()
+    assert(ok, err)
+    assert.is_truthy(urls[1]:find("&after=1", 1, true), urls[1])
+    assert.is_falsy(urls[2]:find("after=", 1, true), urls[2])
+    assert.are.same({ { 2 }, {} }, answers, "a failed POST reached no tab")
   end)
 end)

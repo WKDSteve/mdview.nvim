@@ -741,19 +741,63 @@ local function control_merge_key(json)
   return nil
 end
 
+--- Decode the answer of POST /control: the join numbers of the tabs that got
+--- the control. nil when the body is no such answer (a relay before v0.4.16
+--- answers 204 without one, a refused body is a line of text).
+---@param lines string[]|nil
+---@return integer[]|nil
+function M.parse_control_answer(lines)
+  local body = table.concat(lines or {}, "\n")
+  if body == "" then
+    return nil
+  end
+  local ok, answer = pcall(vim.json.decode, body)
+  if not ok or type(answer) ~= "table" or type(answer.tabs) ~= "table" then
+    return nil
+  end
+  local tabs = {}
+  for _, seq in ipairs(answer.tabs) do
+    if type(seq) == "number" then
+      tabs[#tabs + 1] = seq
+    end
+  end
+  return tabs
+end
+
+---@class mdview.ws_client.ControlOpts
+---@field after integer|nil # only the tabs that joined after this join number get it (see tab_status)
+---@field on_answer fun(tabs: integer[]|nil)|nil # the tabs that got it; {} when the POST failed, nil when the relay did not say
+---@field on_drop fun()|nil # a newer control replaced it before it was sent
+
 -- Public: push a live preview-control update (a small JSON string, e.g.
 -- '{"cursor":"caret"}' or '{"zoom":1.2}') to `key`'s room, so runtime commands
 -- change the open tab without a reload. Fire-and-forget — a control update is a
 -- transient signal; if one is lost the next command (or a reopen with the URL
--- params) corrects it.
+-- params) corrects it. `opts` is for adapter/control, which sends a control
+-- again for a tab that missed it.
 ---@param key string # room key the tab watches
 ---@param json string # a small JSON control object
+---@param opts mdview.ws_client.ControlOpts|nil
 ---@return nil
-function M.send_control(key, json)
+function M.send_control(key, json, opts)
   if type(key) ~= "string" or key == "" or type(json) ~= "string" or json == "" then
     return
   end
-  lane_post(lane_name("control", key), { url = control_url_for(key), body = json, merge_key = control_merge_key(json) })
+  opts = opts or {}
+  local url = control_url_for(key)
+  if type(opts.after) == "number" then
+    url = url .. "&after=" .. ("%d"):format(opts.after)
+  end
+  local on_answer = opts.on_answer
+  lane_post(lane_name("control", key), {
+    url = url,
+    body = json,
+    merge_key = control_merge_key(json),
+    on_drop = opts.on_drop,
+    cb = on_answer and function(code, stdout_lines)
+      on_answer(code == 0 and M.parse_control_answer(stdout_lines) or {})
+    end,
+  })
 end
 
 --- Public: push the buffer's own fenced-code highlighting to `key`'s room, so
@@ -927,15 +971,53 @@ end
 ---@param cb fun(rooms: string[]|nil)
 ---@return nil
 function M.tab_rooms(cb)
+  M.tab_status(function(rooms)
+    cb(rooms)
+  end)
+end
+
+--- Decode the `tabSeq` map of a relay status answer (GET /attach): the join
+--- number of the newest tab of each room. nil when the body has none (a relay
+--- before v0.4.16).
+---@param body string|nil
+---@return table<string, integer>|nil
+function M.parse_tab_seqs(body)
+  if type(body) ~= "string" or body == "" then
+    return nil
+  end
+  local ok, st = pcall(vim.json.decode, body)
+  if not ok or type(st) ~= "table" or type(st.tabSeq) ~= "table" then
+    return nil
+  end
+  local seqs = {}
+  for room, seq in pairs(st.tabSeq) do
+    if type(room) == "string" and type(seq) == "number" then
+      seqs[room] = seq
+    end
+  end
+  return seqs
+end
+
+-- Public: tab_rooms, and the join number of each room's newest tab
+-- (parse_tab_seqs), from one GET /attach. `cb(nil, nil)` when the relay gave no
+-- usable answer; `seqs` is nil also when the relay is older.
+---@param cb fun(rooms: string[]|nil, seqs: table<string, integer>|nil)
+---@return nil
+function M.tab_status(cb)
   local token = require("mdview.core.state").get_token()
   if type(token) ~= "string" or token == "" then
-    cb(nil)
+    cb(nil, nil)
     return
   end
   local port = vim.g.mdview_server_port or DEFAULT_PORT
   local url = relay_url.base(port) .. "/attach?token=" .. vim.uri_encode(token)
   require("mdview.adapter.relay_http").get_async(url, 2000, function(code, lines)
-    cb(code == 0 and M.parse_tab_rooms(table.concat(lines or {}, "\n")) or nil)
+    if code ~= 0 then
+      cb(nil, nil)
+      return
+    end
+    local body = table.concat(lines or {}, "\n")
+    cb(M.parse_tab_rooms(body), M.parse_tab_seqs(body))
   end)
 end
 
