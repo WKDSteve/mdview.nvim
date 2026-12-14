@@ -38,7 +38,11 @@ describe("control and a tab that is still connecting", function()
     end, 2)
   end
 
-  it("sends the commands again, in order, once the relay reports the tab", function()
+  local function decoded(i)
+    return vim.json.decode(sent[i]:match("^%S+ (.*)$"))
+  end
+
+  it("sends the commands again, as one, once the relay reports the tab", function()
     control.await_tab("/a.md")
     control.send({ editBlocks = true }, "/a.md")
     control.send({ zoom = 1.5 }, "/a.md")
@@ -47,11 +51,42 @@ describe("control and a tab that is still connecting", function()
     assert.are.equal(2, #sent, "nothing again while the tab is not there")
     rooms = { "/a.md" }
     wait(1000, function()
-      return #sent == 4
+      return #sent == 3
     end)
     wait(40)
-    assert.are.same({ sent[1], sent[2] }, { sent[3], sent[4] })
-    assert.are.equal(4, #sent)
+    assert.are.equal(3, #sent)
+    assert.are.same({ editBlocks = true, zoom = 1.5 }, decoded(3))
+  end)
+
+  -- The bars-page sheet: the tab was connected before the relay was asked and
+  -- had the newest list already; the lists from before must not come after it.
+  it("sends the last value of each field again, never an older one after it", function()
+    control.await_tab("/a.md")
+    control.send({ buffers = false, groups = { { id = 1 } } }, "/a.md")
+    control.send({ buffers = { { id = 3, modified = false } } }, "/a.md")
+    control.send({ notice = "a.md closed" }, "/a.md")
+    control.send({ buffers = { { id = 3, modified = true } } }, "/a.md")
+    rooms = { "/a.md" }
+    wait(1000, function()
+      return #sent == 5
+    end)
+    wait(40)
+    assert.are.equal(5, #sent)
+    assert.are.same({
+      buffers = { { id = 3, modified = true } },
+      groups = { { id = 1 } },
+      notice = "a.md closed",
+    }, decoded(5))
+  end)
+
+  it("keeps an empty list a list when it sends it again", function()
+    control.await_tab("/a.md")
+    control.send({ buffers = {} }, "/a.md")
+    rooms = { "/a.md" }
+    wait(1000, function()
+      return #sent == 2
+    end)
+    assert.are.equal(sent[1], sent[2])
   end)
 
   it("asks the relay only when something was sent, and only for an opened tab", function()

@@ -36,12 +36,17 @@ end
 
 -- A tab that was just opened is not connected yet, and the relay does not keep
 -- controls for later. What is sent in that window is kept and sent again once
--- the relay reports the tab.
+-- the relay reports the tab: as one control with the last value of each field.
+-- The tab may have been connected for a while before the relay is asked, and
+-- got all of it already; replaying each control on its own would take it back
+-- through every older state (a bar list from before a buffer changed) after
+-- the newest one.
 M.AWAIT_POLL_MS = 300
 M.AWAIT_LIMIT_MS = 20000
-local KEPT = 50
 
----@type table<string, { sent: string[], till: integer, polling: boolean }>
+---@alias mdview.control.Awaiting { fields: table|nil, till: integer, polling: boolean }
+
+---@type table<string, mdview.control.Awaiting>
 local awaiting = {}
 
 local function now()
@@ -49,7 +54,7 @@ local function now()
 end
 
 ---@param room string
----@param entry { sent: string[], till: integer, polling: boolean }
+---@param entry mdview.control.Awaiting
 local function poll(room, entry)
   vim.defer_fn(function()
     if awaiting[room] ~= entry then
@@ -65,7 +70,8 @@ local function poll(room, entry)
       end
       if rooms and vim.tbl_contains(rooms, room) then
         awaiting[room] = nil
-        for _, json in ipairs(entry.sent) do
+        local ok, json = pcall(vim.json.encode, entry.fields)
+        if ok and type(json) == "string" then
           ws_client.send_control(room, json)
         end
       else
@@ -80,22 +86,22 @@ end
 ---@return nil
 function M.await_tab(room)
   if type(room) == "string" and room ~= "" then
-    awaiting[room] = { sent = {}, till = now() + M.AWAIT_LIMIT_MS, polling = false }
+    awaiting[room] = { fields = nil, till = now() + M.AWAIT_LIMIT_MS, polling = false }
   end
 end
 
 ---@param room string
----@param json string
-local function deliver(room, json)
+---@param json string # `fields`, encoded
+---@param fields table
+local function deliver(room, json, fields)
   ws_client.send_control(room, json)
   local entry = awaiting[room]
   if not entry then
     return
   end
-  entry.sent[#entry.sent + 1] = json
-  if #entry.sent > KEPT then
-    table.remove(entry.sent, 1)
-  end
+  -- A later value of a field replaces the earlier one; the tables are the
+  -- callers' own, not decoded JSON (that would turn an empty list into {}).
+  entry.fields = vim.tbl_extend("force", entry.fields or {}, fields)
   if not entry.polling then
     entry.polling = true
     poll(room, entry)
@@ -128,11 +134,11 @@ function M.send(fields, room)
   if not ok or type(json) ~= "string" then
     return false
   end
-  deliver(key, json)
+  deliver(key, json, fields)
   if not (type(room) == "string" and room ~= "") and for_side_tabs(fields) then
     for _, side in ipairs(require("mdview.core.side_tabs").rooms()) do
       if side ~= key then
-        deliver(side, json)
+        deliver(side, json, fields)
       end
     end
   end
@@ -140,7 +146,7 @@ function M.send(fields, room)
   -- display language belongs to one room and is not repeated.
   if fields.displayLang == nil then
     for _, follower in ipairs(require("mdview.core.lang_rooms").followers(key)) do
-      deliver(follower, json)
+      deliver(follower, json, fields)
     end
   end
   return true
