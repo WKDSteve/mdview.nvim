@@ -155,6 +155,9 @@ function M.request(room, arg)
     return
   end
   local dir, label
+  -- A typed-in folder is taken from the folder shown; the case folder from
+  -- the cwd, so the icon always opens the same one.
+  local base = offered[room] and offered[room].cwd or vim.fn.getcwd()
   if arg == "files:case" then
     dir = M.case_dir()
     if not dir then
@@ -162,6 +165,7 @@ function M.request(room, arg)
       return
     end
     label = dir
+    base = vim.fn.getcwd()
   elseif arg:sub(1, 10) == "files:dir:" then
     dir = M.decode(arg:sub(11))
     if not dir then
@@ -172,7 +176,6 @@ function M.request(room, arg)
   else
     return
   end
-  local base = offered[room] and offered[room].cwd or vim.fn.getcwd()
   local path, why = M.folder(dir, base)
   if not path then
     tell("Not listed: " .. label .. ": " .. why)

@@ -226,6 +226,15 @@ describe("Open… of the bars", function()
     assert.are.same({ "a.md" }, sent[1] and sent[1].files.list)
   end)
 
+  it("takes a relative case folder from the cwd, whatever was shown before", function()
+    write("Cases/a.md")
+    write("sub/Cases/wrong.md")
+    bcfg.defaults.case_dir = "Cases"
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:dir:sub")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:case")
+    assert.are.same({ "a.md" }, sent[2].files.list)
+  end)
+
   it("without a case folder, or one that is gone, lists nothing and says so", function()
     bcfg.defaults.case_dir = nil
     tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:case")
