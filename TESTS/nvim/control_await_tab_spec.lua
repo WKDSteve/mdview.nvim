@@ -90,6 +90,19 @@ describe("control and a tab that is still connecting", function()
     assert.are.same({ buffers = { { id = 3, modified = true } } }, decoded(7))
   end)
 
+  it("keeps an empty list of the callers' table when it leaves an older bar list out", function()
+    control.await_tab("/a.md")
+    local fields = { buffers = { { id = 1 } }, selection = { lines = {} } }
+    control.send(fields, "/a.md")
+    control.send({ buffers = { { id = 2 } } }, "/a.md")
+    rooms = { "/a.md" }
+    wait(1000, function()
+      return #sent == 4
+    end)
+    wait(40)
+    assert.are.equal("/a.md " .. vim.json.encode({ selection = fields.selection }), sent[3])
+  end)
+
   it("asks the relay only when something was sent, and only for an opened tab", function()
     control.await_tab("/a.md")
     control.send({ zoom = 2 }, "/b.md")
