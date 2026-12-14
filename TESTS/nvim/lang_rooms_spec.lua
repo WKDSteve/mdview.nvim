@@ -28,6 +28,8 @@ local function install()
     send_doc = ws.send_doc,
     wait_ready = ws.wait_ready,
     send_control = ws.send_control,
+    tab_status = ws.tab_status,
+    tab_seqs_now = ws.tab_seqs_now,
     jobstart = vim.fn.jobstart,
     notify = vim.notify,
     language = package.loaded["language"],
@@ -47,6 +49,13 @@ local function install()
   end
   ws.wait_ready = function(cb)
     cb(true)
+  end
+  -- adapter/control asks for the tabs of a room a tab opens for: a relay that does not say.
+  ws.tab_status = function(cb)
+    cb({}, nil)
+  end
+  ws.tab_seqs_now = function()
+    return nil, true
   end
   vim.fn.jobstart = function(cmd)
     posts[#posts + 1] = cmd
@@ -100,6 +109,7 @@ local function restore()
   rooms.reset()
   ws.send_content, ws.send_doc, ws.wait_ready, ws.send_control =
     saved.send_content, saved.send_doc, saved.wait_ready, saved.send_control
+  ws.tab_status, ws.tab_seqs_now = saved.tab_status, saved.tab_seqs_now
   vim.fn.jobstart = saved.jobstart
   vim.notify = saved.notify
   package.loaded["language"] = saved.language

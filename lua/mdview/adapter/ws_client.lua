@@ -998,6 +998,33 @@ function M.parse_tab_seqs(body)
   return seqs
 end
 
+--- Public: parse_tab_seqs, read from the relay at once (waits up to
+--- `timeout_ms`). adapter/control reads it before a tab is opened: asked
+--- without waiting, the answer could come after the tab joined. `answered` is
+--- false when the relay gave no answer (or this runs in a fast callback, where
+--- it must not wait); `seqs` is nil also when the relay is older.
+---@param timeout_ms integer
+---@return table<string, integer>|nil seqs
+---@return boolean answered
+function M.tab_seqs_now(timeout_ms)
+  local token = require("mdview.core.state").get_token()
+  if type(token) ~= "string" or token == "" or vim.in_fast_event() then
+    return nil, false
+  end
+  local port = vim.g.mdview_server_port or DEFAULT_PORT
+  local ok, body = pcall(
+    require("mdview.adapter.relay_http").request_sync,
+    port,
+    "GET",
+    "/attach?token=" .. vim.uri_encode(token),
+    timeout_ms
+  )
+  if not ok or type(body) ~= "string" or M.parse_tab_rooms(body) == nil then
+    return nil, false
+  end
+  return M.parse_tab_seqs(body), true
+end
+
 -- Public: tab_rooms, and the join number of each room's newest tab
 -- (parse_tab_seqs), from one GET /attach. `cb(nil, nil)` when the relay gave no
 -- usable answer; `seqs` is nil also when the relay is older.

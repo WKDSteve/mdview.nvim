@@ -13,8 +13,18 @@ describe("control and a tab that is still connecting (a relay that does not answ
   local saved, sent, rooms, asked
 
   before_each(function()
-    saved = { ws.send_control, ws.tab_status, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS }
+    saved = {
+      ws.send_control,
+      ws.tab_status,
+      state.get_server,
+      control.AWAIT_POLL_MS,
+      control.AWAIT_LIMIT_MS,
+      ws.tab_seqs_now,
+    }
     sent, rooms, asked = {}, {}, 0
+    ws.tab_seqs_now = function()
+      return nil, true
+    end
     ws.send_control = function(room, json, opts)
       sent[#sent + 1] = room .. " " .. json
       if opts and opts.on_answer then
@@ -35,7 +45,8 @@ describe("control and a tab that is still connecting (a relay that does not answ
   end)
   after_each(function()
     control.reset()
-    ws.send_control, ws.tab_status, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS = unpack(saved)
+    ws.send_control, ws.tab_status, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS, ws.tab_seqs_now =
+      unpack(saved)
   end)
 
   local function wait(ms, done)
@@ -113,7 +124,7 @@ describe("control and a tab that is still connecting (a relay that does not answ
     control.await_tab("/a.md")
     control.send({ zoom = 2 }, "/b.md")
     wait(40)
-    assert.are.equal(1, asked, "once, for the newest tab before")
+    assert.are.equal(0, asked)
     assert.are.equal(1, #sent)
   end)
 
@@ -143,7 +154,14 @@ describe("control and a tab that is still connecting (a relay that answers)", fu
   end
 
   before_each(function()
-    saved = { ws.send_control, ws.tab_status, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS }
+    saved = {
+      ws.send_control,
+      ws.tab_status,
+      state.get_server,
+      control.AWAIT_POLL_MS,
+      control.AWAIT_LIMIT_MS,
+      ws.tab_seqs_now,
+    }
     tabs, seq, received, posts = {}, 0, {}, {}
     ws.send_control = function(room, json, opts)
       local after = opts and opts.after or 0
@@ -161,7 +179,7 @@ describe("control and a tab that is still connecting (a relay that answers)", fu
         end)
       end
     end
-    ws.tab_status = function(cb)
+    local function status()
       local rooms, seqs = {}, {}
       for _, tab in ipairs(tabs) do
         if not seqs[tab.room] then
@@ -169,7 +187,14 @@ describe("control and a tab that is still connecting (a relay that answers)", fu
         end
         seqs[tab.room] = math.max(seqs[tab.room] or 0, tab.seq)
       end
-      cb(rooms, seqs)
+      return rooms, seqs
+    end
+    ws.tab_status = function(cb)
+      cb(status())
+    end
+    ws.tab_seqs_now = function()
+      local _, seqs = status()
+      return seqs, true
     end
     state.get_server = function()
       return {}
@@ -179,7 +204,8 @@ describe("control and a tab that is still connecting (a relay that answers)", fu
   end)
   after_each(function()
     control.reset()
-    ws.send_control, ws.tab_status, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS = unpack(saved)
+    ws.send_control, ws.tab_status, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS, ws.tab_seqs_now =
+      unpack(saved)
   end)
 
   local function wait(ms, done)
@@ -238,6 +264,49 @@ describe("control and a tab that is still connecting (a relay that answers)", fu
     assert.are.same({ { sourceView = "toggle" }, { zoom = 1.5 }, { zoom = 2 } }, decoded(received[old]))
     assert.are.same({ { zoom = 2 }, { sourceView = "toggle" }, { zoom = 1.5 } }, decoded(received[new]))
     assert.are.equal(old, posts[4].after)
+  end)
+
+  -- Asked without waiting, the answer may come after the tab joined: the new
+  -- tab would be taken for an old one and get nothing again.
+  it("reads the newest tab of the room before the tab is opened", function()
+    local real = ws.tab_seqs_now
+    ws.tab_seqs_now = function()
+      local seqs, answered = real()
+      join("/a.md")
+      return seqs, answered
+    end
+    control.await_tab("/a.md")
+    ws.tab_seqs_now = real
+    local tab = seq
+    tabs[1] = nil
+    control.send({ sourceView = "toggle" }, "/a.md")
+    tabs[1] = { room = "/a.md", seq = tab }
+    wait(1000, function()
+      return #received[tab] == 1
+    end)
+    assert.are.same({ { sourceView = "toggle" } }, decoded(received[tab]))
+  end)
+
+  it("does not wait for a POST that hangs longer than its lane", function()
+    local real, stall = ws.send_control, ws.LANE_STALL_MS
+    ws.LANE_STALL_MS = 30
+    local hung = true
+    ws.send_control = function(room, json, opts)
+      if hung then
+        hung = false
+        posts[#posts + 1] = { room = room, json = json }
+        return
+      end
+      real(room, json, opts)
+    end
+    control.await_tab("/a.md")
+    control.send({ zoom = 3 }, "/a.md")
+    local tab = join("/a.md")
+    wait(1000, function()
+      return #received[tab] == 1
+    end)
+    ws.send_control, ws.LANE_STALL_MS = real, stall
+    assert.are.same({ { zoom = 3 } }, decoded(received[tab]))
   end)
 
   it("leaves out an older bar list the new tab has a newer one of", function()

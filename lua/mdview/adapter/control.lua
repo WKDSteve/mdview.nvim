@@ -56,8 +56,14 @@ end
 -- for a moment. A field that is the whole state of something (WHOLE) is
 -- therefore sent again only in the last control that has it, kept for the new
 -- tab or not.
+--
+-- Not told apart: a tab that was there already and is loaded again while the
+-- new one opens counts as a new tab; and a control sent again reaches the new
+-- tab after the ones it got live (a second tab in the room).
 M.AWAIT_POLL_MS = 300
 M.AWAIT_LIMIT_MS = 20000
+-- How long await_tab waits for the newest tab of the room (a local request).
+M.BASELINE_TIMEOUT_MS = 500
 local KEPT = 50
 
 --- The fields whose latest value says all: the lists of the bars (core/tab_bar).
@@ -67,6 +73,7 @@ local WHOLE = { tabs = true, buffers = true, groups = true, caseDir = true }
 ---@field json string
 ---@field fields table
 ---@field answered boolean # the relay answered the POST (or it failed, or was dropped)
+---@field at integer # when it was sent
 ---@field tabs integer[]|nil # the tabs that got it; nil: the relay did not say
 ---@field dropped boolean|nil # a newer control replaced it before it was sent
 
@@ -146,7 +153,8 @@ end
 ---@return integer|nil after
 local function decide(room, entry, rooms, seqs)
   for _, kept in ipairs(entry.sent) do
-    if not kept.answered then
+    -- A POST that hangs holds the others no longer than its lane does.
+    if not kept.answered and now() - kept.at < ws_client.LANE_STALL_MS then
       return nil
     end
   end
@@ -208,9 +216,17 @@ function M.await_tab(room)
   end
   local entry = { sent = {}, till = now() + M.AWAIT_LIMIT_MS, polling = false }
   awaiting[room] = entry
-  ws_client.tab_status(function(_, seqs)
+  -- At once, before the tab can join: asked later, the new tab would be one
+  -- of the old ones.
+  local seqs, answered = ws_client.tab_seqs_now(M.BASELINE_TIMEOUT_MS)
+  if answered then
+    entry.after = seqs and (seqs[room] or 0) or false
+    return
+  end
+  ws_client.tab_status(function(rooms, later)
     if awaiting[room] == entry and entry.after == nil then
-      entry.after = seqs and (seqs[room] or 0) or false
+      -- No answer at all: send again as with an older relay rather than never.
+      entry.after = (rooms and later) and (later[room] or 0) or false
     end
   end)
 end
@@ -225,7 +241,7 @@ local function deliver(room, json, fields)
     return
   end
   ---@type mdview.control.Kept
-  local kept = { json = json, fields = fields, answered = false }
+  local kept = { json = json, fields = fields, answered = false, at = now() }
   entry.sent[#entry.sent + 1] = kept
   if #entry.sent > KEPT then
     table.remove(entry.sent, 1)

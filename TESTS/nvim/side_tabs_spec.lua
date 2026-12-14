@@ -61,6 +61,7 @@ describe("a preview tab of its own for a link", function()
       control = ws.send_control,
       tabs = ws.tab_rooms,
       status = ws.tab_status,
+      seqs_now = ws.tab_seqs_now,
       open = browser.open,
       server = state.get_server(),
       key = state.get_preview_key(),
@@ -83,6 +84,9 @@ describe("a preview tab of its own for a link", function()
     ws.tab_status = function(cb)
       cb(tabs, nil)
     end
+    ws.tab_seqs_now = function()
+      return nil, true
+    end
     browser.open = function(url)
       opened[#opened + 1] = url
       return true
@@ -98,7 +102,7 @@ describe("a preview tab of its own for a link", function()
 
   after_each(function()
     ws.send_content, ws.send_doc, ws.send_control, ws.tab_rooms = orig.content, orig.doc, orig.control, orig.tabs
-    ws.tab_status = orig.status
+    ws.tab_status, ws.tab_seqs_now = orig.status, orig.seqs_now
     browser.open = orig.open
     state.set_server(orig.server)
     state.set_preview_key(orig.key)

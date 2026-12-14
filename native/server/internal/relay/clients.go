@@ -140,7 +140,7 @@ func (c *Clients) Refresh(now time.Time) {
 // attached, who owns which room, and the rooms that have a tab connected (so an
 // instance that attaches can follow the tab that is already open instead of
 // opening a second one), with the join number of each room's newest tab
-// (Registry.TabSeqs; the caller fills it in, nil before then).
+// (Registry.TabSeqs; the caller fills it in, empty before then).
 type Status struct {
 	Protocol int               `json:"protocol"`
 	Shared   bool              `json:"shared"`
@@ -157,7 +157,7 @@ func (c *Clients) Status(tabs []string) Status {
 	if tabs == nil {
 		tabs = []string{}
 	}
-	st := Status{Protocol: SharedProtocol, Shared: c != nil, Owners: map[string]string{}, Tabs: tabs}
+	st := Status{Protocol: SharedProtocol, Shared: c != nil, Owners: map[string]string{}, Tabs: tabs, TabSeq: map[string]uint64{}}
 	if c == nil {
 		return st
 	}
