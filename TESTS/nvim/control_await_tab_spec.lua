@@ -12,14 +12,7 @@ describe("control and a tab that is still connecting", function()
   local saved, sent, rooms, asked
 
   before_each(function()
-    saved = {
-      ws.send_control,
-      ws.tab_rooms,
-      state.get_server,
-      control.AWAIT_POLL_MS,
-      control.AWAIT_LIMIT_MS,
-      control.MAX_CONTROL_BYTES,
-    }
+    saved = { ws.send_control, ws.tab_rooms, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS }
     sent, rooms, asked = {}, {}, 0
     ws.send_control = function(room, json)
       sent[#sent + 1] = room .. " " .. json
@@ -36,8 +29,7 @@ describe("control and a tab that is still connecting", function()
   end)
   after_each(function()
     control.reset()
-    ws.send_control, ws.tab_rooms, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS, control.MAX_CONTROL_BYTES =
-      unpack(saved)
+    ws.send_control, ws.tab_rooms, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS = unpack(saved)
   end)
 
   local function wait(ms, done)
@@ -50,7 +42,7 @@ describe("control and a tab that is still connecting", function()
     return vim.json.decode(sent[i]:match("^%S+ (.*)$"))
   end
 
-  it("sends the commands again, as one, once the relay reports the tab", function()
+  it("sends the commands again, in order, once the relay reports the tab", function()
     control.await_tab("/a.md")
     control.send({ editBlocks = true }, "/a.md")
     control.send({ zoom = 1.5 }, "/a.md")
@@ -59,16 +51,29 @@ describe("control and a tab that is still connecting", function()
     assert.are.equal(2, #sent, "nothing again while the tab is not there")
     rooms = { "/a.md" }
     wait(1000, function()
-      return #sent == 3
+      return #sent == 4
     end)
     wait(40)
-    assert.are.equal(3, #sent)
-    assert.are.same({ editBlocks = true, zoom = 1.5 }, decoded(3))
+    assert.are.same({ sent[1], sent[2] }, { sent[3], sent[4] })
+    assert.are.equal(4, #sent)
+  end)
+
+  -- The source-view-page sheet: "toggle" means something only after what came before it.
+  it("keeps a command that goes with the ones before it", function()
+    control.await_tab("/a.md")
+    control.send({ sourceView = true }, "/a.md")
+    control.send({ sourceView = "toggle" }, "/a.md")
+    rooms = { "/a.md" }
+    wait(1000, function()
+      return #sent == 4
+    end)
+    wait(40)
+    assert.are.same({ sent[1], sent[2] }, { sent[3], sent[4] })
   end)
 
   -- The bars-page sheet: the tab was connected before the relay was asked and
   -- had the newest list already; the lists from before must not come after it.
-  it("sends the last value of each field again, never an older one after it", function()
+  it("sends a bar list again only in the last control that has it", function()
     control.await_tab("/a.md")
     control.send({ buffers = false, groups = { { id = 1 } } }, "/a.md")
     control.send({ buffers = { { id = 3, modified = false } } }, "/a.md")
@@ -76,46 +81,13 @@ describe("control and a tab that is still connecting", function()
     control.send({ buffers = { { id = 3, modified = true } } }, "/a.md")
     rooms = { "/a.md" }
     wait(1000, function()
-      return #sent == 5
+      return #sent == 7
     end)
     wait(40)
-    assert.are.equal(5, #sent)
-    assert.are.same({
-      buffers = { { id = 3, modified = true } },
-      groups = { { id = 1 } },
-      notice = "a.md closed",
-    }, decoded(5))
-  end)
-
-  it("sends the callers' own tables again, not decoded JSON", function()
-    control.await_tab("/a.md")
-    control.send({ buffers = {} }, "/a.md")
-    rooms = { "/a.md" }
-    wait(1000, function()
-      return #sent == 2
-    end)
-    assert.are.equal(sent[1], sent[2])
-  end)
-
-  it("sends one control per field when together they are over the relay's limit", function()
-    control.MAX_CONTROL_BYTES = 64
-    control.await_tab("/a.md")
-    control.send({ files = { list = { string.rep("f", 40) } } }, "/a.md")
-    control.send({ buffers = { { id = 1, name = string.rep("b", 40) } } }, "/a.md")
-    rooms = { "/a.md" }
-    wait(1000, function()
-      return #sent == 4
-    end)
-    wait(40)
-    assert.are.equal(4, #sent)
-    local replayed = { decoded(3), decoded(4) }
-    table.sort(replayed, function(x, y)
-      return next(x) < next(y)
-    end)
-    assert.are.same({
-      { buffers = { { id = 1, name = string.rep("b", 40) } } },
-      { files = { list = { string.rep("f", 40) } } },
-    }, replayed)
+    assert.are.equal(7, #sent)
+    assert.are.same({ groups = { { id = 1 } } }, decoded(5))
+    assert.are.same({ notice = "a.md closed" }, decoded(6))
+    assert.are.same({ buffers = { { id = 3, modified = true } } }, decoded(7))
   end)
 
   it("asks the relay only when something was sent, and only for an opened tab", function()
