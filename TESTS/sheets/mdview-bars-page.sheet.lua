@@ -257,6 +257,13 @@ end)()]],
     },
     {
       on = "page",
+      -- A drag measures where the buffers stand on screen: mid-glide, the one that moved still stands at its old place.
+      wait = "document.getAnimations().length === 0",
+      timeout = 5000,
+      note = "the glide is over",
+    },
+    {
+      on = "page",
       expect = "(() => { const bar = document.querySelector('#mdview-bufferbar');"
         .. " const b = "
         .. item("mdview-bufferbar", "many-01.md")
@@ -371,6 +378,13 @@ end)()]],
       wait = [[_G.current("doc-copy.md")]],
       timeout = 5000,
       note = "the new buffer is in the current window",
+    },
+    {
+      on = "page",
+      -- Before the next Copy-menu request: one from the old document is refused ("the document on screen changed").
+      wait = [[/[\\/]doc-copy\.md$/.test(history.state?.mdviewDoc ?? '')]],
+      timeout = 5000,
+      note = "and the preview shows it",
     },
     { on = "editor", expect = [[#vim.api.nvim_list_tabpages() == 1]], note = "no new tab" },
     { on = "editor", expect = [[vim.api.nvim_buf_get_lines(0, 0, -1, false)[1] == "# Bars"]] },
