@@ -257,6 +257,19 @@ describe("the buffer and group bars", function()
     assert.are.same({ x, a }, ids_of(groups[2].buffers, { a, x }))
   end)
 
+  it("a buffer only another tab's tabline order has is not given to the current tab", function()
+    md_buffer("mdview_spec_tl_adopt_a.md")
+    vim.cmd("tabnew")
+    local other = vim.api.nvim_get_current_tabpage()
+    vim.api.nvim_set_current_tabpage(home)
+    local x = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(x, "mdview_spec_tl_adopt_x.md")
+    vim.t[other].bufs = { x }
+    local groups = tab_bar.group_list()
+    assert.are.same({}, ids_of(groups[1].buffers, { x }))
+    assert.are.same({ x }, ids_of(groups[2].buffers, { x }))
+  end)
+
   it("without a tabline order the order stays that of :ls", function()
     local a = md_buffer("mdview_spec_tl_none_a.md")
     local b = md_buffer("mdview_spec_tl_none_b.md")
@@ -311,6 +324,29 @@ describe("the buffer and group bars", function()
     tab_bar.handle(ROOM, tab_bar.PREFIX .. ("move:%d:0:%d"):format(x, other))
     assert.are.same({ y, x }, vim.t[other].bufs)
     assert.are.same({ a }, vim.t[home].bufs)
+  end)
+
+  it("an order a reorder handler sets is the one the bars send", function()
+    local a = md_buffer("mdview_spec_tl_host_a.md")
+    local b = md_buffer("mdview_spec_tl_host_b.md")
+    local c = md_buffer("mdview_spec_tl_host_c.md")
+    vim.t.bufs = { a, b, c }
+    -- A host that keeps an order of its own over the tabline (casedesk's grouping).
+    local id = vim.api.nvim_create_autocmd("User", {
+      pattern = tab_bar.REORDERED,
+      callback = function()
+        vim.t.bufs = { b, c, a }
+      end,
+    })
+    sent = {}
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. ("move:%d:%d"):format(c, a))
+    local got = vim.wait(tab_bar.DEBOUNCE_MS * 20, function()
+      return #sent > 0
+    end)
+    vim.api.nvim_del_autocmd(id)
+    assert.is_true(got)
+    assert.are.same({ b, c, a }, ids_of(sent[#sent].groups[1].buffers, { a, b, c }))
+    assert.are.same({ b, c, a }, ids_of(sent[#sent].buffers, { a, b, c }))
   end)
 
   it("a move before a buffer outside the tabline order leaves that order alone", function()

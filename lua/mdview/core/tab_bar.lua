@@ -180,6 +180,10 @@ function M.adopt(tab)
     for _, win in ipairs(api.nvim_tabpage_list_wins(t)) do
       owned[api.nvim_win_get_buf(win)] = true
     end
+    -- A buffer in a tabline order belongs to that tab (`M.buffers_of`).
+    for _, b in ipairs(M.tab_order(t) or {}) do
+      owned[b] = true
+    end
   end
   for _, b in ipairs(api.nvim_list_bufs()) do
     if not owned[b] and vim.bo[b].buflisted then
