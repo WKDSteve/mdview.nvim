@@ -78,7 +78,9 @@ func handleAttach(clients *relay.Clients, registry *relay.Registry, token string
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		_ = json.NewEncoder(w).Encode(clients.Status(registry.TabRooms()))
+		st := clients.Status(registry.TabRooms())
+		st.TabSeq = registry.TabSeqs()
+		_ = json.NewEncoder(w).Encode(st)
 	}
 }
 

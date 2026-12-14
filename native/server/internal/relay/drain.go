@@ -98,3 +98,20 @@ func (r *Registry) TabRooms() []string {
 	}
 	return out
 }
+
+// TabSeqs returns, for each room with a tab, the join number of its newest tab
+// (see BroadcastEphemeralAfter). Neovim reads it before it opens a tab: a tab
+// with a higher number joined after that.
+func (r *Registry) TabSeqs() map[string]uint64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := map[string]uint64{}
+	for key, members := range r.rooms {
+		for _, m := range members {
+			if m.seq > out[key] {
+				out[key] = m.seq
+			}
+		}
+	}
+	return out
+}

@@ -139,13 +139,15 @@ func (c *Clients) Refresh(now time.Time) {
 // Status is what /attach answers: the protocol, how many instances are
 // attached, who owns which room, and the rooms that have a tab connected (so an
 // instance that attaches can follow the tab that is already open instead of
-// opening a second one).
+// opening a second one), with the join number of each room's newest tab
+// (Registry.TabSeqs; the caller fills it in, nil before then).
 type Status struct {
 	Protocol int               `json:"protocol"`
 	Shared   bool              `json:"shared"`
 	Clients  int               `json:"clients"`
 	Owners   map[string]string `json:"owners"`
 	Tabs     []string          `json:"tabs"`
+	TabSeq   map[string]uint64 `json:"tabSeq"`
 }
 
 // Status snapshots the attachment state; tabs is passed in (the registry knows

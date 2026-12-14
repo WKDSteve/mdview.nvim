@@ -1,6 +1,9 @@
 package relay
 
-import "sync"
+import (
+	"sort"
+	"sync"
+)
 
 // Conn is the minimal capability a room member needs. The production
 // implementation wraps a WebSocket connection; tests use a fake so room
@@ -22,20 +25,25 @@ type Registry struct {
 	spotlight []byte
 	docDirs   map[string]string
 	docs      map[string][]byte
+	// seq numbers the joins, oldest first, across every room: a tab's number
+	// tells Neovim whether it joined after a given moment (see TabSeqs).
+	seq uint64
 }
 
 // member is one connection in a room. Its mutex serializes everything that is
 // written to the connection, so a seed that JoinAndSeed is still delivering is
 // never overtaken by a broadcast that arrived after the join.
 type member struct {
-	mu sync.Mutex
+	mu  sync.Mutex
+	seq uint64
 }
 
 // target is a snapshot entry taken for a fan-out: the connection and the lock
 // that orders writes to it.
 type target struct {
-	c Conn
-	m *member
+	c   Conn
+	m   *member
+	seq uint64
 }
 
 func NewRegistry() *Registry {
@@ -83,7 +91,8 @@ func (r *Registry) joinLocked(key string, c Conn) *member {
 	if r.rooms[key] == nil {
 		r.rooms[key] = make(map[Conn]*member)
 	}
-	m := &member{}
+	r.seq++
+	m := &member{seq: r.seq}
 	r.rooms[key][c] = m
 	return m
 }
@@ -238,6 +247,34 @@ func (r *Registry) BroadcastEphemeral(key string, payload []byte) []error {
 	return sendAll(conns, payload)
 }
 
+// BroadcastEphemeralAfter is BroadcastEphemeral for the tabs of key's room
+// that joined after join number after (0: every tab), and reports the numbers
+// of the tabs it reached, in join order. /control answers them, so Neovim
+// sends a control again only to a tab that did not get it (lua/mdview/adapter/control.lua).
+func (r *Registry) BroadcastEphemeralAfter(key string, payload []byte, after uint64) []uint64 {
+	r.mu.Lock()
+	all := r.connsForLocked(key)
+	r.mu.Unlock()
+
+	conns := all[:0]
+	for _, t := range all {
+		if t.seq > after {
+			conns = append(conns, t)
+		}
+	}
+	sort.Slice(conns, func(i, j int) bool { return conns[i].seq < conns[j].seq })
+	reached := []uint64{}
+	for _, t := range conns {
+		t.m.mu.Lock()
+		err := t.c.Send(payload)
+		t.m.mu.Unlock()
+		if err == nil {
+			reached = append(reached, t.seq)
+		}
+	}
+	return reached
+}
+
 // BroadcastAllEphemeral sends payload to every connection in every room,
 // without recording it as any room's "last content". Used for global transient
 // signals that aren't tied to one document — e.g. a "close now" ping sent to
@@ -259,7 +296,7 @@ func (r *Registry) BroadcastAllEphemeral(payload []byte) []error {
 func (r *Registry) connsForLocked(key string) []target {
 	conns := make([]target, 0, len(r.rooms[key]))
 	for c, m := range r.rooms[key] {
-		conns = append(conns, target{c: c, m: m})
+		conns = append(conns, target{c: c, m: m, seq: m.seq})
 	}
 	return conns
 }

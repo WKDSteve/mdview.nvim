@@ -657,6 +657,14 @@ const maxControlBodyBytes = 256 << 10
 // (:MDViewCursor, :MDViewZoom) that change the open tab without a reload. A
 // body over the cap is refused (413), never cut: a cut body is broken JSON the
 // tab would drop without a word.
+//
+// The answer is {"tabs":[...]}, the join numbers of the tabs that got it
+// (Registry.BroadcastEphemeralAfter): Neovim sends a control again for a tab
+// that was still connecting only when that tab missed it. With after=N only
+// the tabs that joined after join number N get it, so a control sent again
+// for a new tab does not reach an older one twice (twice, "toggle" undoes
+// itself). A relay before this answered 204 without a body; Neovim then sends
+// again as before.
 func handleControl(registry *relay.Registry, token string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -681,8 +689,21 @@ func handleControl(registry *relay.Registry, token string) http.HandlerFunc {
 			http.Error(w, "payload too large", http.StatusRequestEntityTooLarge)
 			return
 		}
-		registry.BroadcastEphemeral(key, append([]byte(controlMessagePrefix), body...))
-		w.WriteHeader(http.StatusNoContent)
+		var after uint64
+		if raw := r.URL.Query().Get("after"); raw != "" {
+			n, err := strconv.ParseUint(raw, 10, 64)
+			if err != nil {
+				http.Error(w, "bad after", http.StatusBadRequest)
+				return
+			}
+			after = n
+		}
+		reached := registry.BroadcastEphemeralAfter(key, append([]byte(controlMessagePrefix), body...), after)
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(struct {
+			Tabs []uint64 `json:"tabs"`
+		}{reached})
 	}
 }
 
