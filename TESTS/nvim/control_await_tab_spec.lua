@@ -12,7 +12,14 @@ describe("control and a tab that is still connecting", function()
   local saved, sent, rooms, asked
 
   before_each(function()
-    saved = { ws.send_control, ws.tab_rooms, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS }
+    saved = {
+      ws.send_control,
+      ws.tab_rooms,
+      state.get_server,
+      control.AWAIT_POLL_MS,
+      control.AWAIT_LIMIT_MS,
+      control.MAX_CONTROL_BYTES,
+    }
     sent, rooms, asked = {}, {}, 0
     ws.send_control = function(room, json)
       sent[#sent + 1] = room .. " " .. json
@@ -29,7 +36,8 @@ describe("control and a tab that is still connecting", function()
   end)
   after_each(function()
     control.reset()
-    ws.send_control, ws.tab_rooms, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS = unpack(saved)
+    ws.send_control, ws.tab_rooms, state.get_server, control.AWAIT_POLL_MS, control.AWAIT_LIMIT_MS, control.MAX_CONTROL_BYTES =
+      unpack(saved)
   end)
 
   local function wait(ms, done)
@@ -79,7 +87,7 @@ describe("control and a tab that is still connecting", function()
     }, decoded(5))
   end)
 
-  it("keeps an empty list a list when it sends it again", function()
+  it("sends the callers' own tables again, not decoded JSON", function()
     control.await_tab("/a.md")
     control.send({ buffers = {} }, "/a.md")
     rooms = { "/a.md" }
@@ -87,6 +95,27 @@ describe("control and a tab that is still connecting", function()
       return #sent == 2
     end)
     assert.are.equal(sent[1], sent[2])
+  end)
+
+  it("sends one control per field when together they are over the relay's limit", function()
+    control.MAX_CONTROL_BYTES = 64
+    control.await_tab("/a.md")
+    control.send({ files = { list = { string.rep("f", 40) } } }, "/a.md")
+    control.send({ buffers = { { id = 1, name = string.rep("b", 40) } } }, "/a.md")
+    rooms = { "/a.md" }
+    wait(1000, function()
+      return #sent == 4
+    end)
+    wait(40)
+    assert.are.equal(4, #sent)
+    local replayed = { decoded(3), decoded(4) }
+    table.sort(replayed, function(x, y)
+      return next(x) < next(y)
+    end)
+    assert.are.same({
+      { buffers = { { id = 1, name = string.rep("b", 40) } } },
+      { files = { list = { string.rep("f", 40) } } },
+    }, replayed)
   end)
 
   it("asks the relay only when something was sent, and only for an opened tab", function()

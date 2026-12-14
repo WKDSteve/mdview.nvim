@@ -43,6 +43,8 @@ end
 -- the newest one.
 M.AWAIT_POLL_MS = 300
 M.AWAIT_LIMIT_MS = 20000
+--- The relay's limit for one control (maxControlBodyBytes in native/server/main.go).
+M.MAX_CONTROL_BYTES = 256 * 1024
 
 ---@alias mdview.control.Awaiting { fields: table|nil, till: integer, polling: boolean }
 
@@ -71,8 +73,17 @@ local function poll(room, entry)
       if rooms and vim.tbl_contains(rooms, room) then
         awaiting[room] = nil
         local ok, json = pcall(vim.json.encode, entry.fields)
-        if ok and type(json) == "string" then
+        if ok and type(json) == "string" and #json <= M.MAX_CONTROL_BYTES then
           ws_client.send_control(room, json)
+        else
+          -- Each field fitted on its own when it was sent: too big together
+          -- (a long file list and the bar lists), one control per field.
+          for name, value in pairs(entry.fields or {}) do
+            local one_ok, one = pcall(vim.json.encode, { [name] = value })
+            if one_ok and type(one) == "string" then
+              ws_client.send_control(room, one)
+            end
+          end
         end
       else
         poll(room, entry)
@@ -116,6 +127,8 @@ end
 
 --- Send a live control update to the open preview tab.
 --- No-op when no session is running or no target room can be resolved.
+--- `fields` is the adapter's from then on: while a tab is awaited it is kept
+--- for the replay, so build a new table for each call.
 ---@param fields table # e.g. { cursor = "caret" } or { zoom = 1.2 }
 ---@param room string|nil # room to send to; nil: the room of the current buffer
 ---@return boolean sent
