@@ -44,9 +44,14 @@ const ITEM = '.mdview-bufitem';
 const DRAGGING_CLASS = 'mdview-bufitem-dragging';
 const ANNOUNCE_ID = 'mdview-bar-announce';
 
-/** The href that moves buffer `buf` before buffer `before` (0 or undefined: to the end). */
-export function moveHref(buf: number, before?: number): string {
-  return `${TAB_HREF_PREFIX}move:${buf}:${before ?? 0}`;
+/**
+ * The href that moves buffer `buf` before buffer `before` (0 or undefined: to
+ * the end). `tab`: the group bar's row it was moved in, whose tabline order in
+ * Neovim (`vim.t.bufs`) it moves in too; none for the buffer bar.
+ */
+export function moveHref(buf: number, before?: number, tab?: number): string {
+  const base = `${TAB_HREF_PREFIX}move:${buf}:${before ?? 0}`;
+  return tab === undefined ? base : `${base}:${tab}`;
 }
 
 function bufOf(item: Element | null | undefined): number | undefined {
@@ -167,7 +172,8 @@ function request(
   // in its group too.
   const doc = item.ownerDocument;
   snapshotBars(doc);
-  onPick(moveHref(buf, bufOf(before)));
+  const tab = Number(item.closest<HTMLElement>('[data-tab]')?.dataset.tab);
+  onPick(moveHref(buf, bufOf(before), Number.isInteger(tab) && tab > 0 ? tab : undefined));
   announce(
     doc,
     before ? `Moved ${nameOf(item)} before ${nameOf(before)}` : `Moved ${nameOf(item)} to the end`,

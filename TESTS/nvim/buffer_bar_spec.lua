@@ -57,6 +57,7 @@ describe("the buffer and group bars", function()
     vim.api.nvim_set_current_tabpage(home)
     vim.cmd("silent! tabonly!")
     vim.cmd("silent! only!")
+    pcall(vim.api.nvim_tabpage_del_var, home, "bufs")
     for _, b in ipairs(vim.api.nvim_list_bufs()) do
       if not bufs_before[b] then
         vim.api.nvim_buf_delete(b, { force = true })
@@ -226,6 +227,113 @@ describe("the buffer and group bars", function()
     tab_bar.handle(ROOM, tab_bar.PREFIX .. ("move:0:%d"):format(a)) -- 0 is no buffer here, not the current one
     assert.are.same({ a, b }, ids_of(tab_bar.buffer_list(), { a, b }))
     assert.are.equal(4, #sent)
+  end)
+
+  -- A tabline order (vim.t.bufs, as ui.nvim's and NvChad's buffer lines keep it)
+  it("a tab with a tabline order lists its buffers in it, the others after them", function()
+    local a = md_buffer("mdview_spec_tl_a.md")
+    local b = md_buffer("mdview_spec_tl_b.md")
+    local c = md_buffer("mdview_spec_tl_c.md")
+    local d = md_buffer("mdview_spec_tl_d.md")
+    local unlisted = vim.api.nvim_create_buf(false, true)
+    -- Not a buffer, a wiped one, an unlisted one, a duplicate, not a number: left out.
+    local gone = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_delete(gone, { force = true })
+    vim.t.bufs = { c, 999999, gone, a, unlisted, c, "x", b }
+    assert.are.same({ c, a, b }, tab_bar.tab_order(home))
+    assert.are.same({ c, a, b, d }, ids_of(tab_bar.group_list()[1].buffers, { a, b, c, d }))
+  end)
+
+  it("a buffer in the tabline order belongs to its tab, also one it never showed", function()
+    local a = md_buffer("mdview_spec_tl_own_a.md")
+    vim.cmd("tabnew")
+    local other = vim.api.nvim_get_current_tabpage()
+    local x = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(x, "mdview_spec_tl_own_x.md")
+    vim.api.nvim_win_set_buf(0, x)
+    tab_bar.record(other, x)
+    vim.t[other].bufs = { x, a }
+    local groups = tab_bar.group_list()
+    assert.are.same({ x, a }, ids_of(groups[2].buffers, { a, x }))
+  end)
+
+  it("without a tabline order the order stays that of :ls", function()
+    local a = md_buffer("mdview_spec_tl_none_a.md")
+    local b = md_buffer("mdview_spec_tl_none_b.md")
+    assert.is_nil(tab_bar.tab_order(home))
+    assert.are.same({ a, b }, ids_of(tab_bar.group_list()[1].buffers, { a, b }))
+    assert.are.same({ a, b }, ids_of(tab_bar.buffer_list(), { a, b }))
+  end)
+
+  it("the buffer bar puts the current tab's tabline order first, then the rest", function()
+    local a = md_buffer("mdview_spec_tl_bb_a.md")
+    local b = md_buffer("mdview_spec_tl_bb_b.md")
+    local c = md_buffer("mdview_spec_tl_bb_c.md")
+    vim.t.bufs = { c, a }
+    assert.are.same({ c, a, b }, ids_of(tab_bar.buffer_list(), { a, b, c }))
+    -- Another tab's order is its own: there, it is that one.
+    vim.cmd("tabnew")
+    vim.t.bufs = { b, c }
+    assert.are.same({ b, c, a }, ids_of(tab_bar.buffer_list(), { a, b, c }))
+  end)
+
+  it("a move in a bar goes into the tabline order too, redraws it and says so", function()
+    local a = md_buffer("mdview_spec_tl_mv_a.md")
+    local b = md_buffer("mdview_spec_tl_mv_b.md")
+    local c = md_buffer("mdview_spec_tl_mv_c.md")
+    vim.t.bufs = { a, b, c }
+    local said = {}
+    local id = vim.api.nvim_create_autocmd("User", {
+      pattern = tab_bar.REORDERED,
+      callback = function(ev)
+        said[#said + 1] = ev.data.bufnr
+      end,
+    })
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. ("move:%d:%d"):format(c, a))
+    assert.are.same({ c, a, b }, vim.t.bufs)
+    assert.are.same({ c, a, b }, ids_of(tab_bar.buffer_list(), { a, b, c }))
+    assert.are.same({ c, a, b }, ids_of(tab_bar.group_list()[1].buffers, { a, b, c }))
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. ("move:%d:0"):format(c))
+    assert.are.same({ a, b, c }, vim.t.bufs)
+    vim.api.nvim_del_autocmd(id)
+    assert.are.same({ c, c }, said)
+  end)
+
+  it("a move in a group of another tab goes into that tab's tabline order", function()
+    local a = md_buffer("mdview_spec_tl_tab_a.md")
+    vim.t.bufs = { a }
+    vim.cmd("tabnew")
+    local other = vim.api.nvim_get_current_tabpage()
+    local x = md_buffer("mdview_spec_tl_tab_x.md")
+    local y = md_buffer("mdview_spec_tl_tab_y.md")
+    vim.t[other].bufs = { x, y }
+    vim.api.nvim_set_current_tabpage(home)
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. ("move:%d:0:%d"):format(x, other))
+    assert.are.same({ y, x }, vim.t[other].bufs)
+    assert.are.same({ a }, vim.t[home].bufs)
+  end)
+
+  it("a move before a buffer outside the tabline order leaves that order alone", function()
+    local a = md_buffer("mdview_spec_tl_out_a.md")
+    local b = md_buffer("mdview_spec_tl_out_b.md")
+    local c = md_buffer("mdview_spec_tl_out_c.md")
+    vim.t.bufs = { a, b }
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. ("move:%d:%d"):format(a, c))
+    assert.are.same({ a, b }, vim.t.bufs)
+  end)
+
+  it("a buffer moved in the tabline (User UiTablineReordered) sends the lists again", function()
+    md_buffer("mdview_spec_tl_ev_a.md")
+    local group = vim.api.nvim_create_augroup("mdview_spec_tl_ev", { clear = true })
+    tab_bar.attach(group)
+    vim.wait(tab_bar.DEBOUNCE_MS * 10)
+    local before = #sent
+    vim.api.nvim_exec_autocmds("User", { pattern = tab_bar.REORDERED, modeline = false })
+    local got = vim.wait(tab_bar.DEBOUNCE_MS * 20, function()
+      return #sent > before
+    end)
+    vim.api.nvim_del_augroup_by_id(group)
+    assert.is_true(got)
   end)
 
   it("a move needs the buffer or the group bar", function()

@@ -67,6 +67,7 @@ setup.
 | the buffer and group bars with many buffers (control messages over 1 KiB) | v0.4.14 | from about 5 buffers (11 with the buffer bar alone) the bars stop updating |
 | Open… in the buffer and group bars (a file of the cwd) | v0.4.14 | nothing: the bars have no Open… |
 | moving a buffer in the buffer and group bars | v0.4.14 | nothing: a buffer cannot be dragged |
+| a buffer moved in the group bar moves in the tabline order (vim.t.bufs) of its tab | v0.4.16 | a warning with a tabline order; a buffer moved in another tab's group moves in the current tab's tabline order |
 | the explorer and case icons of the group bar (another folder, browser.case_dir) | v0.4.15 | a warning with `browser.case_dir` set; the group bar ends in Open… of the cwd |
 | a Neovim colorscheme as preview theme | v0.4.9 | a warning with `browser.theme = "nvim…"`; the GitHub style |
 | :MDView overlay magnifier (focus zoom) | v0.4.9 | a warning; nothing is enlarged |

@@ -563,6 +563,31 @@ still listed. Neovim itself keeps no such list; this is what scope-style
 plugins mean by it. A buffer opened with `:badd` and never shown is in the
 buffer bar, but in no group.
 
+**The order of the buffers.** Without a buffer line plugin both bars go by
+buffer number, as `:ls` does. A buffer line that keeps an order per tab in
+`vim.t.bufs` (ui.nvim, NvChad) sets it instead, so the bars show the buffers
+as the tabline does:
+
+- In the **group bar** each tab lists the buffers of its `vim.t.bufs` in that
+  order, and after them the buffers of the tab that are not in it (in buffer
+  number order). A buffer in `vim.t.bufs` belongs to the tab even if it was
+  never shown there. Entries that are no listed buffer are left out.
+- In the **buffer bar** the current tab's `vim.t.bufs` comes first, then every
+  other listed buffer. The buffer bar lists all buffers, and Neovim has no
+  order for all of them but the buffer number; the one order you see next to
+  it is the tabline of the tab you are in, so that is where it agrees.
+- A buffer **dragged** in a bar, or moved with **Alt+←/→**, moves in
+  `vim.t.bufs` too: of the tab whose group it was dragged in, or of the
+  current tab from the buffer bar. The tabline is redrawn and
+  `User UiTablineReordered` fires, as when ui.nvim moves one. A buffer moved
+  in the buffer bar to a place outside the current tab's order stays in that
+  order where it was.
+- A buffer moved **in Neovim** (ui.nvim's keymaps, a session restoring
+  `vim.t.bufs`) moves in the bars after `User UiTablineReordered` or
+  `SessionLoadPost`, and in any case with the next change the bars follow
+  (another buffer, window or tab). No autocmd fires for a tab variable, so a
+  plugin that writes `vim.t.bufs` without either event is followed only then.
+
 A buffer with unsaved changes has a `●` after its name in both bars.
 
 Each buffer has a **×** next to it that closes it (`:bdelete`); the windows

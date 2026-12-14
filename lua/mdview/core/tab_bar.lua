@@ -14,8 +14,10 @@
 --   "mdview-tab:<tab>/<buf>"  switch to that tabpage, then to that buffer there
 --   "mdview-tab:close:<buf>"  close that buffer (refused with unsaved changes)
 --   "mdview-tab:discard:<buf>" close it and discard its unsaved changes
---   "mdview-tab:move:<buf>:<before>" move that buffer right before buffer
---                             <before> (0: to the end) in both bars
+--   "mdview-tab:move:<buf>:<before>[:<tab>]" move that buffer right before
+--                             buffer <before> (0: to the end) in both bars,
+--                             and in the tabline order of <tab> (the group
+--                             bar's row; none: the current tabpage)
 --   "mdview-tab:files"        send the files of the cwd ("Open…", the explorer
 --                             icon; core/file_picker)
 --   "mdview-tab:files:case"   the same for browser.case_dir (the case icon)
@@ -49,6 +51,8 @@ M.MAX_BUFS = 200
 M.DEBOUNCE_MS = 30
 --- What can change a list or a label.
 M.EVENTS = {
+  -- A session restores the tabline order (`M.tab_order`) without an event of its own.
+  "SessionLoadPost",
   "TabNew",
   "TabClosed",
   "TabEnter",
@@ -60,6 +64,10 @@ M.EVENTS = {
   "BufDelete",
   "BufModifiedSet",
 }
+
+--- The User event a buffer line sends after a buffer was moved in its tabline
+--- order (ui.nvim's tabufline state); the bars follow it.
+M.REORDERED = "UiTablineReordered"
 
 --- The config key of each bar, by the control field that carries it.
 M.BARS = { tabs = "tab_bar", buffers = "buffer_bar", groups = "group_bar" }
@@ -186,8 +194,113 @@ end
 --- (`M.move`): buffer numbers, for this session. Empty: the order of `:ls`.
 --- One order for both bars; a buffer not in it (newer than the last move)
 --- comes after those that are, by number, which is where a new buffer goes.
+--- A tabpage with a tabline order of its own (`M.tab_order`) goes by that
+--- first.
 ---@type integer[]
 local order = {}
+
+--- The tabline order of `tab`: `vim.t[tab].bufs`, the per-tab list a buffer
+--- line such as ui.nvim's or NvChad's keeps (a buffer is added at the end,
+--- its keymaps move one, a session restores it). Valid listed buffers only,
+--- each once; nil when the tabpage has no such list.
+---@param tab integer
+---@return integer[]|nil
+function M.tab_order(tab)
+  local ok, list = pcall(api.nvim_tabpage_get_var, tab, "bufs")
+  if not ok or type(list) ~= "table" then
+    return nil
+  end
+  local out, have = {}, {}
+  for _, b in ipairs(list) do
+    if
+      type(b) == "number"
+      and b > 0
+      and b % 1 == 0
+      and not have[b]
+      and api.nvim_buf_is_valid(b)
+      and vim.bo[b].buflisted
+    then
+      have[b] = true
+      out[#out + 1] = b
+    end
+  end
+  return out
+end
+
+--- `bufs` with those in `first` (a tabline order) first, in its order, then
+--- the rest as `M.sort` has them. A buffer of `first` not in `bufs` is left
+--- out. A new list.
+---@param first integer[]|nil
+---@param bufs integer[]
+---@return integer[]
+local function tabline_first(first, bufs)
+  if not first or #first == 0 then
+    return M.sort(bufs)
+  end
+  local wanted = {}
+  for _, b in ipairs(bufs) do
+    wanted[b] = true
+  end
+  local out, have = {}, {}
+  for _, b in ipairs(first) do
+    if wanted[b] then
+      have[b] = true
+      out[#out + 1] = b
+    end
+  end
+  local rest = {}
+  for _, b in ipairs(bufs) do
+    if not have[b] then
+      rest[#rest + 1] = b
+    end
+  end
+  for _, b in ipairs(M.sort(rest)) do
+    out[#out + 1] = b
+  end
+  return out
+end
+
+--- Move `buf` right before `before` (nil: to the end) in the tabline order
+--- of `tab`, if it has one with `buf` (and `before`) in it.
+---@param tab integer
+---@param buf integer
+---@param before integer|nil
+---@return boolean changed
+local function move_in_tabline(tab, buf, before)
+  local ok, list = pcall(api.nvim_tabpage_get_var, tab, "bufs")
+  if not ok or type(list) ~= "table" then
+    return false
+  end
+  local rest, from = {}, nil
+  for i, b in ipairs(list) do
+    if b == buf then
+      from = from or i
+    else
+      rest[#rest + 1] = b
+    end
+  end
+  if not from then
+    return false
+  end
+  local at = #rest + 1
+  if before then
+    at = nil
+    for i, b in ipairs(rest) do
+      if b == before then
+        at = i
+        break
+      end
+    end
+    if not at then
+      return false
+    end
+  end
+  table.insert(rest, at, buf)
+  if vim.deep_equal(rest, list) then
+    return false
+  end
+  return pcall(api.nvim_tabpage_set_var, tab, "bufs", rest)
+end
 
 --- `bufs` in the order of the bars (see `order`), in place; returns it.
 ---@param bufs integer[]
@@ -205,24 +318,38 @@ function M.sort(bufs)
 end
 
 --- Move buffer `buf` right before buffer `before` (nil: to the end) in the
---- order of the bars, and send the lists. Both must be listed buffers.
+--- order of the bars, and send the lists. Both must be listed buffers. With
+--- a tabline order (`M.tab_order`), the move goes into that of `tab` (the
+--- row it was dragged in; nil: the current tabpage) too, and the tabline is
+--- redrawn: Neovim and the preview show the same order.
 ---@param buf integer
 ---@param before integer|nil
+---@param tab integer|nil
 ---@return boolean moved
-function M.move(buf, before)
+function M.move(buf, before, tab)
   local function listed(b)
     return b and b > 0 and api.nvim_buf_is_valid(b) and vim.bo[b].buflisted
   end
   if not listed(buf) or before == buf or (before and not listed(before)) then
     return false
   end
-  local all = {}
+  local current = api.nvim_get_current_tabpage()
+  if not (tab and api.nvim_tabpage_is_valid(tab)) then
+    tab = current
+  end
+  -- From the order the buffer bar shows, so a move lands where it was dropped.
+  local listed_bufs = {}
   for _, b in ipairs(api.nvim_list_bufs()) do
-    if listed(b) and b ~= buf then
+    if listed(b) then
+      listed_bufs[#listed_bufs + 1] = b
+    end
+  end
+  local all = {}
+  for _, b in ipairs(tabline_first(M.tab_order(current), listed_bufs)) do
+    if b ~= buf then
       all[#all + 1] = b
     end
   end
-  M.sort(all)
   local at = #all + 1
   for i, b in ipairs(all) do
     if b == before then
@@ -232,12 +359,25 @@ function M.move(buf, before)
   end
   table.insert(all, at, buf)
   order = all
+  if move_in_tabline(tab, buf, before) then
+    pcall(vim.cmd, "redrawtabline")
+    if tab == current then
+      -- What ui.nvim's own movers announce (its tabufline state), so a host
+      -- that keeps an order of its own over the tabline can set it again.
+      pcall(api.nvim_exec_autocmds, "User", {
+        pattern = M.REORDERED,
+        modeline = false,
+        data = { bufnr = buf },
+      })
+    end
+  end
   M.schedule()
   return true
 end
 
---- The buffers of `tab`: what it showed before and what its windows show now;
---- listed buffers only, each once, in the order of the bars (`:ls` unless a
+--- The buffers of `tab`: its tabline order (`M.tab_order`), what it showed
+--- before and what its windows show now; listed buffers only, each once. In
+--- the tabline order first, then in the order of the bars (`:ls` unless a
 --- buffer was moved, `M.sort`).
 ---@param tab integer
 ---@return integer[]
@@ -264,7 +404,11 @@ function M.buffers_of(tab)
   for _, win in ipairs(api.nvim_tabpage_list_wins(tab)) do
     add(api.nvim_win_get_buf(win))
   end
-  return M.sort(out)
+  local first = M.tab_order(tab)
+  for _, b in ipairs(first or {}) do
+    add(b)
+  end
+  return tabline_first(first, out)
 end
 
 -- ---- the lists -----------------------------------------------------------------
@@ -290,8 +434,9 @@ function M.list()
   return out
 end
 
---- The listed buffers, in the order of the bars (`M.sort`); the one in the
---- current window is current.
+--- The listed buffers: those of the current tabpage's tabline order
+--- (`M.tab_order`) first, in it, then the rest in the order of the bars
+--- (`M.sort`); the one in the current window is current.
 ---@return mdview.BufEntry[]
 function M.buffer_list()
   local current = api.nvim_get_current_buf()
@@ -302,7 +447,7 @@ function M.buffer_list()
     end
   end
   local out = {}
-  for _, buf in ipairs(M.sort(bufs)) do
+  for _, buf in ipairs(tabline_first(M.tab_order(api.nvim_get_current_tabpage()), bufs)) do
     if #out >= M.MAX_BUFS then
       break
     end
@@ -565,11 +710,14 @@ function M.handle(room, href)
     return
   end
   -- A buffer dragged (or moved with Alt+arrow) in the buffer or group bar.
-  local moved, before = arg:match("^move:(%d+):(%d+)$")
+  local moved, before, in_tab = arg:match("^move:(%d+):(%d+)$")
+  if not moved then
+    moved, before, in_tab = arg:match("^move:(%d+):(%d+):(%d+)$")
+  end
   if moved then
     if M.enabled("buffer_bar") or M.enabled("group_bar") then
       local b = handle_of(before)
-      if not M.move(handle_of(moved) or 0, b ~= 0 and b or nil) then
+      if not M.move(handle_of(moved) or 0, b ~= 0 and b or nil, handle_of(in_tab)) then
         -- A buffer closed since the list was sent: show the lists as they are.
         M.push(room)
       end
@@ -642,6 +790,15 @@ function M.attach(group)
     M.schedule()
   end, {
     desc = "[mdview] Keep the tab bar (and the buffer and group bars) of the browser preview in step with Neovim",
+    group = group,
+  })
+  -- A buffer moved in the tabline (`vim.t.bufs`): no autocmd fires for a
+  -- tabpage variable, but a buffer line that moves one says so.
+  autocmd.create("User", function()
+    M.schedule()
+  end, {
+    pattern = M.REORDERED,
+    desc = "[mdview] The buffer and group bars follow a buffer moved in the tabline",
     group = group,
   })
   -- What is on screen now belongs to its tabpage too.

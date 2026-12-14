@@ -202,13 +202,14 @@ describe('moving a buffer in the group bar', () => {
     { id: 2, nr: 2, current: false, buffers: [buf(9, 'd.md', true)] },
   ];
 
-  it('moves within its tab only', () => {
+  it('moves within its tab only, and names the tab (its tabline order in Neovim)', () => {
     const sent: string[] = [];
     applyGroups(GROUPS, h => sent.push(h));
     layout();
     drag(entry('mdview-groupbar', 6), 250, 120);
     key(entry('mdview-groupbar', 9), 'ArrowLeft');
-    expect(sent).toEqual(['mdview-tab:move:6:4']);
+    expect(sent).toEqual(['mdview-tab:move:6:4:1']);
+    expect(moveHref(6, 4, 1)).toBe('mdview-tab:move:6:4:1');
   });
 });
 

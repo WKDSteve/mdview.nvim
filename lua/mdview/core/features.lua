@@ -124,6 +124,15 @@ M.list = {
     client = true,
   },
   {
+    id = "tabline_move",
+    label = "a buffer moved in the group bar moves in the tabline order (vim.t.bufs) of its tab",
+    since = "v0.4.16",
+    client = true,
+    used = function(browser)
+      return browser.group_bar == true and type(vim.t.bufs) == "table"
+    end,
+  },
+  {
     id = "explorer_icons",
     label = "the explorer and case icons of the group bar (another folder, browser.case_dir)",
     since = "v0.4.15",
