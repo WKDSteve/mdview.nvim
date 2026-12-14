@@ -142,6 +142,21 @@ function M.case_dir()
   return dir
 end
 
+--- The case folder as the group bar names it: `~` and $VARS expanded, the
+--- home directory shown as `~`; false when none is set.
+---@return string|false
+function M.case_label()
+  local dir = M.case_dir()
+  if not dir then
+    return false
+  end
+  local path = vim.fs.normalize(dir)
+  if not (path:sub(1, 1) == "/" or path:match("^%a:")) then
+    path = vim.fs.joinpath(vim.fn.getcwd(), path)
+  end
+  return (vim.fn.fnamemodify(vim.fs.normalize(path), ":~"):gsub("\\", "/"))
+end
+
 --- Answer "mdview-tab:files…" (`arg` is what follows "mdview-tab:") for `room`.
 ---@param room string
 ---@param arg string "files", "files:case" or "files:dir:<encoded>"

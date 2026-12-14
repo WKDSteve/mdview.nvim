@@ -350,7 +350,7 @@ function M.fields()
     buffers = browser.buffer_bar == true and M.buffer_list() or false,
     groups = browser.group_bar == true and M.group_list() or false,
     -- The case icon of the group bar: the folder's name as a label, or false.
-    caseDir = browser.group_bar == true and require("mdview.core.file_picker").case_dir() or false,
+    caseDir = browser.group_bar == true and require("mdview.core.file_picker").case_label() or false,
   }
 end
 

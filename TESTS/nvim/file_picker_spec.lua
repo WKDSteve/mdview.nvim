@@ -287,6 +287,15 @@ describe("Open… of the bars", function()
     bcfg.defaults.group_bar = true
     bcfg.defaults.case_dir = "~/Cases"
     assert.are.equal("~/Cases", tab_bar.fields().caseDir)
+    -- what the icon opens, not the raw setting, `/`-separated
+    local want = (vim.fn.fnamemodify(vim.fs.joinpath(dir, "Cases"), ":~"):gsub("\\", "/"))
+    vim.env.MDVIEW_SPEC_CASES = vim.fs.joinpath(dir, "Cases")
+    bcfg.defaults.case_dir = "$MDVIEW_SPEC_CASES"
+    local label = tab_bar.fields().caseDir
+    vim.env.MDVIEW_SPEC_CASES = nil
+    assert.are.equal(want, label)
+    bcfg.defaults.case_dir = "Cases"
+    assert.are.equal(want, tab_bar.fields().caseDir)
     bcfg.defaults.case_dir = nil
     assert.is_false(tab_bar.fields().caseDir)
     bcfg.defaults.case_dir = "~/Cases"
