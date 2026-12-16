@@ -57,6 +57,8 @@
 ---@field tab_bar boolean a bar of the Neovim tabs at the top of the preview; a click there switches Neovim to that tab (default false; needs experimental.click_navigate). Switch at runtime with `:MDView tabbar`, passed to the client as ?tabbar=1 and pushed live
 ---@field buffer_bar boolean a bar of the listed Neovim buffers at the top of the preview; a click there shows that buffer in the current window (default false; needs experimental.click_navigate). Switch at runtime with `:MDView bufferbar`
 ---@field group_bar boolean a bar of the Neovim tabs, each with the buffers shown in it; a click there switches Neovim to that tab and buffer (on by default; set false to leave it out; needs experimental.click_navigate). Switch at runtime with `:MDView groupbar`. Its fixed column at the start holds the file explorer icon and, with case_dir set, the case folder icon above it
+---@field auto_reload boolean reload the buffer in front when its file changes on disk while Neovim is not focused (Claude, a formatter, git), so the preview follows without focusing Neovim first (default true); a buffer with unsaved changes is never touched
+---@field auto_reload_ms integer how often the shown buffers are checked for such a change, in ms (default 1000, at least 200)
 ---@field case_dir string|nil a folder the case icon of the group bar opens the file explorer in (e.g. "~/Cases"; `~` and $VARS are expanded); nil (default) leaves the icon out
 ---@field click_sets_cursor boolean a click on the text of the preview puts the Neovim cursor there (default false); switch at runtime with `:MDView clickcursor`, passed to the client as ?clickcursor=1 and pushed live
 ---@field preserve_blank_lines boolean show every blank line between blocks as extra vertical space instead of CommonMark's default (any run of blank lines collapses to one paragraph gap); off by default, toggle at runtime with `:MDView blanklines`, passed to the client as ?blanklines=1 and pushed live
@@ -328,6 +330,11 @@ return {
     -- On by default: it shows where every buffer lives and its explorer icon
     -- opens files; set false to leave it out.
     group_bar = true,
+    -- Reload the buffer in front when its file changes on disk behind Neovim's
+    -- back (Claude, a formatter, git), so the preview follows without focusing
+    -- Neovim first. A buffer with unsaved changes is never touched.
+    auto_reload = true,
+    auto_reload_ms = 1000,
     -- The folder the case icon of the group bar opens the file explorer in
     -- (e.g. "~/Cases"); nil leaves the icon out. No default: it is yours.
     case_dir = nil,

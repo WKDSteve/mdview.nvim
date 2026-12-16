@@ -38,6 +38,7 @@ function M.teardown()
   -- be deduplicated against what this one was last sent.
   pcall(require("mdview.bindings.autocmds.spotlight_sync").reset)
   pcall(require("mdview.adapter.inbound_poll").stop)
+  pcall(require("mdview.bindings.autocmds.auto_reload").stop)
   -- The keycast capture (vim.on_key inside ui.screenkey) runs only during a session.
   pcall(require("mdview.core.keycast").session_ended)
   -- The shared-relay heartbeat belongs to the session too (detaching from the
@@ -85,6 +86,7 @@ function M.attach()
   require("mdview.core.tab_bar").attach(M.augroup_id) -- the bar of Neovim tabs in the preview (config: browser.tab_bar)
   breadcrumbs.attach(M.augroup_id) -- Session breadcrumbs (config: breadcrumbs); its BufEnter half goes through the hub
   vim_leave.attach(M.augroup_id) -- Stop server on VimLeave
+  require("mdview.bindings.autocmds.auto_reload").attach() -- reload the shown buffer when its file changes on disk (config: browser.auto_reload)
 
   -- Browser->Neovim inbound poller (click-to-navigate + reverse scroll; no-op
   -- unless one is enabled). Not an autocmd, but shares the session lifecycle —

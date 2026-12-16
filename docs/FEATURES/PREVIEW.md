@@ -83,6 +83,24 @@ immediately.
 - **Autocmds:** `TextChanged`, `TextChangedI`, `BufWritePost` — see [../BINDINGS.md#autocommands](../BINDINGS.md#autocommands)
 - **Config:** `live_push_throttle_ms` (default `150`)
 
+## Reload on external changes
+
+Neovim only notices that a file was changed by another program (Claude editing
+it, a formatter, `git checkout`) on `:checktime`, which it runs when it gets
+the focus. The buffer in front, and with it the preview, therefore stayed
+stale until you focused Neovim once. While a session runs, mdview now does that
+check itself, every `browser.auto_reload_ms` (default 1 s), for the buffers
+shown in the windows of the current tab: a changed file is reloaded and the
+one in front is pushed to the preview at once.
+
+Only a buffer **without unsaved changes** is reloaded; with changes of your
+own, or for a deleted file, nothing happens and Neovim warns about it on the
+next focus, as before. The check waits while Neovim is not in Normal mode.
+`browser.auto_reload = false` turns it off.
+
+- **Module:** `lua/mdview/bindings/autocmds/auto_reload.lua`
+- **Config:** `browser.auto_reload` (default `true`), `browser.auto_reload_ms` (default `1000`)
+
 ## Scroll sync (Neovim → browser)
 
 `CursorMoved`/`CursorMovedI` send the cursor's line (and total line count) to
