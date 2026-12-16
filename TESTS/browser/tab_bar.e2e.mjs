@@ -259,6 +259,12 @@ try {
   check(await waitNav('mdview-tab:1/1'), 'a click in the group bar sends tab and buffer to /nav');
   await page.click('#mdview-groupbar [data-tab="1"] .mdview-tabgroup-nr');
   check(await waitNav('mdview-tab:1'), 'a click on the number of a group sends its tab');
+  // Ctrl+ArrowRight: the next buffer of the current tab (9), after notes.md.
+  await page.keyboard.press('Control+ArrowRight');
+  check(
+    await waitNav('mdview-tab:9/1'),
+    'Ctrl+ArrowRight asks for the next buffer of the current tab',
+  );
 
   // The × next to a buffer: a saved one closes at once, one with unsaved
   // changes only after a second click ("Discard?").

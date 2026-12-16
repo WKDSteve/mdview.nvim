@@ -57,6 +57,7 @@ import {
 } from './render/blockEdit';
 import { initToast, showToast } from './render/toast';
 import { initBarAnnounce } from './render/barReorder';
+import { installBarSwitch } from './render/barSwitch';
 import { renderSource } from './render/sourceView';
 import { installViewSwitch, type ViewSwitch } from './render/viewSwitch';
 import { installCopyMenu } from './render/copyMenu';
@@ -535,6 +536,7 @@ async function boot() {
   // The reopen goes through /nav, so it needs the inbound poller (click_navigate,
   // on by default) to be running.
   installHistory({ navigateTo: (abs: string) => navigateTo(abs) });
+  installBarSwitch(href => navigateTo(href));
 
   // Click-to-reveal for private blocks (```private renders to [data-private],
   // blurred by default). Clicking one reveals/re-hides it; :MDViewReveal toggles

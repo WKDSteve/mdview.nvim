@@ -557,6 +557,13 @@ off by default, the group bar on (`browser.group_bar = false` leaves it out):
   that shows it, or `:buffer N` in the tab's current window); a click on the
   number switches to the tab only.
 
+**Ctrl+←/→** anywhere in the preview switches to the previous / next buffer
+of the current tab's group, as a click on it would; past the last buffer comes
+the first again. Without a group bar it steps through the buffer bar. The keys
+are left alone in a text field (there they jump by words) and while a dialog is
+open; pressed quickly several times, each press steps on from the buffer the
+one before asked for, even before Neovim has shown it.
+
 Which buffers belong to a tab: the ones shown in one of its windows, and the
 ones that were shown there before during the session, as long as they are
 still listed. Neovim itself keeps no such list; this is what scope-style

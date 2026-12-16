@@ -12,7 +12,8 @@
 // switch Neovim refused leaves it where it was. Each buffer has a × next to
 // it: "mdview-tab:close:<buf>", or, for a buffer with unsaved changes and only
 // after a second click, "mdview-tab:discard:<buf>". A buffer is moved by
-// dragging it or with Alt+Arrow keys (render/barReorder).
+// dragging it or with Alt+Arrow keys (render/barReorder); Ctrl+Arrow keys
+// switch to the previous / next buffer of the current tab (render/barSwitch).
 //
 // The group bar starts with a fixed column that does not scroll with it: the
 // case icon ("mdview-tab:files:case", only with browser.case_dir set) above
