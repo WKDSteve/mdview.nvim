@@ -431,7 +431,7 @@ return vim.fn.getcwd()]],
       on = "page",
       expect = "(() => { const s = document.querySelector('#mdview-filepicker input[type=search]');"
         .. " s.value = 'targ'; s.dispatchEvent(new Event('input'));"
-        .. " return [...document.querySelectorAll('#mdview-filepicker button[data-path]')]"
+        .. " return [...document.querySelectorAll('#mdview-filepicker button.mdview-filepicker-file')]"
         .. ".map(b => b.dataset.path).join() === 'pick/target.md'; })()",
       note = "the search narrows it to pick/target.md",
     },

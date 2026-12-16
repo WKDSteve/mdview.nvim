@@ -71,6 +71,7 @@ describe("Open… of the bars", function()
     bcfg.defaults.buffer_bar, bcfg.defaults.group_bar = saved.buffer_bar, saved.group_bar
     bcfg.defaults.case_dir = saved.case_dir
     vim.cmd.cd(vim.fn.fnameescape(cwd_before))
+    pcall(vim.cmd, "silent! tabonly | silent! only")
     for _, b in ipairs(vim.api.nvim_list_bufs()) do
       if not bufs_before[b] then
         pcall(vim.api.nvim_buf_delete, b, { force = true })
@@ -113,6 +114,44 @@ describe("Open… of the bars", function()
     tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:docs%2Fguide.md")
     assert.is_true(same_file(vim.api.nvim_buf_get_name(0), path))
     assert.are.same({}, notes)
+  end)
+
+  it("opens an offered file in a new tab, a split, or only as a buffer", function()
+    local path = write("docs/guide.md")
+    local first = vim.api.nvim_get_current_buf()
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:docs%2Fguide.md:tab")
+    assert.are.equal(2, #vim.api.nvim_list_tabpages())
+    assert.is_true(same_file(vim.api.nvim_buf_get_name(0), path))
+    vim.cmd.tabclose()
+
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:docs%2Fguide.md:split")
+    assert.are.equal(2, #vim.api.nvim_tabpage_list_wins(0))
+    assert.is_true(same_file(vim.api.nvim_buf_get_name(0), path))
+    vim.cmd.close()
+
+    vim.api.nvim_win_set_buf(0, first)
+    local before = #vim.api.nvim_list_bufs()
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:docs%2Fguide.md:buffer")
+    assert.are.equal(first, vim.api.nvim_get_current_buf(), "nothing switched")
+    assert.is_true(#vim.api.nvim_list_bufs() >= before)
+    local listed = false
+    for _, b in ipairs(vim.api.nvim_list_bufs()) do
+      if vim.bo[b].buflisted and same_file(vim.api.nvim_buf_get_name(b), path) then
+        listed = true
+      end
+    end
+    assert.is_true(listed, "the file is a listed buffer")
+    assert.are.same({}, notes)
+  end)
+
+  it("treats an unknown place as part of the name, so it is not offered", function()
+    write("a.md")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:a.md:window")
+    assert.are.equal(1, #notes)
+    assert.is_truthy(notes[1]:find("^Not opened: "))
   end)
 
   it("opens a name with spaces and non-ASCII characters", function()

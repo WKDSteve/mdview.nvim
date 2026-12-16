@@ -16,6 +16,10 @@
 --   "mdview-tab:open:<path>"     open <path> (relative to that folder,
 --                                `/`-separated, percent-encoded) in the
 --                                current window
+--   "mdview-tab:open:<path>:<where>"  the same somewhere else: "tab" (a new
+--                                tabpage), "split" (a split of the current
+--                                window) or "buffer" (:badd, listed in the
+--                                bars, nothing switches)
 --
 -- Only what Neovim offered can be opened: <path> must be in the list last sent
 -- to that room, and after symlinks are resolved it must still lie under the
@@ -238,7 +242,21 @@ function M.resolve(room, rel)
   return vim.fs.joinpath(list.cwd, rel)
 end
 
---- Open `encoded` (from "mdview-tab:open:<encoded>") for the preview watching `room`.
+--- Where a file can be opened besides the current window: the command that does it.
+---@type table<string, fun(path: string)>
+M.WHERE = {
+  tab = function(path)
+    vim.cmd.tabedit(path)
+  end,
+  split = function(path)
+    vim.cmd.split(path)
+  end,
+  buffer = function(path)
+    vim.cmd.badd(path)
+  end,
+}
+
+--- Open `encoded` (from "mdview-tab:open:<encoded>[:<where>]") for the preview watching `room`.
 ---@param room string
 ---@param encoded string
 ---@return nil
@@ -246,6 +264,13 @@ function M.open(room, encoded)
   local control = require("mdview.adapter.control")
   local function tell(message)
     pcall(control.send, { notice = message }, room)
+  end
+  -- A trailing ":<where>" only counts for a known place; the path itself has
+  -- no raw ":" (the tab percent-encodes it).
+  local where
+  local head, tail = encoded:match("^(.*):(%a+)$")
+  if head and M.WHERE[tail] then
+    encoded, where = head, tail
   end
   local rel = M.decode(encoded)
   local path, why
@@ -263,7 +288,12 @@ function M.open(room, encoded)
     tell("Neovim is busy (" .. mode.mode .. "): open it once Neovim is back in Normal mode")
     return
   end
-  local ok, err = pcall(vim.cmd.edit, vim.fn.fnameescape(path))
+  local ok, err
+  if where then
+    ok, err = pcall(M.WHERE[where], vim.fn.fnameescape(path))
+  else
+    ok, err = pcall(vim.cmd.edit, vim.fn.fnameescape(path))
+  end
   if not ok then
     tell("Not opened: " .. rel .. ": " .. tostring(err):gsub("^Vim:", ""))
   end

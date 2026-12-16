@@ -7,8 +7,15 @@
 // `files` field of a control message. The folder field above the list asks
 // for another folder ("mdview-tab:files:dir:<dir>", percent-encoded; Neovim
 // expands `~` and takes a relative one from the folder shown). A pick sends
-// "mdview-tab:open:<path>" (path relative to the folder, percent-encoded).
-// Neovim opens only what it offered, so the page never names an arbitrary file.
+// "mdview-tab:open:<path>" (path relative to the folder, percent-encoded); a
+// last ":<where>" says where (OPEN_WHERE). Neovim opens only what it offered,
+// so the page never names an arbitrary file.
+//
+// Each row has its file name, which opens it in the current window, and at its
+// right end a button for each other place: a new tab, a split, or only as a
+// buffer in the background (":badd": listed in the bars, nothing switches).
+// With Shift held (a click, or Enter in the search field) the file is opened
+// and the dialog stays, to open the next one; the row it opened is marked.
 //
 // A native modal dialog: the browser makes the page inert, keeps the focus in
 // it, closes it on Esc and gives the focus back to "Open…". `closedby="any"`
@@ -23,6 +30,14 @@ export const MAX_FILES = 2000;
 export const MAX_PATH = 1000;
 /** At most this many matches are shown; the search narrows the rest. */
 export const MAX_SHOWN = 200;
+
+/** Where a file can be opened besides the current window; the order of the row's buttons. */
+export const OPEN_WHERE = [
+  { id: 'tab', label: 'Tab', title: 'Open in a new tab' },
+  { id: 'split', label: 'Split', title: 'Open in a split of the current window' },
+  { id: 'buffer', label: 'Buffer', title: 'Add as a buffer in the background (nothing switches)' },
+] as const;
+export type OpenWhere = (typeof OPEN_WHERE)[number]['id'];
 
 const DIALOG_ID = 'mdview-filepicker';
 
@@ -48,9 +63,9 @@ export function parseFiles(raw: unknown): FileList | undefined {
   return { cwd: cwd.slice(0, MAX_PATH), list: paths, truncated: truncated === true };
 }
 
-/** The href a pick of `path` sends to /nav. */
-export function openHref(path: string): string {
-  return OPEN_HREF_PREFIX + encodeURIComponent(path);
+/** The href a pick of `path` sends to /nav; `where`: not the current window. */
+export function openHref(path: string, where?: OpenWhere): string {
+  return OPEN_HREF_PREFIX + encodeURIComponent(path) + (where ? `:${where}` : '');
 }
 
 /** The href the folder field sends for `dir`: list that folder instead. */
@@ -148,18 +163,25 @@ function dialog(doc: Document, onPick: (href: string) => void): HTMLDialogElemen
 
   dlg.append(title, where, folder, label, search, status, list, form);
 
+  // Opens `button`'s file where it says; with `keep` the dialog stays open.
+  const pick = (button: Element, keep: boolean): void => {
+    const where = OPEN_WHERE.find(w => w.id === button.getAttribute('data-where'))?.id;
+    if (!keep) dlg.close();
+    onPick(openHref(button.getAttribute('data-path') ?? '', where));
+    if (keep) markOpened(button, where);
+  };
   list.addEventListener('click', event => {
     const button = (event.target as Element | null)?.closest?.('button[data-path]');
     if (!button || !list.contains(button)) return;
-    dlg.close();
-    onPick(openHref(button.getAttribute('data-path') ?? ''));
+    pick(button, (event as MouseEvent).shiftKey);
   });
   search.addEventListener('input', () => render(dlg));
-  // Enter in the search field opens the first match.
+  // Enter in the search field opens the first match, Shift+Enter without closing.
   search.addEventListener('keydown', event => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
-    list.querySelector<HTMLButtonElement>('button[data-path]')?.click();
+    const first = list.querySelector('button[data-path]');
+    if (first) pick(first, event.shiftKey);
   });
   // Light dismiss where `closedby` is missing: a press and a release outside.
   if (!('closedBy' in HTMLDialogElement.prototype)) {
@@ -181,6 +203,18 @@ function dialog(doc: Document, onPick: (href: string) => void): HTMLDialogElemen
 
 const files = new WeakMap<HTMLDialogElement, FileList>();
 
+/** After a pick with the dialog kept open: mark the row and say what happened. */
+function markOpened(button: Element, where: OpenWhere | undefined): void {
+  const row = button.closest('li');
+  const dlg = button.closest('dialog');
+  if (!row || !dlg) return;
+  row.classList.add('mdview-filepicker-opened');
+  const path = button.getAttribute('data-path') ?? '';
+  const how = OPEN_WHERE.find(w => w.id === where)?.title.replace(/^Open /, 'opened ');
+  dlg.querySelector<HTMLElement>('.mdview-filepicker-status')!.textContent =
+    `${path}: ${how ?? 'opened'}`;
+}
+
 function render(dlg: HTMLDialogElement): void {
   const doc = dlg.ownerDocument;
   const data = files.get(dlg);
@@ -195,9 +229,23 @@ function render(dlg: HTMLDialogElement): void {
       const li = doc.createElement('li');
       const button = doc.createElement('button');
       button.type = 'button';
+      button.className = 'mdview-filepicker-file';
       button.dataset.path = path;
       button.textContent = path;
-      li.append(button);
+      button.title = 'Open here (Shift: keep this list open)';
+      const places = doc.createElement('span');
+      places.className = 'mdview-filepicker-where';
+      for (const w of OPEN_WHERE) {
+        const b = doc.createElement('button');
+        b.type = 'button';
+        b.dataset.path = path;
+        b.dataset.where = w.id;
+        b.textContent = w.label;
+        b.title = `${w.title} (Shift: keep this list open)`;
+        b.setAttribute('aria-label', `${w.title}: ${path}`);
+        places.append(b);
+      }
+      li.append(button, places);
       return li;
     }),
   );

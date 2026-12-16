@@ -461,8 +461,11 @@ browser.group_bar ~
   "Open…" at the end of the buffer and the group bar lists the files under
   Neovim's working directory (hidden ones and `node_modules` left out, at
   most 2000) in a dialog with a search field; a pick opens the file in the
-  current window. Only a file Neovim listed, and that still lies under the
-  working directory once symlinks are resolved, is opened.
+  current window. The buttons at the right of a row open it in a new tab,
+  a split or only as a buffer (|:badd|). With Shift held (click, or
+  Shift+Enter in the search field) the dialog stays open. Only a file
+  Neovim listed, and that still lies under the working directory once
+  symlinks are resolved, is opened.
 
   Drag a buffer in the buffer or the group bar to move it, or press
   Alt+Left / Alt+Right on it. The order is kept by mdview for the session

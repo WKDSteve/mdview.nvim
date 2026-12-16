@@ -624,6 +624,14 @@ first, Enter opens the first match. A pick opens the file in Neovim's current
 window (`:edit`), so it becomes a buffer like any other and the preview
 follows it.
 
+At the right end of every row are buttons for the other places: **Tab** (a new
+tab, `:tabedit`), **Split** (`:split` of the current window) and **Buffer**
+(`:badd`: the file is listed in the bars, nothing switches). Hold **Shift**
+while clicking a row or one of its buttons, or press Shift+Enter in the search
+field, and the file is opened but the dialog stays, so several files can be
+opened in a row; the rows already opened are marked and the status line says
+what happened.
+
 The **Folder** field at the top of the dialog lists another folder: type a
 path and press Enter (or *Show*). `~` and `$VARS` are expanded; a relative
 path is taken from the folder shown, so `..` goes up one. The case folder is
