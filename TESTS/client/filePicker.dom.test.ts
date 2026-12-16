@@ -218,6 +218,9 @@ describe('the dialog', () => {
     buf.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
     expect(onPick).toHaveBeenLastCalledWith(openHref(buf.dataset.path!, 'buffer'));
     expect(dialog().open).toBe(true);
+    expect(dialog().querySelector('.mdview-filepicker-status')!.textContent).toBe(
+      `${buf.dataset.path!}: opened as a buffer in the background`,
+    );
   });
 
   it('keeps the dialog open on Shift+Enter in the search field', () => {

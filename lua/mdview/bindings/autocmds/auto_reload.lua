@@ -86,7 +86,7 @@ function M.tick()
   -- Not while Neovim is busy with something else: a reload under the cursor of
   -- an insert, a command line or a pending operator would be a surprise.
   local mode = api.nvim_get_mode()
-  if mode.blocking or mode.mode:sub(1, 1) ~= "n" or vim.fn.getcmdwintype() ~= "" then
+  if mode.blocking or mode.mode ~= "n" or vim.fn.getcmdwintype() ~= "" then
     return
   end
   local current = api.nvim_get_current_buf()

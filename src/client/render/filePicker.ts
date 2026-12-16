@@ -35,7 +35,7 @@ export const MAX_SHOWN = 200;
 export const OPEN_WHERE = [
   { id: 'tab', label: 'Tab', title: 'Open in a new tab' },
   { id: 'split', label: 'Split', title: 'Open in a split of the current window' },
-  { id: 'buffer', label: 'Buffer', title: 'Add as a buffer in the background (nothing switches)' },
+  { id: 'buffer', label: 'Buffer', title: 'Open as a buffer in the background (nothing switches)' },
 ] as const;
 export type OpenWhere = (typeof OPEN_WHERE)[number]['id'];
 
@@ -210,7 +210,9 @@ function markOpened(button: Element, where: OpenWhere | undefined): void {
   if (!row || !dlg) return;
   row.classList.add('mdview-filepicker-opened');
   const path = button.getAttribute('data-path') ?? '';
-  const how = OPEN_WHERE.find(w => w.id === where)?.title.replace(/^Open /, 'opened ');
+  const how = OPEN_WHERE.find(w => w.id === where)
+    ?.title.replace(/^Open /, 'opened ')
+    .replace(/ \(.*\)$/, '');
   dlg.querySelector<HTMLElement>('.mdview-filepicker-status')!.textContent =
     `${path}: ${how ?? 'opened'}`;
 }

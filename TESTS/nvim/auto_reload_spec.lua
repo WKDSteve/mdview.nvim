@@ -114,6 +114,17 @@ describe("reload on external changes", function()
     assert.are.same({ "# one" }, vim.api.nvim_buf_get_lines(0, 0, -1, false))
   end)
 
+  it("stays out of the way while an operator is pending", function()
+    local saved_mode = vim.api.nvim_get_mode
+    vim.api.nvim_get_mode = function()
+      return { mode = "no", blocking = false }
+    end
+    write({ "# two" }, 1000000100)
+    reload.tick()
+    vim.api.nvim_get_mode = saved_mode
+    assert.are.same({ "# one" }, vim.api.nvim_buf_get_lines(0, 0, -1, false))
+  end)
+
   it("starts a timer that checks, and stops it", function()
     local bcfg = require("mdview.config.browser").defaults
     local saved_cfg = { bcfg.auto_reload, bcfg.auto_reload_ms }
