@@ -223,7 +223,7 @@ function M.open(path, from)
   require("mdview.adapter.ws_client").tab_rooms(function(tabs)
     if tabs and vim.tbl_contains(tabs, room) then
       M._opening[room] = nil
-      require("mdview.adapter.control").send({ notice = "Already open in another tab" }, from)
+      require("mdview.adapter.control").send({ notice = "Already open in another tab", noticeKind = "warn" }, from)
       return
     end
     local now = (vim.uv or vim.loop).now()

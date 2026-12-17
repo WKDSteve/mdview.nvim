@@ -30,11 +30,24 @@ export function initToast(doc: Document = document): HTMLElement {
   return el;
 }
 
-/** Show `message` for a few seconds; `ok` picks the neutral color over the warning one. */
-export function showToast(message: string, doc: Document = document, ok = false): void {
+/** What a message says, which picks its color: success, neutral, caution, failure. */
+export const TOAST_KINDS = ['ok', 'info', 'warn', 'error'] as const;
+export type ToastKind = (typeof TOAST_KINDS)[number];
+
+/** `value` if it is a known kind; anything else is an error (the safe, loud one). */
+export function toastKind(value: unknown): ToastKind {
+  return TOAST_KINDS.find(kind => kind === value) ?? 'error';
+}
+
+/** Show `message` for a few seconds, in the color of its `kind` (default: error). */
+export function showToast(
+  message: string,
+  doc: Document = document,
+  kind: ToastKind = 'error',
+): void {
   const el = initToast(doc);
   el.textContent = message.slice(0, MAX_LENGTH);
-  el.classList.toggle('mdview-toast-ok', ok);
+  for (const k of TOAST_KINDS) el.classList.toggle(`mdview-toast-${k}`, k === kind);
   el.classList.add('mdview-toast-on');
 
   if (timer !== null) clearTimeout(timer);

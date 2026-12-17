@@ -22,6 +22,20 @@ describe('showToast', () => {
     expect(all[0].classList.contains('mdview-toast-on')).toBe(true);
   });
 
+  it('colors a message by its kind, one at a time; the default is an error', () => {
+    const el = () => document.querySelector('.mdview-toast')!;
+    showToast('closed', document, 'ok');
+    expect(el().classList.contains('mdview-toast-ok')).toBe(true);
+    showToast('careful', document, 'warn');
+    expect(el().classList.contains('mdview-toast-warn')).toBe(true);
+    expect(el().classList.contains('mdview-toast-ok')).toBe(false);
+    showToast('failed');
+    for (const kind of ['ok', 'info', 'warn']) {
+      expect(el().classList.contains(`mdview-toast-${kind}`)).toBe(false);
+    }
+    expect(el().classList.contains('mdview-toast-error')).toBe(true);
+  });
+
   it('shows text, never markup, and caps its length', () => {
     showToast('<img src=x onerror=alert(1)>' + 'x'.repeat(500));
     const el = document.querySelector('.mdview-toast')!;

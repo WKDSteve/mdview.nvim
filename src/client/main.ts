@@ -853,7 +853,7 @@ async function boot() {
     if (msg.notice !== undefined) {
       // A short message from Neovim for the person at the preview, e.g. that a
       // block edit was not applied. Shown as text, never as markup.
-      toast(msg.notice);
+      showToast(msg.notice, document, msg.noticeKind);
     }
     if (msg.editBlocks !== undefined && container) {
       // `:MDView edit` switching block editing on/off for this session. Off

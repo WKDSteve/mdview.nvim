@@ -48,7 +48,7 @@ local function tell(key, message)
   require("lib.nvim.notify").create("").notify("[mdview] " .. PREFIX .. message, vim.log.levels.WARN)
   require("mdview.helper.log").debug(PREFIX .. message, nil, "writeback", true)
   if key then
-    pcall(require("mdview.adapter.control").send, { notice = PREFIX .. message }, key)
+    pcall(require("mdview.adapter.control").send, { notice = PREFIX .. message, noticeKind = "warn" }, key)
   end
 end
 

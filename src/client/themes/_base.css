@@ -977,8 +977,18 @@ body {
   opacity: 1;
 }
 
+/* One color per kind of message (render/toast.ts); white text on each. The
+   default, an error, is the base color above. */
 .mdview-toast.mdview-toast-ok {
   background: #1f5133;
+}
+
+.mdview-toast.mdview-toast-info {
+  background: #234a73;
+}
+
+.mdview-toast.mdview-toast-warn {
+  background: #7a5410;
 }
 
 /* "Copy" button and its menu (render/copyMenu.ts). Both sit on <body>, outside

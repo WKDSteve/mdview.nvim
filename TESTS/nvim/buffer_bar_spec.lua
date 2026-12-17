@@ -12,7 +12,7 @@ local bcfg = require("mdview.config.browser")
 local ROOM = "room.md"
 
 describe("the buffer and group bars", function()
-  local saved, sent, notes, home, bufs_before
+  local saved, sent, notes, kinds, home, bufs_before
 
   before_each(function()
     saved = {
@@ -24,10 +24,11 @@ describe("the buffer and group bars", function()
       buffer_bar = bcfg.defaults.buffer_bar,
       group_bar = bcfg.defaults.group_bar,
     }
-    sent, notes = {}, {}
+    sent, notes, kinds = {}, {}, {}
     control.send = function(fields, room)
       if fields.notice then
         notes[#notes + 1] = fields.notice
+        kinds[#kinds + 1] = fields.noticeKind
       else
         sent[#sent + 1] = vim.tbl_extend("force", { room = room }, fields)
       end
@@ -439,6 +440,7 @@ describe("the buffer and group bars", function()
     tab_bar.handle(ROOM, tab_bar.PREFIX .. "b" .. a)
     assert.are.equal(b, vim.api.nvim_get_current_buf())
     assert.are.equal(1, #notes)
+    assert.are.equal("warn", kinds[1])
   end)
 
   it("the × closes a saved buffer; its window stays and shows the buffer used before", function()
@@ -451,6 +453,7 @@ describe("the buffer and group bars", function()
     assert.are.equal(wins, #vim.api.nvim_list_wins())
     assert.are.equal(a, vim.api.nvim_win_get_buf(win))
     assert.is_true(notes[1]:find("closed", 1, true) ~= nil)
+    assert.are.equal("ok", kinds[1]) -- a success is shown green, not red
   end)
 
   it("the × does not close a buffer with unsaved changes, and says so", function()
@@ -460,6 +463,7 @@ describe("the buffer and group bars", function()
     assert.is_true(vim.bo[a].buflisted)
     assert.are.same({ "unsaved" }, vim.api.nvim_buf_get_lines(a, 0, -1, false))
     assert.is_true(notes[1]:find("unsaved", 1, true) ~= nil)
+    assert.are.equal("warn", kinds[1])
   end)
 
   it("discard closes it and drops the unsaved changes", function()
@@ -470,6 +474,7 @@ describe("the buffer and group bars", function()
     assert.is_false(vim.bo[a].buflisted)
     assert.is_false(vim.api.nvim_buf_is_loaded(a))
     assert.is_true(notes[1]:find("discarded", 1, true) ~= nil)
+    assert.are.equal("ok", kinds[1])
   end)
 
   it("closing the only buffer leaves an empty one in its window", function()

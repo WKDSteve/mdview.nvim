@@ -42,6 +42,17 @@ describe('parseControl', () => {
     expect(msg.notice).toBeUndefined();
   });
 
+  it('keeps the kind of a notice, and takes an unknown or missing one for an error', () => {
+    const kind = (raw: string) => parseControl(raw)!.noticeKind;
+    expect(kind('{"notice":"x","noticeKind":"ok"}')).toBe('ok');
+    expect(kind('{"notice":"x","noticeKind":"warn"}')).toBe('warn');
+    expect(kind('{"notice":"x","noticeKind":"info"}')).toBe('info');
+    expect(kind('{"notice":"x"}')).toBe('error');
+    expect(kind('{"notice":"x","noticeKind":"<b>"}')).toBe('error');
+    expect(kind('{"notice":"x","noticeKind":3}')).toBe('error');
+    expect(kind('{"noticeKind":"ok"}')).toBeUndefined();
+  });
+
   it('keeps a notice as text, cut to the limit, and ignores an empty one', () => {
     expect(parseControl('{"notice":"Not applied"}')!.notice).toBe('Not applied');
     expect(parseControl('{"notice":""}')!.notice).toBeUndefined();

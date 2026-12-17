@@ -167,7 +167,7 @@ end
 ---@return nil
 function M.request(room, arg)
   local function tell(message)
-    pcall(require("mdview.adapter.control").send, { notice = message }, room)
+    pcall(require("mdview.adapter.control").send, { notice = message, noticeKind = "error" }, room)
   end
   if arg == "files" then
     M.send(room)
@@ -262,8 +262,8 @@ M.WHERE = {
 ---@return nil
 function M.open(room, encoded)
   local control = require("mdview.adapter.control")
-  local function tell(message)
-    pcall(control.send, { notice = message }, room)
+  local function tell(message, kind)
+    pcall(control.send, { notice = message, noticeKind = kind or "error" }, room)
   end
   -- A trailing ":<where>" only counts for a known place; the path itself has
   -- no raw ":" (the tab percent-encodes it).
@@ -285,7 +285,7 @@ function M.open(room, encoded)
   end
   local mode = api.nvim_get_mode()
   if mode.blocking or mode.mode:sub(1, 1) ~= "n" then
-    tell("Neovim is busy (" .. mode.mode .. "): open it once Neovim is back in Normal mode")
+    tell("Neovim is busy (" .. mode.mode .. "): open it once Neovim is back in Normal mode", "warn")
     return
   end
   local ok, err

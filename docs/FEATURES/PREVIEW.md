@@ -674,6 +674,24 @@ Neovim is not in Normal mode, opens nothing and says why in the preview.
 - **Module:** `lua/mdview/core/tab_bar.lua`, `lua/mdview/core/file_picker.lua`,
   `src/client/render/tabBar.ts`, `src/client/render/filePicker.ts`
 
+## Messages in the preview
+
+What Neovim has to tell the person at the preview (a buffer was closed, a file
+was not opened, Neovim is busy) appears as a short message at the bottom right
+for a few seconds. Its color says what kind it is: **green** for something that
+worked ("notes.md closed", "Opened notes-copy.md in Neovim"), **amber** for
+something that did not happen but is no fault (Neovim is busy, a buffer has
+unsaved changes, "Already open in another tab"), **red** for a failure
+("Not opened: …: E1513"), and **blue** for plain information. A message
+without a kind is shown red, so an unknown one is never taken for a success.
+
+- **Protocol:** the control message has `notice` (text, at most 200
+  characters) and `noticeKind` (`ok`, `info`, `warn`, `error`; anything else
+  counts as `error`). The text is shown as text, never as markup.
+- **Module:** `src/client/render/toast.ts`, `src/client/render/controlMessage.ts`,
+  `lua/mdview/adapter/control.lua` (the senders: `core/tab_bar.lua`,
+  `core/file_picker.lua`, `core/new_buffer.lua`, `core/side_tabs.lua`)
+
 ## Task-list checkbox sync
 
 Ticking a GFM task-list checkbox (`- [ ]` / `- [x]`) in the preview writes the

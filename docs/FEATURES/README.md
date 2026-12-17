@@ -85,6 +85,10 @@ In detail in [`PREVIEW.md`](PREVIEW.md).
   current window, a new tab, a split or just as a buffer; Shift keeps the
   list open). See
   [`PREVIEW.md`](PREVIEW.md#buffer-bar-and-group-bar).
+- **Messages by kind** — what Neovim tells the preview (closed, not opened,
+  busy) is colored by its kind: green for a success, amber for "not now", red
+  for a failure, blue for information. See
+  [`PREVIEW.md`](PREVIEW.md#messages-in-the-preview).
 - **New buffer from the preview** — *Open in a new Neovim buffer* / *tab* in
   the Copy menu puts the Markdown of the selection (or the whole document) into
   a new buffer in the current window, or in a tab of its own. See

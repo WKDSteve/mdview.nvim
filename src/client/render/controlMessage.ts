@@ -13,6 +13,7 @@ import {
   type TabEntry,
 } from './tabBar';
 import { parseFiles, type FileList } from './filePicker';
+import { toastKind, type ToastKind } from './toast';
 
 export interface ControlMessage {
   overlay?: { name: string; on: boolean };
@@ -35,6 +36,8 @@ export interface ControlMessage {
   images?: string;
   /** Non-empty, cut to MAX_NOTICE_LENGTH. */
   notice?: string;
+  /** The color of the notice: a known kind, else an error. */
+  noticeKind?: ToastKind;
   editBlocks?: boolean;
   clickCursor?: boolean;
   selectionSync?: boolean;
@@ -102,6 +105,7 @@ export function parseControl(json: string): ControlMessage | null {
   }
   if (typeof raw.notice === 'string' && raw.notice !== '') {
     msg.notice = raw.notice.slice(0, MAX_NOTICE_LENGTH);
+    msg.noticeKind = toastKind(raw.noticeKind);
   }
   if (typeof raw.editBlocks === 'boolean') msg.editBlocks = raw.editBlocks;
   if (typeof raw.clickCursor === 'boolean') msg.clickCursor = raw.clickCursor;

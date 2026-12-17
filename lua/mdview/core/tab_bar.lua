@@ -653,8 +653,9 @@ function M.close_buffer(room, buf, discard)
     return
   end
   local control = require("mdview.adapter.control")
-  local function tell(message)
-    pcall(control.send, { notice = message }, room)
+  --- `kind`: "ok", "warn" or "error" (the color of the message in the preview).
+  local function tell(message, kind)
+    pcall(control.send, { notice = message, noticeKind = kind }, room)
   end
   if not buf or not api.nvim_buf_is_valid(buf) or not vim.bo[buf].buflisted then
     -- Closed since the list was sent: show the lists as they are now.
@@ -663,12 +664,12 @@ function M.close_buffer(room, buf, discard)
   end
   local mode = busy()
   if mode then
-    tell("Neovim is busy (" .. mode .. "): close it once Neovim is back in Normal mode")
+    tell("Neovim is busy (" .. mode .. "): close it once Neovim is back in Normal mode", "warn")
     return
   end
   local name = label(buf)
   if vim.bo[buf].modified and not discard then
-    tell(name .. " has unsaved changes: not closed")
+    tell(name .. " has unsaved changes: not closed", "warn")
     M.push(room)
     return
   end
@@ -681,11 +682,11 @@ function M.close_buffer(room, buf, discard)
     vim.cmd((discard and "bdelete! " or "bdelete ") .. buf)
   end)
   if not ok then
-    tell(name .. " not closed: " .. tostring(err))
+    tell(name .. " not closed: " .. tostring(err), "error")
     M.push(room)
     return
   end
-  tell(discard and (name .. " closed, its changes discarded") or (name .. " closed"))
+  tell(discard and (name .. " closed, its changes discarded") or (name .. " closed"), "ok")
 end
 
 --- Act on a message of a bar from the preview watching `room`.
@@ -757,6 +758,7 @@ function M.handle(room, href)
     -- The bars are set back to where Neovim is.
     pcall(require("mdview.adapter.control").send, {
       notice = "Neovim is busy (" .. mode .. "): switch once it is back in Normal mode",
+      noticeKind = "warn",
     }, room)
     M.push(room)
     return

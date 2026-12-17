@@ -145,8 +145,9 @@ end
 --- Tell the tab of `room`.
 ---@param room string
 ---@param message string
-local function tell(room, message)
-  pcall(require("mdview.adapter.control").send, { notice = message }, room)
+---@param kind string|nil "ok", "warn" or "error" (default)
+local function tell(room, message, kind)
+  pcall(require("mdview.adapter.control").send, { notice = message, noticeKind = kind or "error" }, room)
 end
 
 --- Act on a request from the tab watching `room`.
@@ -166,7 +167,7 @@ function M.handle(room, href, source_buffer)
   end
   local mode = api.nvim_get_mode()
   if mode.blocking or mode.mode:sub(1, 1) ~= "n" then
-    tell(room, "Neovim is busy (" .. mode.mode .. "): try again once it is back in Normal mode")
+    tell(room, "Neovim is busy (" .. mode.mode .. "): try again once it is back in Normal mode", "warn")
     return
   end
   local count = api.nvim_buf_line_count(buf)
@@ -183,7 +184,11 @@ function M.handle(room, href, source_buffer)
     tell(room, "No new buffer: " .. tostring(result))
     return
   end
-  tell(room, ("Opened %s in Neovim (%d lines)"):format(vim.fn.fnamemodify(api.nvim_buf_get_name(result), ":t"), #lines))
+  tell(
+    room,
+    ("Opened %s in Neovim (%d lines)"):format(vim.fn.fnamemodify(api.nvim_buf_get_name(result), ":t"), #lines),
+    "ok"
+  )
 end
 
 return M

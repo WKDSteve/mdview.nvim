@@ -251,7 +251,7 @@ end
 ---@param message string
 ---@return nil
 local function tell_tab(key, message)
-  pcall(require("mdview.adapter.control").send, { notice = "Not saved: " .. message }, key)
+  pcall(require("mdview.adapter.control").send, { notice = "Not saved: " .. message, noticeKind = "warn" }, key)
 end
 
 -- Time of the user's last keystroke (`vim.uv.now()` ms), for `when_not_inserting`.
