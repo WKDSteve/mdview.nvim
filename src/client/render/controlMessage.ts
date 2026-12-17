@@ -38,6 +38,8 @@ export interface ControlMessage {
   notice?: string;
   /** The color of the notice: a known kind, else an error. */
   noticeKind?: ToastKind;
+  /** A button of the notice (a fixed id; the label is text, cut to a few characters). */
+  noticeAction?: { id: NoticeActionId; label: string };
   editBlocks?: boolean;
   clickCursor?: boolean;
   selectionSync?: boolean;
@@ -57,6 +59,17 @@ export interface ControlMessage {
 }
 
 export const MAX_NOTICE_LENGTH = 200;
+export const MAX_ACTION_LABEL = 40;
+/** The buttons a notice may carry; the page never makes one up. */
+export const NOTICE_ACTIONS = ['normal'] as const;
+export type NoticeActionId = (typeof NOTICE_ACTIONS)[number];
+
+function parseNoticeAction(raw: unknown): { id: NoticeActionId; label: string } | undefined {
+  if (!isObject(raw)) return undefined;
+  const id = NOTICE_ACTIONS.find(known => known === raw.id);
+  if (id === undefined || typeof raw.label !== 'string' || raw.label === '') return undefined;
+  return { id, label: raw.label.slice(0, MAX_ACTION_LABEL) };
+}
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -106,6 +119,8 @@ export function parseControl(json: string): ControlMessage | null {
   if (typeof raw.notice === 'string' && raw.notice !== '') {
     msg.notice = raw.notice.slice(0, MAX_NOTICE_LENGTH);
     msg.noticeKind = toastKind(raw.noticeKind);
+    const action = parseNoticeAction(raw.noticeAction);
+    if (action) msg.noticeAction = action;
   }
   if (typeof raw.editBlocks === 'boolean') msg.editBlocks = raw.editBlocks;
   if (typeof raw.clickCursor === 'boolean') msg.clickCursor = raw.clickCursor;

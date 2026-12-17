@@ -59,6 +59,8 @@ export interface GroupEntry {
 
 export const TAB_HREF_PREFIX = 'mdview-tab:';
 export const TAB_REFRESH_HREF = `${TAB_HREF_PREFIX}refresh`;
+/** The button of a "Neovim is busy" message (render/toast.ts): leave the mode, redo the request. */
+export const TAB_ACT_NORMAL_HREF = `${TAB_HREF_PREFIX}act:normal`;
 /** "Open…" of the buffer bar and the explorer icon of the group bar: ask Neovim for the files of its cwd (render/filePicker). */
 export const FILES_HREF = `${TAB_HREF_PREFIX}files`;
 /** The case icon of the group bar: the file explorer in browser.case_dir. */

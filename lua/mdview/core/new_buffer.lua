@@ -170,7 +170,9 @@ function M.handle(room, href, source_buffer)
   end
   local mode = api.nvim_get_mode()
   if mode.blocking or mode.mode:sub(1, 1) ~= "n" then
-    tell(room, "Neovim is busy (" .. mode.mode .. "): try again once it is back in Normal mode", "warn")
+    require("mdview.core.busy").notice(room, mode.mode, "try again once it is back in Normal mode", function()
+      M.handle(room, href, source_buffer)
+    end)
     return
   end
   local count = api.nvim_buf_line_count(buf)

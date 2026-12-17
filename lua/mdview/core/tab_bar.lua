@@ -666,7 +666,9 @@ function M.close_buffer(room, buf, discard)
   end
   local mode = busy()
   if mode then
-    tell("Neovim is busy (" .. mode .. "): close it once Neovim is back in Normal mode", "warn")
+    require("mdview.core.busy").notice(room, mode, "close it once Neovim is back in Normal mode", function()
+      M.close_buffer(room, buf, discard)
+    end)
     return
   end
   local name = label(buf)
@@ -702,6 +704,11 @@ function M.handle(room, href)
   local arg = href:sub(#M.PREFIX + 1)
   if arg == M.REFRESH then
     M.push(room)
+    return
+  end
+  -- The button of a "Neovim is busy" message: leave the mode, redo the request.
+  if arg == "act:" .. require("mdview.core.busy").ACTION then
+    require("mdview.core.busy").act(room)
     return
   end
   -- The file explorer: "Open…" of the buffer bar, the icons of the group bar.
@@ -758,10 +765,9 @@ function M.handle(room, href)
   local mode = busy()
   if mode then
     -- The bars are set back to where Neovim is.
-    pcall(require("mdview.adapter.control").send, {
-      notice = "Neovim is busy (" .. mode .. "): switch once it is back in Normal mode",
-      noticeKind = "warn",
-    }, room)
+    require("mdview.core.busy").notice(room, mode, "switch once it is back in Normal mode", function()
+      M.handle(room, href)
+    end)
     M.push(room)
     return
   end

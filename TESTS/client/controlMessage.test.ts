@@ -53,6 +53,24 @@ describe('parseControl', () => {
     expect(kind('{"noticeKind":"ok"}')).toBeUndefined();
   });
 
+  it('keeps a button of a notice only with a known id and a text label', () => {
+    const action = (raw: string) => parseControl(raw)!.noticeAction;
+    expect(action('{"notice":"x","noticeAction":{"id":"normal","label":"Escape"}}')).toEqual({
+      id: 'normal',
+      label: 'Escape',
+    });
+    const long = 'y'.repeat(100);
+    expect(
+      action(`{"notice":"x","noticeAction":{"id":"normal","label":"${long}"}}`)!.label,
+    ).toHaveLength(40);
+    expect(action('{"notice":"x","noticeAction":{"id":"rm -rf","label":"Go"}}')).toBeUndefined();
+    expect(action('{"notice":"x","noticeAction":{"id":"normal","label":""}}')).toBeUndefined();
+    expect(action('{"notice":"x","noticeAction":{"id":"normal","label":3}}')).toBeUndefined();
+    expect(action('{"notice":"x","noticeAction":"normal"}')).toBeUndefined();
+    expect(action('{"notice":"x"}')).toBeUndefined();
+    expect(action('{"noticeAction":{"id":"normal","label":"Go"}}')).toBeUndefined();
+  });
+
   it('keeps a notice as text, cut to the limit, and ignores an empty one', () => {
     expect(parseControl('{"notice":"Not applied"}')!.notice).toBe('Not applied');
     expect(parseControl('{"notice":""}')!.notice).toBeUndefined();

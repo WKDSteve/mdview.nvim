@@ -80,7 +80,14 @@ import { WRITE_BACK_MESSAGES, postJson, writeBackUrl } from './render/writeBack'
 import { sendToggle } from './render/toggleSend';
 import { waitForSession } from './render/orphan';
 import { installClickCursor } from './render/clickCursor';
-import { applyBuffers, applyGroups, applyTabs, tabHref, TAB_REFRESH_HREF } from './render/tabBar';
+import {
+  applyBuffers,
+  applyGroups,
+  applyTabs,
+  tabHref,
+  TAB_ACT_NORMAL_HREF,
+  TAB_REFRESH_HREF,
+} from './render/tabBar';
 import { showFiles } from './render/filePicker';
 import { highlight, parseHighlighter } from './highlight';
 import init, { render_markdown, private_line_ranges } from './wasm-render/mdview_wasm_render.js';
@@ -853,7 +860,13 @@ async function boot() {
     if (msg.notice !== undefined) {
       // A short message from Neovim for the person at the preview, e.g. that a
       // block edit was not applied. Shown as text, never as markup.
-      showToast(msg.notice, document, msg.noticeKind);
+      const action = msg.noticeAction;
+      showToast(
+        msg.notice,
+        document,
+        msg.noticeKind,
+        action && { label: action.label, onClick: () => navigateTo(TAB_ACT_NORMAL_HREF) },
+      );
     }
     if (msg.editBlocks !== undefined && container) {
       // `:MDView edit` switching block editing on/off for this session. Off

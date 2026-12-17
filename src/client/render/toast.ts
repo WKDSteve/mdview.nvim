@@ -9,6 +9,15 @@
 const ID = 'mdview-toast';
 const MAX_LENGTH = 200;
 const SHOW_MS = 4000;
+/** A message with a button stays long enough to read it and reach the button. */
+const SHOW_ACTION_MS = 12000;
+const MAX_LABEL = 40;
+
+/** A button of a message: what it says and what a click does. */
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
 
 let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -44,19 +53,36 @@ export function showToast(
   message: string,
   doc: Document = document,
   kind: ToastKind = 'error',
+  action?: ToastAction,
 ): void {
   const el = initToast(doc);
   el.textContent = message.slice(0, MAX_LENGTH);
+  el.classList.toggle('mdview-toast-actionable', action !== undefined);
+  if (action) {
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.className = 'mdview-toast-action';
+    button.textContent = action.label.slice(0, MAX_LABEL);
+    button.addEventListener('click', () => {
+      // Once: the request it redoes is gone after that.
+      button.disabled = true;
+      action.onClick();
+    });
+    el.append(button);
+  }
   for (const k of TOAST_KINDS) el.classList.toggle(`mdview-toast-${k}`, k === kind);
   el.classList.add('mdview-toast-on');
 
   if (timer !== null) clearTimeout(timer);
-  timer = setTimeout(() => {
-    const shown = doc.getElementById(ID);
-    if (shown) {
-      shown.classList.remove('mdview-toast-on');
-      shown.textContent = '';
-    }
-    timer = null;
-  }, SHOW_MS);
+  timer = setTimeout(
+    () => {
+      const shown = doc.getElementById(ID);
+      if (shown) {
+        shown.classList.remove('mdview-toast-on', 'mdview-toast-actionable');
+        shown.textContent = '';
+      }
+      timer = null;
+    },
+    action ? SHOW_ACTION_MS : SHOW_MS,
+  );
 }

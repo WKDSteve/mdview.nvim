@@ -261,6 +261,7 @@ M.WHERE = {
 ---@param encoded string
 ---@return nil
 function M.open(room, encoded)
+  local original = encoded
   local control = require("mdview.adapter.control")
   local function tell(message, kind)
     pcall(control.send, { notice = message, noticeKind = kind or "error" }, room)
@@ -285,7 +286,9 @@ function M.open(room, encoded)
   end
   local mode = api.nvim_get_mode()
   if mode.blocking or mode.mode:sub(1, 1) ~= "n" then
-    tell("Neovim is busy (" .. mode.mode .. "): open it once Neovim is back in Normal mode", "warn")
+    require("mdview.core.busy").notice(room, mode.mode, "open it once Neovim is back in Normal mode", function()
+      M.open(room, original)
+    end)
     return
   end
   -- Not from a window that cannot show it (a file tree, E1513): tab and buffer

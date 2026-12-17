@@ -977,6 +977,28 @@ body {
   opacity: 1;
 }
 
+/* A message with a button can be clicked; the others never get in the way. */
+.mdview-toast.mdview-toast-actionable {
+  pointer-events: auto;
+}
+
+.mdview-toast-action {
+  display: block;
+  margin-top: 0.5em;
+  padding: 0.25em 0.7em;
+  font: inherit;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.mdview-toast-action:hover,
+.mdview-toast-action:focus-visible {
+  background: rgba(255, 255, 255, 0.3);
+}
+
 /* One color per kind of message (render/toast.ts); white text on each. The
    default, an error, is the base color above. */
 .mdview-toast.mdview-toast-ok {

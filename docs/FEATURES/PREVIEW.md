@@ -691,11 +691,22 @@ unsaved changes, "Already open in another tab"), **red** for a failure
 ("Not opened: …: E1513"), and **blue** for plain information. A message
 without a kind is shown red, so an unknown one is never taken for a success.
 
+**"Neovim is busy" with a button.** A request (open a file, switch or close a
+buffer, a new buffer) is refused while Neovim is not in Normal mode, because it
+would cut into what you are doing there. When leaving the mode loses nothing
+(visual and select mode, a pending operator, insert and replace mode) the
+message has a button, **Escape to Normal mode**: one click presses `<Esc>` in
+Neovim and then does what was asked, with no second pick. Not offered in a
+command line (what is typed there would be dropped). The request is kept for 30
+seconds; after that the button only says it has expired.
+
 - **Protocol:** the control message has `notice` (text, at most 200
   characters) and `noticeKind` (`ok`, `info`, `warn`, `error`; anything else
-  counts as `error`). The text is shown as text, never as markup.
+  counts as `error`). The text is shown as text, never as markup. A notice may carry
+  `noticeAction` (`{ id = "normal", label = … }`; only known ids, the label is
+  text cut to 40 characters); the click sends `mdview-tab:act:<id>`.
 - **Module:** `src/client/render/toast.ts`, `src/client/render/controlMessage.ts`,
-  `lua/mdview/adapter/control.lua` (the senders: `core/tab_bar.lua`,
+  `lua/mdview/core/busy.lua`, `lua/mdview/adapter/control.lua` (the senders: `core/tab_bar.lua`,
   `core/file_picker.lua`, `core/new_buffer.lua`, `core/side_tabs.lua`)
 
 ## Task-list checkbox sync

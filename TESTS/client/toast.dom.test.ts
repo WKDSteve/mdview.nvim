@@ -36,6 +36,31 @@ describe('showToast', () => {
     expect(el().classList.contains('mdview-toast-error')).toBe(true);
   });
 
+  it('shows a button that acts once, and drops it with the next message', () => {
+    const onClick = vi.fn();
+    showToast('busy', document, 'warn', { label: 'Escape to Normal mode', onClick });
+    const el = document.querySelector('.mdview-toast')!;
+    const button = el.querySelector<HTMLButtonElement>('button.mdview-toast-action')!;
+    expect(button.textContent).toBe('Escape to Normal mode');
+    expect(el.classList.contains('mdview-toast-actionable')).toBe(true);
+    button.click();
+    button.click();
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(button.disabled).toBe(true);
+    showToast('next');
+    expect(el.querySelector('button')).toBeNull();
+    expect(el.classList.contains('mdview-toast-actionable')).toBe(false);
+  });
+
+  it('keeps a message with a button longer than a plain one', () => {
+    showToast('busy', document, 'warn', { label: 'Go', onClick: () => {} });
+    vi.advanceTimersByTime(4100);
+    const el = document.querySelector('.mdview-toast')!;
+    expect(el.classList.contains('mdview-toast-on')).toBe(true);
+    vi.advanceTimersByTime(9000);
+    expect(el.classList.contains('mdview-toast-on')).toBe(false);
+  });
+
   it('shows text, never markup, and caps its length', () => {
     showToast('<img src=x onerror=alert(1)>' + 'x'.repeat(500));
     const el = document.querySelector('.mdview-toast')!;
