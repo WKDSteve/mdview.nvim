@@ -553,7 +553,7 @@ async function boot() {
   // "Copy" button and right-click menu: rich or plain text (render/copyDoc.ts).
   if (container) {
     installCopyMenu(container, {
-      notify: (message, ok) => showToast(message, document, ok),
+      notify: (message, ok) => showToast(message, document, ok ? 'ok' : 'error'),
       // "Open in a new Neovim buffer / tab" goes through /nav (render/newBuffer.ts).
       newBuffer:
         params.get('nav') === '1'
