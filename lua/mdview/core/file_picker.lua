@@ -288,6 +288,11 @@ function M.open(room, encoded)
     tell("Neovim is busy (" .. mode.mode .. "): open it once Neovim is back in Normal mode", "warn")
     return
   end
+  -- Not from a window that cannot show it (a file tree, E1513): tab and buffer
+  -- do not depend on the current window.
+  if where ~= "tab" and where ~= "buffer" then
+    pcall(require("mdview.core.target_win").focus)
+  end
   local ok, err
   if where then
     ok, err = pcall(M.WHERE[where], vim.fn.fnameescape(path))

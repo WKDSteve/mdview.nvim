@@ -671,6 +671,12 @@ resolved: the browser can ask for the names in a folder, but never for a file
 that was not in such a list. A folder that does not exist, or a pick while
 Neovim is not in Normal mode, opens nothing and says why in the preview.
 
+The file opens in an **editor window**: with a file tree focused (a pinned
+window, E1513) it goes to the window used last, or to any other ordinary
+window of the tab, or to a new one next to the tree; the same holds for a click
+in the buffer or group bar and for "Open in a new Neovim buffer"
+(`lua/mdview/core/target_win.lua`).
+
 - **Module:** `lua/mdview/core/tab_bar.lua`, `lua/mdview/core/file_picker.lua`,
   `src/client/render/tabBar.ts`, `src/client/render/filePicker.ts`
 

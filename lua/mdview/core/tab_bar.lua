@@ -615,6 +615,8 @@ local function show_buffer(buf)
       return
     end
   end
+  -- An editor window, not the file tree that may be focused (E1513).
+  pcall(require("mdview.core.target_win").focus)
   vim.cmd.buffer(buf)
 end
 

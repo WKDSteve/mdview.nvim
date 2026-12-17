@@ -132,6 +132,9 @@ function M.open(lines, source, where)
   api.nvim_buf_set_name(buf, M.free_name(source))
   vim.bo[buf].filetype = "markdown"
   vim.bo[buf].modified = true
+  if where ~= "tab" then
+    pcall(require("mdview.core.target_win").focus)
+  end
   local ok, err = pcall(vim.cmd, (where == "tab" and "tab sbuffer " or "buffer ") .. buf)
   if not ok then
     -- Not shown ('nohidden' and a modified buffer in the window, say): a

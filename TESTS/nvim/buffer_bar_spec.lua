@@ -110,6 +110,20 @@ describe("the buffer and group bars", function()
     assert.are.equal(a, vim.api.nvim_get_current_buf())
   end)
 
+  it("a click with a pinned file tree focused shows the buffer in the editor window (no E1513)", function()
+    local a = md_buffer("mdview_spec_bufbar_tree_a.md")
+    md_buffer("mdview_spec_bufbar_tree_b.md")
+    local editor = vim.api.nvim_get_current_win()
+    vim.cmd("topleft vertical new")
+    local tree = vim.api.nvim_get_current_win()
+    vim.wo[tree].winfixbuf = true
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "b" .. a)
+    assert.are.same({}, notes)
+    assert.are.equal(a, vim.api.nvim_win_get_buf(editor))
+    assert.are.equal(editor, vim.api.nvim_get_current_win())
+    vim.wo[tree].winfixbuf = false
+  end)
+
   it("a buffer click with the buffer bar off does nothing", function()
     local a = md_buffer("mdview_spec_bufbar_off_a.md")
     local b = md_buffer("mdview_spec_bufbar_off_b.md")
