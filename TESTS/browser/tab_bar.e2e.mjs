@@ -281,6 +281,47 @@ try {
   await page.click(discardSel);
   check(await waitNav('mdview-tab:discard:4'), 'the second click sends discard to /nav');
 
+  // The file dialog (the explorer icon of the group bar): a plain click opens the file and closes the list, a click
+  // with Shift held opens it and leaves the list open.
+  await page.click('#mdview-groupbar [data-href="mdview-tab:files"]');
+  check(await waitNav('mdview-tab:files'), 'the explorer icon asks Neovim for the files');
+  await control({ files: { cwd: '~/proj', list: ['a.md', 'docs/b.md'], truncated: false } });
+  await page.waitForSelector('#mdview-filepicker[open]', { timeout: 5000 });
+  await page.click('#mdview-filepicker button.mdview-filepicker-file[data-path="a.md"]', {
+    modifiers: ['Shift'],
+  });
+  check(await waitNav('mdview-tab:open:a.md'), 'a Shift+click sends the file to /nav');
+  check(
+    await page.evaluate(() => document.getElementById('mdview-filepicker')?.open === true),
+    'the file dialog is still open after a Shift+click',
+  );
+  check(
+    await page.evaluate(
+      () => !!document.querySelector('#mdview-filepicker li.mdview-filepicker-opened'),
+    ),
+    'the row that was opened is marked',
+  );
+  await page.click(
+    '#mdview-filepicker button[data-path="docs%2Fb.md"][data-where="split"]'.replace('%2F', '/'),
+    {
+      modifiers: ['Control'],
+    },
+  );
+  check(
+    await waitNav('mdview-tab:open:docs%2Fb.md:split'),
+    'a Ctrl+click on the Split button opens it in a split',
+  );
+  check(
+    await page.evaluate(() => document.getElementById('mdview-filepicker')?.open === true),
+    'the file dialog is still open after a Ctrl+click',
+  );
+  await page.click('#mdview-filepicker button.mdview-filepicker-file[data-path="docs/b.md"]');
+  check(await waitNav('mdview-tab:open:docs%2Fb.md'), 'a plain click sends the file to /nav');
+  check(
+    await page.evaluate(() => document.getElementById('mdview-filepicker')?.open !== true),
+    'a plain click closes the file dialog',
+  );
+
   // "Open in a new Neovim buffer" in the Copy menu: the selected source lines.
   await page.evaluate(() => {
     const p = [...document.querySelectorAll('#mdview-root p')].find(
