@@ -1,7 +1,7 @@
 // Biome checks one thing here: that the CSS of the browser client uses only features of the browser target, Baseline
 // "widely" available (`.mwgrc` of the repository; TESTS/lint/baseline.lint.mjs keeps both the same). Code inside
-// `@supports` is not checked: that is the feature detection a newer feature needs. Formatting and every other rule
-// stay off; the CSS is formatted by Prettier.
+// `@supports` is not checked for properties (feature detection for a newer property); functions and values inside it
+// still are. Formatting and every other rule stay off; the CSS is formatted by Prettier.
 //
 //   npm run lint:css        (biome lint, then TESTS/lint/baseline.lint.mjs)
 {
