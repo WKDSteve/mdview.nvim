@@ -96,6 +96,10 @@ jobs:
           DISABLE_TELEMETRY: '1'
         run: npx -y modern-web-guidance@1.0.4 legacy-scan src/client --json
 
+      # Baseline lint of the client CSS (biome.jsonc, target of .mwgrc): a gate.
+      - name: Baseline lint (CSS)
+        run: npm run lint:css
+
       - name: Type-check client
         run: npm run check:types
 

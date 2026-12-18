@@ -1,0 +1,37 @@
+// Biome checks one thing here: that the CSS of the browser client uses only features of the browser target, Baseline
+// "widely" available (`.mwgrc` of the repository; TESTS/lint/baseline.lint.mjs keeps both the same). Code inside
+// `@supports` is not checked: that is the feature detection a newer feature needs. Formatting and every other rule
+// stay off; the CSS is formatted by Prettier.
+//
+//   npm run lint:css        (biome lint, then TESTS/lint/baseline.lint.mjs)
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": false },
+  "files": {
+    "includes": ["src/client/**/*.css"],
+  },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "none",
+      "suspicious": {
+        "useBaseline": {
+          "level": "error",
+          "options": {
+            "available": "widely",
+            // `user-select`: Safari knows only `-webkit-user-select`, which stands right before it
+            // (TESTS/lint/baseline.lint.mjs holds that); the two together reach every browser of the target.
+            // The other three are refinements: a browser without them keeps its default behaviour and nothing
+            // breaks (`overscroll-behavior` stops scroll chaining, `resize` the textarea handle,
+            // `scrollbar-width` a thin scrollbar).
+            "allowProperties": ["user-select", "overscroll-behavior", "resize", "scrollbar-width"],
+            // The first name of a font list: a browser without it takes the next one.
+            "allowPropertyValues": { "font-family": ["ui-monospace"] },
+          },
+        },
+      },
+    },
+  },
+}

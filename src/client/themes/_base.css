@@ -420,6 +420,7 @@ body {
 #mdview-root.mdview-reveal-all [data-private] {
   filter: none;
   cursor: auto;
+  -webkit-user-select: auto;
   user-select: auto;
 }
 
@@ -687,6 +688,7 @@ body {
   background: rgba(15, 23, 42, 0.72);
   border-radius: 999px;
   pointer-events: none;
+  -webkit-user-select: none;
   user-select: none;
   opacity: 0.85;
 }
@@ -905,7 +907,7 @@ body {
   padding: 0;
   background: none;
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: anywhere;
   font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
 }
 
