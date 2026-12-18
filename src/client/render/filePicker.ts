@@ -14,7 +14,7 @@
 // Each row has its file name, which opens it in the current window, and at its
 // right end a button for each other place: a new tab, a split, or only as a
 // buffer in the background (":badd": listed in the bars, nothing switches).
-// With Shift held (a click, or Enter in the search field) the file is opened
+// With Shift, Ctrl or Cmd held (a click, or Enter in the search field) the file is opened
 // and the dialog stays, to open the next one; the row it opened is marked.
 //
 // A native modal dialog: the browser makes the page inert, keeps the focus in
@@ -173,15 +173,15 @@ function dialog(doc: Document, onPick: (href: string) => void): HTMLDialogElemen
   list.addEventListener('click', event => {
     const button = (event.target as Element | null)?.closest?.('button[data-path]');
     if (!button || !list.contains(button)) return;
-    pick(button, (event as MouseEvent).shiftKey);
+    pick(button, keepsOpen(event as MouseEvent));
   });
   search.addEventListener('input', () => render(dlg));
-  // Enter in the search field opens the first match, Shift+Enter without closing.
+  // Enter in the search field opens the first match, Shift/Ctrl/Cmd+Enter without closing.
   search.addEventListener('keydown', event => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
     const first = list.querySelector('button[data-path]');
-    if (first) pick(first, event.shiftKey);
+    if (first) pick(first, keepsOpen(event));
   });
   // Light dismiss where `closedby` is missing: a press and a release outside.
   if (!('closedBy' in HTMLDialogElement.prototype)) {
@@ -202,6 +202,11 @@ function dialog(doc: Document, onPick: (href: string) => void): HTMLDialogElemen
 }
 
 const files = new WeakMap<HTMLDialogElement, FileList>();
+
+/** Shift, Ctrl or Cmd held: open the file and leave the dialog open. */
+function keepsOpen(event: MouseEvent | KeyboardEvent): boolean {
+  return event.shiftKey || event.ctrlKey || event.metaKey;
+}
 
 /** After a pick with the dialog kept open: mark the row and say what happened. */
 function markOpened(button: Element, where: OpenWhere | undefined): void {

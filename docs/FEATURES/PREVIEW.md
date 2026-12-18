@@ -644,9 +644,9 @@ follows it.
 
 At the right end of every row are buttons for the other places: **Tab** (a new
 tab, `:tabedit`), **Split** (`:split` of the current window) and **Buffer**
-(`:badd`: the file is listed in the bars, nothing switches). Hold **Shift**
-while clicking a row or one of its buttons, or press Shift+Enter in the search
-field, and the file is opened but the dialog stays, so several files can be
+(`:badd`: the file is listed in the bars, nothing switches). Hold **Shift**,
+**Ctrl** or **Cmd** while clicking a row or one of its buttons, or press
+Shift/Ctrl/Cmd+Enter in the search field, and the file is opened but the dialog stays, so several files can be
 opened in a row; the rows already opened are marked and the status line says
 what happened.
 

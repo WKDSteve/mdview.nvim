@@ -223,6 +223,25 @@ describe('the dialog', () => {
     );
   });
 
+  it('keeps the dialog open on Ctrl+click and Cmd+click too, and on Ctrl+Enter', () => {
+    const onPick = vi.fn();
+    showFiles({ cwd: '~', list: LIST, truncated: false }, onPick);
+    const file = dialog().querySelector<HTMLButtonElement>('button.mdview-filepicker-file')!;
+    file.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+    expect(onPick).toHaveBeenLastCalledWith(openHref(file.dataset.path!));
+    expect(dialog().open).toBe(true);
+    const tab = dialog().querySelector<HTMLButtonElement>('button[data-where="tab"]')!;
+    tab.dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
+    expect(onPick).toHaveBeenLastCalledWith(openHref(tab.dataset.path!, 'tab'));
+    expect(dialog().open).toBe(true);
+    const search = dialog().querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }),
+    );
+    expect(onPick).toHaveBeenCalledTimes(3);
+    expect(dialog().open).toBe(true);
+  });
+
   it('keeps the dialog open on Shift+Enter in the search field', () => {
     const onPick = vi.fn();
     showFiles({ cwd: '~', list: LIST, truncated: false }, onPick);
