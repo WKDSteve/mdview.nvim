@@ -102,6 +102,11 @@ local DOWNLOAD_TIMEOUT_S = 60
 local DOWNLOAD_MAX_BYTES = 100 * 1024 * 1024
 
 ---@internal
+---One download through lib.nvim.net.curl (`download_blocking`: timeout and size bounded, a failed or
+---oversize transfer removes its partial file). GitHub release assets answer with a redirect, so `-L`
+---is passed on; curl exits 0 for an HTTP 404 and writes the error page to `dest`, so the status is
+---checked here and the file removed -- ensure_asset()'s caller treats any filereadable(dest) as
+---"already installed, trusted" on its next call, and must never find a truncated or foreign file.
 ---@param url string
 ---@param dest string
 ---@return boolean ok, string|nil err
@@ -109,25 +114,18 @@ local function curl_download(url, dest)
   if fn.executable("curl") ~= 1 then
     return false, "curl not found in PATH; cannot download mdview release assets"
   end
-  fn.system({
-    "curl",
-    "-fsSL",
-    "--max-time",
-    tostring(DOWNLOAD_TIMEOUT_S),
-    "--max-filesize",
-    tostring(DOWNLOAD_MAX_BYTES),
-    "-o",
-    dest,
-    url,
+  local ok, resp = require("lib.nvim.net.curl").download_blocking(url, dest, {
+    timeout_ms = DOWNLOAD_TIMEOUT_S * 1000,
+    max_bytes = DOWNLOAD_MAX_BYTES,
+    raw_args = { "-L" },
   })
-  if vim.v.shell_error ~= 0 then
-    -- curl's -o writes as it streams, so a timeout/network error/oversize
-    -- abort routinely leaves a truncated `dest` behind. ensure_asset()'s
-    -- caller treats any filereadable(dest) as "already installed, trusted"
-    -- on its next call -- leaving the partial file would skip re-download
-    -- *and* checksum verification for whatever corrupt bytes landed here.
+  if not ok then
     pcall(os.remove, dest)
-    return false, ("curl failed (exit %d) for %s"):format(vim.v.shell_error, url)
+    return false, ("download failed for %s: %s"):format(url, vim.trim(tostring(resp)))
+  end
+  if resp.status < 200 or resp.status >= 300 then
+    pcall(os.remove, dest)
+    return false, ("download failed for %s: HTTP %d"):format(url, resp.status)
   end
   return true, nil
 end

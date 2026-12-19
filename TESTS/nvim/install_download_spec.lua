@@ -1,0 +1,95 @@
+---@module 'tests.nvim.install_download_spec'
+-- The release download goes through lib.nvim.net.curl.download_blocking: bounded in time and size, redirects
+-- followed, and a transfer that did not end in a 2xx leaves no file at the destination (ensure_asset()'s
+-- caller takes any readable file for "installed and verified"). The transfer is a stand-in: no network.
+
+---@diagnostic disable: undefined-global
+
+local install = require("mdview.adapter.install")
+local config = require("mdview.config")
+local fn = vim.fn
+
+local orig_version = config.defaults.install.version
+local saved_curl = package.loaded["lib.nvim.net.curl"]
+local saved_binaries = vim.g.lib_binaries
+local version = "v0.0.0-mdview-download-spec-" .. tostring((vim.uv or vim.loop).hrtime())
+local dir = fn.stdpath("data") .. "/mdview/bin/" .. version
+
+---@param stand_in fun(url: string, dest: string, opts: table): boolean, any
+---@return table[] calls
+local function stub(stand_in)
+  local calls = {}
+  package.loaded["lib.nvim.net.curl"] = {
+    download_blocking = function(url, dest, opts)
+      calls[#calls + 1] = { url = url, dest = dest, opts = opts }
+      return stand_in(url, dest, opts)
+    end,
+  }
+  return calls
+end
+
+---@param path string
+---@param text string
+local function put(path, text)
+  local f = assert(io.open(path, "wb"))
+  f:write(text)
+  f:close()
+end
+
+describe("release download (lib.nvim.net.curl.download_blocking)", function()
+  before_each(function()
+    config.defaults.install.version = version
+    vim.g.lib_binaries = nil
+    fn.delete(dir, "rf")
+  end)
+
+  after_each(function()
+    package.loaded["lib.nvim.net.curl"] = saved_curl
+    vim.g.lib_binaries = saved_binaries
+    config.defaults.install.version = orig_version
+    fn.delete(dir, "rf")
+  end)
+
+  it("is bounded, follows redirects and stops at a failed transfer without a file left", function()
+    local calls = stub(function(_, dest)
+      put(dest, "half")
+      return false, "curl: (28) Operation timed out"
+    end)
+    local path, err = install.ensure_binary()
+    assert.is_nil(path)
+    assert.is_truthy(err:find("download failed", 1, true))
+    assert.is_truthy(err:find("timed out", 1, true))
+    assert.equals(1, #calls)
+    assert.equals(60000, calls[1].opts.timeout_ms)
+    assert.equals(100 * 1024 * 1024, calls[1].opts.max_bytes)
+    assert.same({ "-L" }, calls[1].opts.raw_args)
+    assert.equals(0, fn.filereadable(calls[1].dest))
+  end)
+
+  it("reports an HTTP 404 and removes the error page curl wrote", function()
+    local calls = stub(function(_, dest)
+      put(dest, "<html>Not Found</html>")
+      return true, { status = 404, status_text = "Not Found", headers = {}, body = "" }
+    end)
+    local path, err = install.ensure_binary()
+    assert.is_nil(path)
+    assert.is_truthy(err:find("HTTP 404", 1, true))
+    assert.equals(0, fn.filereadable(calls[1].dest))
+  end)
+
+  it("installs an asset whose checksum matches", function()
+    local body = "mdview-server stand-in"
+    stub(function(url, dest)
+      if url:match("checksums%.txt$") then
+        local name = install.status().binary_path:match("[^/\\]+$")
+        put(dest, fn.sha256(body) .. "  " .. name .. "\n")
+      else
+        put(dest, body)
+      end
+      return true, { status = 200, status_text = "OK", headers = {}, body = "" }
+    end)
+    local path, err = install.ensure_binary()
+    assert.is_nil(err)
+    assert.equals(1, fn.filereadable(path))
+  end)
+end)
