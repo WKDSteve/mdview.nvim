@@ -376,7 +376,7 @@ return {
 
   install = {
     repo = "WKDSteve/mdview.nvim",
-    version = "v0.4.18",
+    version = "v0.4.19",
   },
 
   dev = {
