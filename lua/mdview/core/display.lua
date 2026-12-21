@@ -643,6 +643,12 @@ function M.supersede(target)
     room.gen = room.gen + 1
     cancel_room(room)
   end
+  -- Nor does the badge of that text stay on top of the picture.
+  local st = statuses[target]
+  if st and st.state ~= "off" then
+    statuses[target] = { state = "off" }
+    push_status_for(target, false)
+  end
 end
 
 --- Cancel what runs for the room `key` and forget its state (the tab of a language was closed).

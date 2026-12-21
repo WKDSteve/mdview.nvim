@@ -238,7 +238,7 @@ export function applyImages(container: HTMLElement, mode: ImageMode, lightbox: L
     };
 
     if (mode === 'inline') {
-      img.addEventListener('error', () => fail('not found'), { once: true });
+      img.addEventListener('error', () => fail('could not be loaded'), { once: true });
       addButton(opener('⤢', `Enlarge ${named}`));
       return;
     }

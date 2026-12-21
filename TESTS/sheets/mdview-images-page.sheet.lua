@@ -72,7 +72,7 @@ return {
     { on = "page", wait = loaded("absolute"), timeout = 5000, note = "an absolute path in the folder loads" },
     {
       on = "page",
-      wait = "document.querySelector('.mdview-img-error')?.textContent === 'Image not found: missing.png'",
+      wait = "document.querySelector('.mdview-img-error')?.textContent === 'Image could not be loaded: missing.png'",
       timeout = 5000,
       note = "a missing file says so",
     },

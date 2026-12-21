@@ -63,11 +63,11 @@ describe('local image paths', () => {
     expect(message()).toBe('Image not shown (unsupported file type): scan.tiff');
   });
 
-  it('says that a missing file was not found', () => {
+  it('does not claim a failed load is a missing file', () => {
     show('<p><img src="gone%20away.png" alt="a"></p>');
     expect(button()).not.toBeNull();
     container.querySelector('img')?.dispatchEvent(new Event('error'));
-    expect(message()).toBe('Image not found: gone away.png');
+    expect(message()).toBe('Image could not be loaded: gone away.png');
     expect(button()).toBeNull();
   });
 

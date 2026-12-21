@@ -168,6 +168,20 @@ describe("the tabs of other display languages: registering them", function()
   before_each(install)
   after_each(restore)
 
+  it("takes the badge away when something else replaces the room's text", function()
+    state.get_server = function()
+      return {}
+    end
+    config.defaults.browser.display_lang = "en"
+    display.stream({ path = "x.md", target = MAIN, reason = "switch" }, { "Hallo" }, function() end)
+    assert.is_true(vim.wait(2000, function()
+      return #controls > 0
+    end))
+    assert.truthy(controls[#controls] and controls[#controls].json:find('"displayLang":{', 1, true))
+    display.supersede(MAIN)
+    assert.truthy(controls[#controls].json:find('"displayLang":false', 1, true))
+  end)
+
   it("a tab is the room the preview follows plus its language", function()
     assert.are.equal(MAIN .. "#es", rooms.add("es"))
     assert.are.equal(MAIN .. "#it", rooms.add("it"))
