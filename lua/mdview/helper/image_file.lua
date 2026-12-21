@@ -21,8 +21,9 @@ function M.is_name(name)
   return ext ~= nil and KNOWN[ext:lower()] == true
 end
 
---- Whether `name` is a picture file that exists. A new, not yet written one is
---- ordinary text until it does.
+--- Whether `name` is a picture file the preview shows as one: it exists (a new,
+--- not yet written one is ordinary text until it does) and the client bundle in
+--- use knows how (core/features `picture_buffers`).
 ---@param name string
 ---@return boolean
 function M.is_file(name)
@@ -30,7 +31,7 @@ function M.is_file(name)
     return false
   end
   local stat = vim.uv.fs_stat(name)
-  return stat ~= nil and stat.type == "file"
+  return stat ~= nil and stat.type == "file" and require("mdview.core.features").available("picture_buffers")
 end
 
 --- The "content" of a picture: a marker that changes when the file does, so the

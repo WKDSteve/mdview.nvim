@@ -170,6 +170,9 @@ M.list = {
   -- On by default, so not announced at every start: without it a new tab opens,
   -- as before.
   { id = "tab_reuse", label = "reusing the tab of an ended session", since = "v0.4.8", relay = true, client = true },
+  -- With an older bundle a picture buffer is left alone, as before (the gate is
+  -- in mdview.helper.image_file): that bundle would print the marker.
+  { id = "picture_buffers", label = "a picture buffer shown as the picture", since = "v0.4.18", client = true },
   -- The poller falls back to one request per queue.
   { id = "events", label = "one poll request per tick (GET /events)", since = "v0.4.7", relay = true },
 }
@@ -241,6 +244,22 @@ function M.message(feature, version)
     "[mdview] %s needs release %s or newer; install.version is %s, so it does nothing. Raise install.version "
     .. "(or remove your override and update the plugin), then :MDView stop and :MDView start."
   ):format(feature.label, feature.since, version)
+end
+
+--- Whether the release in use has feature `id`; says nothing.
+---@param id string
+---@return boolean
+function M.available(id)
+  local ok, missing = pcall(M.missing)
+  if not ok then
+    return true
+  end
+  for _, feature in ipairs(missing) do
+    if feature.id == id then
+      return false
+    end
+  end
+  return true
 end
 
 --- Warn when the release in use is too old for feature `id`.

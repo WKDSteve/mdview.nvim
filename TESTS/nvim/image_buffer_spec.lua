@@ -43,11 +43,17 @@ end
 
 describe("picture buffers", function()
   local orig_content, orig_doc, orig_ready, orig_server
-  local sent, docs
+  local sent, docs, orig_version
+  local server_args = require("mdview.adapter.server_args")
+  local config = require("mdview.config")
+  local orig_sources = server_args.sources
 
   before_each(function()
     ui_reset.snapshot()
     sent, docs = {}, {}
+    -- A release that has the feature, whatever this checkout has built.
+    orig_version = config.defaults.install.version
+    config.defaults.install.version = "v0.4.18"
     orig_content, orig_doc, orig_ready = ws.send_content, ws.send_doc, ws.wait_ready
     orig_server = state.get_server
     ws.send_content = function(key, lines)
@@ -73,6 +79,8 @@ describe("picture buffers", function()
     ws.send_content, ws.send_doc, ws.wait_ready = orig_content, orig_doc, orig_ready
     state.get_server = orig_server
     state.set_preview_key(nil)
+    config.defaults.install.version = orig_version
+    server_args.sources = orig_sources
     ui_reset.restore()
     -- Neovim's matchparen arms this on the buffers the cases enter; it is no state of theirs.
     pcall(vim.api.nvim_clear_autocmds, { group = "matchparen", event = "SafeState" })
@@ -121,6 +129,19 @@ describe("picture buffers", function()
       return #docs > 0
     end))
     assert.are.equal(path, docs[1].path)
+  end)
+
+  it("are left alone while the client bundle in use is too old for them", function()
+    local path = write("old.png", "bytes")
+    local buf = open(path)
+    server_args.sources = function()
+      return { binary = { path = "b", source = "release" }, web_root = { path = "w", source = "release" } }
+    end
+    config.defaults.install.version = "v0.4.17"
+    assert.is_false(previewable.is(buf))
+    assert.are.same({ "bytes" }, mirror.lines(buf))
+    config.defaults.install.version = "v0.4.18"
+    assert.is_true(previewable.is(buf))
   end)
 
   it("widen ft_pattern for the autocmds, unless it matches everything", function()

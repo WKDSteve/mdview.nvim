@@ -73,6 +73,7 @@ setup.
 | a Neovim colorscheme as preview theme | v0.4.9 | a warning with `browser.theme = "nvim…"`; the GitHub style |
 | :MDView overlay magnifier (focus zoom) | v0.4.9 | a warning; nothing is enlarged |
 | reusing the tab of an ended session | v0.4.8 | nothing: a new tab opens |
+| a picture buffer shown as the picture | v0.4.18 | nothing: the preview stays on the document before |
 | one poll request per tick (GET /events) | v0.4.7 | nothing: one request per queue |
 
 To update: update the plugin with your plugin manager (that raises the pinned

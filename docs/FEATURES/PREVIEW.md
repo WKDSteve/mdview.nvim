@@ -74,7 +74,8 @@ a warning, exactly as `cwd=` is.
 
 Entering a buffer on a picture (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.bmp`,
 `.svg`) shows the picture in the preview; going back to Markdown shows the text
-again. `any_file` is not needed. Saving the buffer loads the picture again. A file
+again. `any_file` is not needed (release v0.4.18 or newer, see
+[installation](../installation.md#features-and-the-release-they-need)). Saving the buffer loads the picture again. A file
 changed by another program is picked up when you come back from another document.
 
 The page loads the file from the relay as an `<img>`, so an SVG runs no script and
