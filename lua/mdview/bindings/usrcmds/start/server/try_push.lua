@@ -78,6 +78,11 @@ function M.try_push(path, lines, opts)
           first = false
           require("mdview.core.fence_spans").push(vim.api.nvim_get_current_buf(), path)
         end)
+        -- A picture is loaded from the folder of the document the relay was told
+        -- about, so it has to be named.
+        if require("mdview.helper.image_file").is_file(path) then
+          require("mdview.bindings.autocmds.live_push").announce_document(path, path)
+        end
         session.store(path, lines)
         log.debug(string.format("try_push: success for %s on attempt %d", path, attempt), nil, "try_push", true)
       else

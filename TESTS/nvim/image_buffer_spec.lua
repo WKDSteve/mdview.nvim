@@ -112,6 +112,15 @@ describe("picture buffers", function()
     assert.truthy(docs[#docs].path:match("doc%.md$"))
   end)
 
+  it("name a picture the initial push seeds the room with, so the relay knows its folder", function()
+    local path = write("start.png", "bytes")
+    require("mdview.bindings.usrcmds.start.server.try_push").try_push(path, mirror.lines_for_path(path))
+    assert.is_true(vim.wait(2000, function()
+      return #docs > 0
+    end))
+    assert.are.equal(path, docs[1].path)
+  end)
+
   it("widen ft_pattern for the autocmds, unless it matches everything", function()
     assert.are.same({ "*" }, image_file.with_patterns({ "*" }))
     local patterns = image_file.with_patterns({ "*.md" })
