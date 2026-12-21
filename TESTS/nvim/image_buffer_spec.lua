@@ -74,6 +74,8 @@ describe("picture buffers", function()
     state.get_server = orig_server
     state.set_preview_key(nil)
     ui_reset.restore()
+    -- Neovim's matchparen arms this on the buffers the cases enter; it is no state of theirs.
+    pcall(vim.api.nvim_clear_autocmds, { group = "matchparen", event = "SafeState" })
   end)
 
   it("are previewable with any_file off, but not mirrored line for line", function()
