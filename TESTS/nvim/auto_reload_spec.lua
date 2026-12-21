@@ -155,8 +155,10 @@ describe("reload on external changes", function()
 
   -- ---- buffers no window shows, and the rooms of the preview ------------------
 
-  local function normalized(path)
-    return require("mdview.helper.normalize").path(path)
+  -- The document of a buffer as a room names it: by the buffer name, which has
+  -- symlinks resolved (macOS: the temp folder lies behind one).
+  local function doc_of(buf)
+    return require("mdview.helper.normalize").path(vim.api.nvim_buf_get_name(buf))
   end
 
   --- `file` hidden behind `other.md`, and shown by the preview room `room`.
@@ -165,7 +167,7 @@ describe("reload on external changes", function()
     local other = vim.fs.joinpath(dir, "other.md")
     vim.fn.writefile({ "# other" }, other)
     vim.cmd.edit(vim.fn.fnameescape(other))
-    live_push._last_doc[room] = normalized(file)
+    live_push._last_doc[room] = doc_of(hidden)
     return hidden
   end
 
@@ -229,7 +231,7 @@ describe("reload on external changes", function()
     local saved_cfg = { bcfg.auto_reload, bcfg.auto_reload_ms }
     bcfg.auto_reload, bcfg.auto_reload_ms = true, 600000
     local buf = vim.api.nvim_get_current_buf()
-    live_push._last_doc["room-n"] = normalized(file)
+    live_push._last_doc["room-n"] = doc_of(buf)
     reload.attach()
     write({ "# by neovim" }, 1000000100)
     -- What FocusGained does.
