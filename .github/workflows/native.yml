@@ -110,8 +110,13 @@ jobs:
         run: npm run build:client
 
   go:
-    name: Go relay server
-    runs-on: ubuntu-latest
+    name: Go relay server (${{ matrix.os }})
+    # Windows too: the containment of /asset depends on how the file system resolves junctions.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
