@@ -62,6 +62,9 @@ describe('picture documents', () => {
 
   it('are rendered again when the ping names another picture or document', () => {
     expect(needsRerenderAfterDocChange(true, 'C:/a.md', 'C:/a.png')).toBe(true);
+    // A reloaded tab: the marker was held back, nothing is rendered yet.
+    expect(needsRerenderAfterDocChange(null, null, 'C:/a.png')).toBe(true);
+    expect(needsRerenderAfterDocChange(null, null, 'C:/a.md')).toBe(false);
     expect(needsRerenderAfterDocChange(false, 'C:/a.png', 'C:/b.png')).toBe(true);
     expect(needsRerenderAfterDocChange(false, 'C:/a.png', 'C:/a.md')).toBe(true);
     expect(needsRerenderAfterDocChange(false, 'C:/a.png', 'C:/a.png')).toBe(false);

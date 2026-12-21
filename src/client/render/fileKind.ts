@@ -54,7 +54,9 @@ export function needsRerenderAfterDocChange(
   renderedPath: string | null,
   doc: string,
 ): boolean {
-  if (renderedAsMarkdown === null || renderedPath === null) return false;
+  // Nothing rendered yet: a picture's marker was held back for this ping (a
+  // reloaded tab), any other text is rendered when it arrives.
+  if (renderedAsMarkdown === null || renderedPath === null) return isImagePath(doc);
   // A picture is shown by its path alone, so another one is a new view.
   if ((isImagePath(doc) || isImagePath(renderedPath)) && doc !== renderedPath) return true;
   const markdown = isMarkdownPath(doc);

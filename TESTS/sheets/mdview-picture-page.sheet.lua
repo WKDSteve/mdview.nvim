@@ -73,6 +73,9 @@ return {
     { on = "page", expect = "document.title !== 'ran' && !document.querySelector('#mdview-root svg')" },
     { on = "page", expect = "!document.querySelector('#mdview-root h1')", note = "the text is gone" },
     { on = "page", shot = "picture-svg" },
+    -- A reload: the tab's room is still doc.md, the picture's marker comes before the ping that names it.
+    { on = "page", open = "${link}" },
+    { on = "page", wait = picture("diagram.svg"), timeout = 10000, note = "a reloaded tab shows the picture too" },
     { on = "editor", lua = edit("pixel.png") },
     { on = "page", wait = picture("pixel.png"), timeout = 10000, note = "the PNG is shown, not its bytes" },
     { on = "editor", lua = edit("doc.md") },
