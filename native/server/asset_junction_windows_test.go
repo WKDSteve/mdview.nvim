@@ -5,14 +5,11 @@ package main
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/WKDSteve/mdview.nvim/native/server/internal/relay"
 )
 
 func junction(t *testing.T, link, target string) {
@@ -23,14 +20,6 @@ func junction(t *testing.T, link, target string) {
 	}
 	// Removed before TempDir's RemoveAll, so the cleanup never walks through it.
 	t.Cleanup(func() { _ = os.Remove(link) })
-}
-
-func serveAsset(dir, path string) *httptest.ResponseRecorder {
-	registry := relay.NewRegistry()
-	registry.SetDocDir("session-1", dir)
-	w := httptest.NewRecorder()
-	handleAsset(registry, testToken).ServeHTTP(w, assetRequest("session-1", path, testToken))
-	return w
 }
 
 func TestHandleAsset_RejectsJunctionOutOfDocDir(t *testing.T) {

@@ -446,6 +446,9 @@ func containedIn(target, dir string) bool {
 	return target == dir || strings.HasPrefix(target, dir+string(filepath.Separator))
 }
 
+// resolvePath is realPath, replaced by the tests.
+var resolvePath = realPath
+
 // withinDocDir reports whether reqPath, resolved against dir, stays inside it.
 //
 // Two checks, because filepath.Clean is purely lexical. The lexical one stops
@@ -455,22 +458,28 @@ func containedIn(target, dir string) bool {
 // `logo.png -> ~/.ssh/id_rsa` would have had that served as an image. When the
 // path does not resolve the file does not exist, and the caller answers 404
 // without reading anything, so the lexical check alone is enough there.
+// "Does not exist" is taken from resolvePath only when os.Lstat agrees: some
+// Windows volumes answer a path error for a file that is there.
 func withinDocDir(dir, reqPath string) (string, bool) {
 	resolved := filepath.Clean(filepath.Join(dir, reqPath))
 	if !containedIn(resolved, dir) {
 		return resolved, false
 	}
 
-	real, err := realPath(resolved)
+	real, err := resolvePath(resolved)
 	if err != nil {
 		// Missing: the caller answers 404. Anything else: not provably inside.
-		return resolved, errors.Is(err, fs.ErrNotExist)
+		if !errors.Is(err, fs.ErrNotExist) {
+			return resolved, false
+		}
+		_, statErr := os.Lstat(resolved)
+		return resolved, errors.Is(statErr, fs.ErrNotExist)
 	}
 
 	// The directory is resolved too: on macOS a temp dir sits under a
 	// symlinked /var, so comparing a resolved file against an unresolved
 	// directory would reject perfectly ordinary paths.
-	realDir, err := realPath(dir)
+	realDir, err := resolvePath(dir)
 	if err != nil {
 		realDir = dir
 	}
