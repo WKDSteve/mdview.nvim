@@ -148,6 +148,9 @@ type Status struct {
 	Owners   map[string]string `json:"owners"`
 	Tabs     []string          `json:"tabs"`
 	TabSeq   map[string]uint64 `json:"tabSeq"`
+	// Pictures says that the client bundle of this relay's release shows a picture
+	// buffer; an instance attaching to a relay without it must not send one.
+	Pictures bool `json:"pictures"`
 }
 
 // Status snapshots the attachment state; tabs is passed in (the registry knows
@@ -157,7 +160,7 @@ func (c *Clients) Status(tabs []string) Status {
 	if tabs == nil {
 		tabs = []string{}
 	}
-	st := Status{Protocol: SharedProtocol, Shared: c != nil, Owners: map[string]string{}, Tabs: tabs, TabSeq: map[string]uint64{}}
+	st := Status{Pictures: true, Protocol: SharedProtocol, Shared: c != nil, Owners: map[string]string{}, Tabs: tabs, TabSeq: map[string]uint64{}}
 	if c == nil {
 		return st
 	}

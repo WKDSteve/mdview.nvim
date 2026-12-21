@@ -216,6 +216,14 @@ function M.discover()
   return { port = d.port, token = d.token, status = st }, nil
 end
 
+--- Whether the tab of the shared relay in use can show a picture buffer. Its
+--- bundle is the one of the instance that started the relay, maybe an older
+--- release, which would print the marker.
+---@return boolean
+function M.shows_pictures()
+  return not M._attached or M._pictures == true
+end
+
 --- Attach this instance to a discovered relay: its port and token become the
 --- session's, and the tab it already has becomes this instance's preview room.
 --- Not the owner yet: that takes a takeover (the launcher does one right away).
@@ -231,6 +239,7 @@ function M.attach(info)
   M._owner = false
   M._claimed_at = 0
   M._tabs = type(info.status.tabs) == "table" and info.status.tabs or {}
+  M._pictures = info.status.pictures == true
   heartbeat_failures = 0
   heartbeat_ok_once = true
 end
@@ -242,6 +251,7 @@ function M.mark_spawned()
   M._owner = true
   M._claimed_at = uv.now()
   M._tabs = {}
+  M._pictures = true
   heartbeat_failures = 0
   heartbeat_ok_once = false
 end
@@ -328,6 +338,7 @@ function M.apply_status(st, sent_at)
   if not M._attached or type(st) ~= "table" then
     return
   end
+  M._pictures = st.pictures == true
   M._tabs = type(st.tabs) == "table" and st.tabs or {}
   local state = require("mdview.core.state")
   local room = M.tab_room()

@@ -144,6 +144,20 @@ describe("picture buffers", function()
     assert.is_true(previewable.is(buf))
   end)
 
+  it("are left alone on a shared relay of a release that cannot show them", function()
+    local shared = require("mdview.adapter.shared_relay")
+    local path = write("shared.png", "bytes")
+    local buf = open(path)
+    local attached, pictures = shared._attached, shared._pictures
+    shared._attached, shared._pictures = true, false
+    local old = previewable.is(buf)
+    shared._pictures = true
+    local new = previewable.is(buf)
+    shared._attached, shared._pictures = attached, pictures
+    assert.is_false(old)
+    assert.is_true(new)
+  end)
+
   it("widen ft_pattern for the autocmds, unless it matches everything", function()
     assert.are.same({ "*" }, image_file.with_patterns({ "*" }))
     local patterns = image_file.with_patterns({ "*.md" })

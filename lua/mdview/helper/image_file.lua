@@ -31,7 +31,10 @@ function M.is_file(name)
     return false
   end
   local stat = vim.uv.fs_stat(name)
-  return stat ~= nil and stat.type == "file" and require("mdview.core.features").available("picture_buffers")
+  return stat ~= nil
+    and stat.type == "file"
+    and require("mdview.core.features").available("picture_buffers")
+    and require("mdview.adapter.shared_relay").shows_pictures()
 end
 
 --- The "content" of a picture: a marker that changes when the file does, so the
