@@ -173,7 +173,7 @@ local function ensure_dir(dir)
   if not dir or dir == "" then
     return false, "empty directory"
   end
-  -- This repo's stated floor is Neovim 0.9, where vim.uv does not exist yet.
+  -- The fallback keeps it loading on a Neovim without vim.uv.
   local uv = vim.uv or vim.loop
   local stat = uv.fs_stat(dir)
   if stat then

@@ -4,7 +4,7 @@
 
 | | Needed for | Notes |
 |---|---|---|
-| Neovim 0.9+ | everything | |
+| Neovim 0.11+ | everything | |
 | [`lib.nvim`](https://github.com/WKDSteve/lib.nvim) | everything | declare it as a dependency, see below |
 | `curl` | first `:MDView start` | downloads the relay binary + client bundle from GitHub Releases |
 | `tar` | first `:MDView start` | extracts the client bundle (ships with Windows 10+, macOS, Linux) |

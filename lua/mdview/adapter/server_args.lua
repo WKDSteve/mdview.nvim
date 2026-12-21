@@ -8,7 +8,7 @@ local install = require("mdview.adapter.install")
 local gen_token = require("mdview.helper.gen_token")
 local notify = require("lib.nvim.notify").create("").notify
 
--- This repo's stated floor is Neovim 0.9, where vim.uv does not exist yet.
+-- The fallback keeps it loading on a Neovim without vim.uv.
 local uv = vim.uv or vim.loop
 
 local M = {}

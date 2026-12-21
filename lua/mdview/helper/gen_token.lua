@@ -4,7 +4,7 @@
 -- from any other local process or page (DNS-rebinding / stray localhost
 -- clients). Not a long-lived credential — regenerated on every server start.
 
--- This repo's stated floor is Neovim 0.9, where vim.uv does not exist yet.
+-- The fallback keeps it loading on a Neovim without vim.uv.
 local uv = vim.uv or vim.loop
 
 math.randomseed(uv.hrtime())

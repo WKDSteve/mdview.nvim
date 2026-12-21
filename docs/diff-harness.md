@@ -26,7 +26,7 @@ ping.
 
 ## 1. Prerequisites
 
-- Neovim 0.9+ (for `vim.loop` / luv)
+- Neovim 0.11+
 
 - Lua 5.1+ (LuaJIT)
 

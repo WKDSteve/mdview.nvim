@@ -197,7 +197,7 @@ end
 
 -- Unpack dir/archive into dir/target. tar runs inside `dir` and sees only
 -- relative names: GNU tar (Git Bash puts it ahead of Windows' own) reads the
--- colon of "C:/..." as a remote host. jobstart, not vim.system: Neovim 0.9.
+-- colon of "C:/..." as a remote host.
 ---@internal
 ---@param dir string
 ---@param archive string

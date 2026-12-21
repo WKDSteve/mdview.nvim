@@ -42,7 +42,7 @@ nvim-treesitter use for external binaries.
 ==============================================================================
 2. REQUIREMENTS                                          *mdview-requirements*
 
-  - Neovim 0.9 or later
+  - Neovim 0.11 or later
   - lib.nvim (https://github.com/WKDSteve/lib.nvim) — hard dependency,
     used for cross-platform helpers (path normalization, OS detection,
     user command / autocmd registration wrappers)
@@ -1094,7 +1094,7 @@ without any extra integration needed.
 
 Reports, without downloading or installing anything:
 
-  - Neovim >= 0.9
+  - Neovim >= 0.11
   - lib.nvim present (a required dependency — reported as an error if missing)
   - `curl` found on PATH
   - `tar` found on PATH

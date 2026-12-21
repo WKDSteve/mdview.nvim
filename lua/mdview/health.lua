@@ -11,7 +11,7 @@
 local M = {}
 
 -- vim.health.start/ok/warn/error replaced the report_* names in Neovim 0.10;
--- fall back to the older names so :checkhealth still works on 0.9.
+-- fall back to the older names so :checkhealth still works on older ones.
 local health = vim.health
 local start = health.start or health.report_start
 local ok = health.ok or health.report_ok
@@ -30,10 +30,11 @@ end
 function M.check()
   start("mdview.nvim: environment")
 
-  if vim.fn.has("nvim-0.9") == 1 then
-    ok("Neovim >= 0.9")
+  -- lib.nvim, a hard dependency, needs 0.11.
+  if vim.fn.has("nvim-0.11") == 1 then
+    ok("Neovim >= 0.11")
   else
-    error_("Neovim >= 0.9 is required", { "Upgrade Neovim to 0.9+" })
+    error_("Neovim >= 0.11 is required", { "Upgrade Neovim to 0.11+" })
   end
 
   -- lib.nvim is a HARD dependency: mdview requires it for cross-platform

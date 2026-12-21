@@ -11,8 +11,8 @@
 ---@diagnostic disable: undefined-field
 
 -- DEP-01: matches the fallback pattern every other module in this repo
--- already uses -- this repo's stated floor is 0.9+, so a bare vim.uv would
--- break on Neovim < 0.10.
+-- already uses -- the fallback keeps it loading on a
+-- Neovim below the supported 0.11 (where :checkhealth says so).
 local uv = vim.uv or vim.loop
 local expand_path = require("lib.nvim.cross.fs.expand_path")
 

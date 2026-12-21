@@ -29,6 +29,35 @@ describe("health.check", function()
     assert.is_true(ok, "health.check() must not throw -- got: " .. tostring(err))
   end)
 
+  it("asks for the Neovim version lib.nvim needs", function()
+    local orig_health, orig_has = vim.health, vim.fn.has
+    local errors = {}
+    vim.health = {
+      start = function() end,
+      ok = function() end,
+      warn = function() end,
+      info = function() end,
+      error = function(msg)
+        errors[#errors + 1] = msg
+      end,
+    }
+    vim.fn.has = function(feature)
+      if feature == "nvim-0.11" then
+        return 0
+      end
+      return orig_has(feature)
+    end
+    package.loaded["mdview.health"] = nil
+    local ok, err = pcall(function()
+      require("mdview.health").check()
+    end)
+    vim.health, vim.fn.has = orig_health, orig_has
+    package.loaded["mdview.health"] = health
+
+    assert.is_true(ok, tostring(err))
+    assert.is_true(vim.tbl_contains(errors, "Neovim >= 0.11 is required"))
+  end)
+
   it("completes without erroring when a session looks like it's running", function()
     -- Force M.proc_is_running() true without a real spawned process, and
     -- stub the relay request (relay_http.request_sync, looked up on every
