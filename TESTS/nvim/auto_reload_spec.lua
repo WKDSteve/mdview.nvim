@@ -268,6 +268,9 @@ describe("reload on external changes", function()
       end
     end
     assert.is_true(entry.stale)
+    -- What FocusGained does: Neovim warns, the mark stays.
+    vim.cmd("silent! checktime")
+    assert.is_true(reload.is_stale(buf))
     vim.cmd("silent write!")
     assert.is_false(reload.is_stale(buf))
     reload.stop()

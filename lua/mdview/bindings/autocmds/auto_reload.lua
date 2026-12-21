@@ -305,16 +305,22 @@ end
 ---@return nil
 local function changed_in(dir, filename)
   local wanted = filename and vim.fs.basename(filename):lower() or nil
-  local found = false
-  for _, buf in ipairs(M.candidates()) do
+  -- By name first: a busy directory sends many events for files nobody has open.
+  local hit = {}
+  for _, buf in ipairs(api.nvim_list_bufs()) do
     local name = api.nvim_buf_get_name(buf)
-    if vim.fs.dirname(name) == dir and (not wanted or vim.fs.basename(name):lower() == wanted) then
-      dirty[buf] = true
-      found = true
+    if (not wanted or vim.fs.basename(name):lower() == wanted) and vim.fs.dirname(name) == dir then
+      hit[buf] = true
     end
   end
-  if found then
-    arm_debounce()
+  if not next(hit) then
+    return
+  end
+  for _, buf in ipairs(M.candidates()) do
+    if hit[buf] then
+      dirty[buf] = true
+      arm_debounce()
+    end
   end
 end
 
@@ -456,6 +462,11 @@ function M.attach()
   end)
   on("FileChangedShellPost", "[mdview] Push a buffer Neovim reloaded to the preview", function(ev)
     if checking then
+      return
+    end
+    -- Also fired for a buffer Neovim only warned about: that one stays stale.
+    if vim.bo[ev.buf].modified then
+      look_stale(ev.buf)
       return
     end
     remember(ev.buf)
