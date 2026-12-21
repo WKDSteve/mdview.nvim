@@ -195,7 +195,7 @@ Defaults: >lua
 
     install = {
       repo    = "WKDSteve/mdview.nvim", -- override to use a fork
-      version = "v0.4.17",                  -- pin a specific release tag
+      version = "v0.4.18",                  -- pin a specific release tag
     },
 
     standalone = {
@@ -217,7 +217,7 @@ Example override: >lua
     server_port = 43219,
     browser = { browser = "firefox", browser_autostart = false },
     start   = { push_strategy = "try_push" },
-    install = { repo = "your-fork/mdview.nvim", version = "v0.4.17" },
+    install = { repo = "your-fork/mdview.nvim", version = "v0.4.18" },
   })
 <
 
