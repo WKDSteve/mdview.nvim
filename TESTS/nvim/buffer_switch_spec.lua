@@ -82,3 +82,35 @@ describe("live_push routing by browser.behavior", function()
     assert.are.equal(B_key, last_key)
   end)
 end)
+
+describe("buffer_switch and a buffer loaded without being shown", function()
+  local switch = require("mdview.bindings.autocmds.buffer_switch")
+  local hub = require("mdview.bindings.autocmds.enter_hub")
+
+  it("does not move the preview on bufload(), only on a real switch", function()
+    local saved_resync, saved_server = switch.resync, state.get_server()
+    local synced = {}
+    switch.resync = function(buf)
+      synced[#synced + 1] = buf
+      return true
+    end
+    state.set_server({})
+    switch.attach()
+    local file = vim.fn.tempname() .. ".md"
+    vim.fn.writefile({ "# unseen" }, file)
+    vim.cmd.badd(vim.fn.fnameescape(file))
+    local buf = vim.fn.bufnr(file)
+    vim.fn.bufload(buf)
+    local after_load = #synced
+    vim.cmd.sbuffer(buf)
+    local after_switch = #synced
+    vim.cmd.close()
+    hub.reset()
+    switch.resync = saved_resync
+    state.set_server(saved_server)
+    vim.api.nvim_buf_delete(buf, { force = true })
+    vim.fn.delete(file)
+    assert.are.equal(0, after_load)
+    assert.are.equal(1, after_switch)
+  end)
+end)

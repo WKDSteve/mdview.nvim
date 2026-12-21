@@ -181,6 +181,22 @@ describe("reload on external changes", function()
     assert.is_true(pushed[1].opts.full)
   end)
 
+  it("reloads a hidden buffer without entering it, so no preview switches over to it", function()
+    local hidden = hidden_with_room("room-q")
+    live_push._last_doc["room-q"] = nil
+    local entered = {}
+    local id = vim.api.nvim_create_autocmd("BufEnter", {
+      callback = function(ev)
+        entered[#entered + 1] = ev.buf
+      end,
+    })
+    write({ "# two" }, 1000000100)
+    reload.tick()
+    vim.api.nvim_del_autocmd(id)
+    assert.are.same({ "# two" }, vim.api.nvim_buf_get_lines(hidden, 0, -1, false))
+    assert.are.same({}, entered)
+  end)
+
   it("reloads a buffer of another tab", function()
     local first = vim.api.nvim_get_current_buf()
     vim.cmd.tabnew()

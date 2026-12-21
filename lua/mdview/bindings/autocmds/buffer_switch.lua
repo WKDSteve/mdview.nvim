@@ -145,6 +145,11 @@ local function on_switch(bufnr, path)
   if not path then
     return
   end
+  -- `bufload()` of a buffer no window shows (another plugin, a picker preview)
+  -- fires BufEnter in Neovim's throwaway autocommand window: nobody switched.
+  if vim.fn.win_gettype() == "autocmd" then
+    return
+  end
   if M._last == path then
     return -- same buffer as last time (BufEnter fires on window focus too)
   end
