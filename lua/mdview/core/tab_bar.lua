@@ -63,7 +63,6 @@ M.EVENTS = {
   "WinClosed",
   "BufAdd",
   "BufDelete",
-  "BufModifiedSet",
 }
 
 --- The User event a buffer line sends after a buffer was moved in its tabline
@@ -819,6 +818,13 @@ function M.attach(group)
     M.schedule()
   end, {
     desc = "[mdview] Keep the tab bar (and the buffer and group bars) of the browser preview in step with Neovim",
+    group = group,
+  })
+  -- A change of 'modified' shows in the labels: BufModifiedSet, which Neovim 0.13 removed.
+  autocmd.on_modified(function()
+    M.schedule()
+  end, {
+    desc = "[mdview] The bars follow a change of 'modified'",
     group = group,
   })
   -- A buffer moved in the tabline (`vim.t.bufs`): no autocmd fires for a

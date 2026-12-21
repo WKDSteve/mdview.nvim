@@ -124,6 +124,40 @@ describe("session autocmds attach/teardown", function()
     assert.is_nil(events.BufEnter)
   end)
 
+  it("attach() follows 'modified' on a Neovim without BufModifiedSet (0.13)", function()
+    local tab_bar = require("mdview.core.tab_bar")
+    local exists, create, schedule = vim.fn.exists, vim.api.nvim_create_autocmd, tab_bar.schedule
+    local scheduled = 0
+    tab_bar.schedule = function()
+      scheduled = scheduled + 1
+    end
+    -- Test doubles: this Neovim behaves like 0.13, which raises for the removed event.
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.fn.exists = function(name)
+      if name == "##BufModifiedSet" then
+        return 0
+      end
+      return exists(name)
+    end
+    ---@diagnostic disable-next-line: duplicate-set-field
+    vim.api.nvim_create_autocmd = function(event, opts)
+      local events = type(event) == "table" and event or { event }
+      assert(not vim.tbl_contains(events, "BufModifiedSet"), "Invalid 'event': 'BufModifiedSet'")
+      return create(event, opts)
+    end
+    local ok, err = pcall(autocmds.attach)
+    vim.fn.exists, vim.api.nvim_create_autocmd = exists, create
+    scheduled = 0
+    if ok then
+      -- the event itself: OptionSet does not fire while Neovim is still starting, as it does here
+      vim.api.nvim_exec_autocmds("OptionSet", { pattern = "modified" })
+    end
+    autocmds.teardown()
+    tab_bar.schedule = schedule
+    assert.is_true(ok, tostring(err))
+    assert.is_true(scheduled > 0, "a change of 'modified' did not reach the bars")
+  end)
+
   it("attach() follows :colorscheme for the cursor paragraph color, teardown() stops it", function()
     ---@return boolean
     local function has_paragraph_colorscheme()
