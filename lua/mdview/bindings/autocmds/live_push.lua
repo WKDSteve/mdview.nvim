@@ -66,6 +66,33 @@ function M.announce_document(room, path)
   end
 end
 
+--- Push the document of `bufnr` again into every room that shows it: after a
+--- reload from disk, or on request. Unlike `push_buffer_changes` without a
+--- room, this never moves a tab to another document.
+---@param bufnr integer
+---@return integer rooms # how many rooms show it
+function M.refresh_shown(bufnr)
+  if not api.nvim_buf_is_valid(bufnr) then
+    return 0
+  end
+  local path = normalize.path(api.nvim_buf_get_name(bufnr))
+  if not path or path == "" then
+    return 0
+  end
+  local n = 0
+  for _, room in ipairs(M.rooms()) do
+    if M.shown_document(room) == path then
+      n = n + 1
+      M.push_buffer_changes(bufnr, { room = room, side = true, full = true, reason = "refresh" })
+    end
+  end
+  if n > 0 then
+    -- A push into a given room is no news for the tabs of other languages.
+    require("mdview.core.lang_rooms").push(bufnr, { path = path, reason = "refresh", full = true })
+  end
+  return n
+end
+
 -- Throttle for TextChanged/TextChangedI. Unthrottled, every keystroke
 -- spawned its own curl process, which is what the throttle exists to stop. Unlike scroll_sync's throttle — which just drops a ping
 -- that arrives too soon, fine for a transient scroll position — dropping a

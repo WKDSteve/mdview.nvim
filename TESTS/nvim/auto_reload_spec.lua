@@ -152,4 +152,147 @@ describe("reload on external changes", function()
     bcfg.auto_reload, bcfg.auto_reload_ms = saved_cfg[1], saved_cfg[2]
     assert.are.same({ "# one" }, vim.api.nvim_buf_get_lines(0, 0, -1, false))
   end)
+
+  -- ---- buffers no window shows, and the rooms of the preview ------------------
+
+  local function normalized(path)
+    return require("mdview.helper.normalize").path(path)
+  end
+
+  --- `file` hidden behind `other.md`, and shown by the preview room `room`.
+  local function hidden_with_room(room)
+    local hidden = vim.api.nvim_get_current_buf()
+    local other = vim.fs.joinpath(dir, "other.md")
+    vim.fn.writefile({ "# other" }, other)
+    vim.cmd.edit(vim.fn.fnameescape(other))
+    live_push._last_doc[room] = normalized(file)
+    return hidden
+  end
+
+  it("reloads a hidden buffer and pushes it into the room that shows it", function()
+    local hidden = hidden_with_room("room-a")
+    write({ "# two" }, 1000000100)
+    reload.tick()
+    live_push._last_doc["room-a"] = nil
+    assert.are.same({ "# two" }, vim.api.nvim_buf_get_lines(hidden, 0, -1, false))
+    assert.are.equal(1, #pushed)
+    assert.are.equal(hidden, pushed[1].buf)
+    assert.are.equal("room-a", pushed[1].opts.room)
+    assert.is_true(pushed[1].opts.full)
+  end)
+
+  it("reloads a buffer of another tab", function()
+    local first = vim.api.nvim_get_current_buf()
+    vim.cmd.tabnew()
+    write({ "# two" }, 1000000100)
+    reload.tick()
+    assert.are.same({ "# two" }, vim.api.nvim_buf_get_lines(first, 0, -1, false))
+    vim.cmd.tabclose()
+  end)
+
+  it("sees a change through the folder watcher, without waiting for the timer", function()
+    local bcfg = require("mdview.config.browser").defaults
+    local saved_cfg = { bcfg.auto_reload, bcfg.auto_reload_ms }
+    bcfg.auto_reload, bcfg.auto_reload_ms = true, 600000
+    local hidden = hidden_with_room("room-w")
+    reload.attach()
+    assert.is_true(#reload.watched() >= 1)
+    write({ "# watched" }, 1000000100)
+    local ok = vim.wait(3000, function()
+      return vim.api.nvim_buf_get_lines(hidden, 0, -1, false)[1] == "# watched" and #pushed > 0
+    end, 20)
+    reload.stop()
+    live_push._last_doc["room-w"] = nil
+    bcfg.auto_reload, bcfg.auto_reload_ms = saved_cfg[1], saved_cfg[2]
+    assert.is_true(ok, "the watcher reloaded and pushed the hidden buffer")
+    assert.are.same({}, reload.watched())
+  end)
+
+  it("pushes a buffer Neovim reloaded by itself into its room", function()
+    local bcfg = require("mdview.config.browser").defaults
+    local saved_cfg = { bcfg.auto_reload, bcfg.auto_reload_ms }
+    bcfg.auto_reload, bcfg.auto_reload_ms = true, 600000
+    local buf = vim.api.nvim_get_current_buf()
+    live_push._last_doc["room-n"] = normalized(file)
+    reload.attach()
+    write({ "# by neovim" }, 1000000100)
+    -- What FocusGained does.
+    vim.cmd.checktime()
+    local ok = vim.wait(2000, function()
+      return #pushed > 0
+    end, 20)
+    reload.stop()
+    live_push._last_doc["room-n"] = nil
+    bcfg.auto_reload, bcfg.auto_reload_ms = saved_cfg[1], saved_cfg[2]
+    assert.is_true(ok)
+    assert.are.equal(buf, pushed[1].buf)
+    assert.are.equal("room-n", pushed[1].opts.room)
+  end)
+
+  it("marks a buffer with unsaved changes stale instead of reloading it", function()
+    local buf = vim.api.nvim_get_current_buf()
+    reload.tick()
+    reload.visit(buf)
+    -- What the session's BufReadPost records.
+    reload.rewatch()
+    local bcfg = require("mdview.config.browser").defaults
+    local saved_cfg = { bcfg.auto_reload, bcfg.auto_reload_ms }
+    bcfg.auto_reload, bcfg.auto_reload_ms = true, 600000
+    reload.attach()
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "# mine" })
+    assert.is_false(reload.is_stale(buf))
+    write({ "# theirs" }, 1000000100)
+    reload.tick()
+    assert.is_true(reload.is_stale(buf))
+    assert.are.same({ "# mine" }, vim.api.nvim_buf_get_lines(0, 0, -1, false))
+    local entry
+    for _, group in ipairs(require("mdview.core.tab_bar").group_list()) do
+      for _, e in ipairs(group.buffers) do
+        entry = e.id == buf and e or entry
+      end
+    end
+    assert.is_true(entry.stale)
+    vim.cmd("silent write!")
+    assert.is_false(reload.is_stale(buf))
+    reload.stop()
+    bcfg.auto_reload, bcfg.auto_reload_ms = saved_cfg[1], saved_cfg[2]
+  end)
+
+  it("syncs everything on request and says what it did", function()
+    local hidden = hidden_with_room("room-s")
+    write({ "# synced" }, 1000000100)
+    local result = reload.sync_all()
+    live_push._last_doc["room-s"] = nil
+    assert.are.same({ "# synced" }, vim.api.nvim_buf_get_lines(hidden, 0, -1, false))
+    assert.are.equal(1, result.docs)
+    assert.are.equal(1, result.reloaded)
+    assert.are.same({}, result.stale)
+    assert.are.equal("room-s", pushed[1].opts.room)
+    assert.are.equal("Synced 1 document(s), 1 reloaded from disk", reload.describe(result))
+    assert.are.equal(
+      "Synced 0 document(s), 0 reloaded from disk; unsaved changes in Neovim, not reloaded: a.md",
+      reload.describe({ docs = 0, reloaded = 0, stale = { "a.md" } })
+    )
+  end)
+
+  it("answers the Sync button of the bars with a notice to that tab", function()
+    local control = require("mdview.adapter.control")
+    local saved_send, sent = control.send, {}
+    control.send = function(fields, room)
+      sent[#sent + 1] = { fields = fields, room = room }
+      return true
+    end
+    local hidden = hidden_with_room("room-b")
+    write({ "# button" }, 1000000100)
+    require("mdview.core.tab_bar").handle("room-b", "mdview-tab:sync")
+    control.send = saved_send
+    live_push._last_doc["room-b"] = nil
+    assert.are.same({ "# button" }, vim.api.nvim_buf_get_lines(hidden, 0, -1, false))
+    local notice
+    for _, s in ipairs(sent) do
+      notice = s.fields.notice and s or notice
+    end
+    assert.are.equal("room-b", notice.room)
+    assert.are.equal("ok", notice.fields.noticeKind)
+  end)
 end)

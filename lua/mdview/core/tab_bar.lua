@@ -18,6 +18,7 @@
 --                             buffer <before> (0: to the end) in both bars,
 --                             and in the tabline order of <tab> (the group
 --                             bar's row; none: the current tabpage)
+--   "mdview-tab:sync"         bring every open preview up to date ("Sync")
 --   "mdview-tab:files"        send the files of the cwd ("Open…", the explorer
 --                             icon; core/file_picker)
 --   "mdview-tab:files:case"   the same for browser.case_dir (the case icon)
@@ -84,6 +85,7 @@ M.BARS = { tabs = "tab_bar", buffers = "buffer_bar", groups = "group_bar" }
 ---@field name string file name (tail)
 ---@field md boolean something the preview shows
 ---@field modified boolean has unsaved changes
+---@field stale boolean|nil unsaved changes and the file changed on disk
 ---@field current boolean the buffer in front: of the current window (buffer bar), of the tab's current window (group bar)
 
 ---@class mdview.GroupEntry
@@ -134,6 +136,7 @@ local function buf_entry(buf, current)
     name = label(buf),
     md = previewable(buf),
     modified = vim.bo[buf].modified == true,
+    stale = require("mdview.bindings.autocmds.auto_reload").is_stale(buf) or nil,
     current = current,
   }
 end
@@ -709,6 +712,18 @@ function M.handle(room, href)
   -- The button of a "Neovim is busy" message: leave the mode, redo the request.
   if arg == "act:" .. require("mdview.core.busy").ACTION then
     require("mdview.core.busy").act(room)
+    return
+  end
+  -- "Sync" at the start of the group bar.
+  if arg == "sync" then
+    if M.enabled("buffer_bar") or M.enabled("group_bar") then
+      local reload = require("mdview.bindings.autocmds.auto_reload")
+      local result = reload.sync_all()
+      pcall(require("mdview.adapter.control").send, {
+        notice = reload.describe(result),
+        noticeKind = #result.stale > 0 and "warn" or "ok",
+      }, room)
+    end
     return
   end
   -- The file explorer: "Open…" of the buffer bar, the icons of the group bar.

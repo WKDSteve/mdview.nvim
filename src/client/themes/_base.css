@@ -1223,7 +1223,7 @@ body.mdview-tabbar-on #mdview-root {
    past it). The icons are small enough that the bar grows only a little.
    scroll-padding keeps scrollIntoView() of the current buffer clear of it. */
 #mdview-groupbar {
-  scroll-padding-inline-start: 2.75rem;
+  scroll-padding-inline-start: 4.5rem;
 }
 .mdview-bar-tools {
   position: sticky;
@@ -1231,13 +1231,18 @@ body.mdview-tabbar-on #mdview-root {
   z-index: 1;
   flex: none;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 1px;
+  align-items: stretch;
+  gap: 2px;
   margin: -3px 4px 0 -6px;
   padding: 1px 4px 1px 6px;
   background: rgb(15, 23, 42);
   border-inline-end: 1px solid rgba(255, 255, 255, 0.18);
+}
+.mdview-bar-tools-stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
 }
 .mdview-tabbar .mdview-bar-tools button.mdview-tab-icon {
   justify-content: center;
@@ -1248,6 +1253,17 @@ body.mdview-tabbar-on #mdview-root {
   padding: 0;
   border-radius: 4px;
   color: rgba(255, 255, 255, 0.75);
+}
+/* Sync spans the whole column, so it is at least 24 by 24 CSS px. */
+.mdview-tabbar .mdview-bar-tools button.mdview-tab-sync {
+  height: auto;
+  min-height: 1.5rem;
+  min-inline-size: 1.5rem;
+}
+/* "changed on disk, not reloaded": next to the unsaved-changes dot. */
+.mdview-tabbar .mdview-tab-stale {
+  flex: none;
+  color: rgb(251, 191, 36);
 }
 .mdview-tab-icon svg {
   width: 0.9rem;

@@ -114,7 +114,7 @@ describe('"Open…" in the buffer bar', () => {
 
 describe('the icons of the group bar', () => {
   const icons = () => [
-    ...document.querySelectorAll<HTMLButtonElement>('#mdview-groupbar .mdview-bar-tools button'),
+    ...document.querySelectorAll<HTMLButtonElement>('#mdview-groupbar .mdview-bar-tools-stack button'),
   ];
 
   it('start the bar with the file explorer, and no Open… at its end', () => {

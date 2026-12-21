@@ -86,7 +86,7 @@ function M.attach()
   require("mdview.core.tab_bar").attach(M.augroup_id) -- the bar of Neovim tabs in the preview (config: browser.tab_bar)
   breadcrumbs.attach(M.augroup_id) -- Session breadcrumbs (config: breadcrumbs); its BufEnter half goes through the hub
   vim_leave.attach(M.augroup_id) -- Stop server on VimLeave
-  require("mdview.bindings.autocmds.auto_reload").attach() -- reload the shown buffer when its file changes on disk (config: browser.auto_reload)
+  require("mdview.bindings.autocmds.auto_reload").attach() -- reload buffers when their files change on disk, and the preview with them (config: browser.auto_reload)
 
   -- Browser->Neovim inbound poller (click-to-navigate + reverse scroll; no-op
   -- unless one is enabled). Not an autocmd, but shares the session lifecycle —

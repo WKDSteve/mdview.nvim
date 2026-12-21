@@ -26,6 +26,7 @@ local log = require("mdview.bindings.usrcmds.log")
 local file_log = require("mdview.bindings.usrcmds.file_log")
 local cursor = require("mdview.bindings.usrcmds.cursor")
 local sync = require("mdview.bindings.usrcmds.sync")
+local refresh = require("mdview.bindings.usrcmds.refresh")
 local zoom = require("mdview.bindings.usrcmds.zoom")
 local reveal = require("mdview.bindings.usrcmds.reveal")
 local source = require("mdview.bindings.usrcmds.source")
@@ -284,6 +285,14 @@ function M.attach()
       desc = "Set the Neovim-cursor marker in the preview (line|caret|block|section|off|toggle — toggle flips section on/off)",
       run = function(ctx)
         cursor.run(ctx.args.mode)
+      end,
+    },
+
+    {
+      path = { "refresh" },
+      desc = "Re-read files changed on disk and push every previewed document again (the Sync button)",
+      run = function()
+        refresh.run()
       end,
     },
 

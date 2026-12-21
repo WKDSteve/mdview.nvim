@@ -45,6 +45,8 @@ export interface BufEntry {
   md: boolean;
   /** Unsaved changes. */
   modified: boolean;
+  /** Unsaved changes and the file changed on disk, so Neovim did not reload it. */
+  stale?: boolean;
   /** In front: of the current window (buffer bar), of the tab's window (group bar). */
   current: boolean;
 }
@@ -113,13 +115,14 @@ function parseBufList(raw: unknown[]): BufEntry[] {
   for (const item of raw) {
     if (out.length >= MAX_BUFS) break;
     if (typeof item !== 'object' || item === null) continue;
-    const { id, name, md, modified, current } = item as Record<string, unknown>;
+    const { id, name, md, modified, stale, current } = item as Record<string, unknown>;
     if (!isPositiveInt(id) || typeof name !== 'string') continue;
     out.push({
       id,
       name: name.slice(0, MAX_TAB_NAME),
       md: md === true,
       modified: modified === true,
+      ...(stale === true ? { stale: true } : {}),
       current: current === true,
     });
   }
@@ -216,13 +219,14 @@ function entryButton(
   doc: Document,
   href: string,
   name: string,
-  opts: { md: boolean; current: boolean; nr?: number; modified?: boolean },
+  opts: { md: boolean; current: boolean; nr?: number; modified?: boolean; stale?: boolean },
 ): HTMLButtonElement {
   const button = doc.createElement('button');
   button.type = 'button';
   button.dataset.href = href;
   let title = name;
   if (opts.modified) title += ' (modified)';
+  if (opts.stale) title += ' (changed on disk, not reloaded because of unsaved changes)';
   if (!opts.md) title += ' (not shown in the preview)';
   button.title = title;
   if (!opts.md) button.classList.add('mdview-tab-other');
@@ -244,6 +248,14 @@ function entryButton(
     dot.textContent = '●';
     dot.setAttribute('aria-hidden', 'true');
     button.append(' ', dot);
+  }
+  if (opts.stale) {
+    // The visible mark that the file moved on without this buffer.
+    const mark = doc.createElement('span');
+    mark.className = 'mdview-tab-stale';
+    mark.textContent = '⚠';
+    mark.setAttribute('aria-hidden', 'true');
+    button.append(' ', mark);
   }
   return button;
 }
@@ -346,9 +358,29 @@ function iconButton(doc: Document, href: string, paths: string[], name: string):
   return button;
 }
 
+/** Two circular arrows: bring every preview up to date. */
+const SYNC_ICON = [
+  'M20 11A8 8 0 0 0 6.3 6.3L3 9.5',
+  'M3 4v5.5h5.5',
+  'M4 13a8 8 0 0 0 13.7 4.7L21 14.5',
+  'M21 20v-5.5h-5.5',
+];
+
+/** The href the Sync button sends. */
+export const SYNC_HREF = `${TAB_HREF_PREFIX}sync`;
+
+/** "Sync": no dialog, unlike the icons next to it. */
+function syncButton(doc: Document): HTMLButtonElement {
+  const name = 'Sync: reload changed files and refresh every preview';
+  const button = iconButton(doc, SYNC_HREF, SYNC_ICON, name);
+  button.classList.add('mdview-tab-sync');
+  button.removeAttribute('aria-haspopup');
+  return button;
+}
+
 /**
  * The fixed column at the start of the group bar: the case icon (with a case
- * folder) above the file explorer icon.
+ * folder) above the file explorer icon, and next to them the Sync button.
  */
 function groupTools(doc: Document, caseDir: string | false): HTMLElement {
   const tools = doc.createElement('div');
@@ -359,7 +391,11 @@ function groupTools(doc: Document, caseDir: string | false): HTMLElement {
     );
   }
   tools.append(iconButton(doc, FILES_HREF, FOLDER_ICON, 'Open a file (file explorer)'));
-  return tools;
+  const column = doc.createElement('div');
+  column.className = 'mdview-bar-tools';
+  tools.className = 'mdview-bar-tools-stack';
+  column.append(tools, syncButton(doc));
+  return column;
 }
 
 /** Put `children` into bar `id`, keeping the keyboard focus on the same entry. */
@@ -467,6 +503,7 @@ export function applyGroups(
       const button = entryButton(doc, groupHref(group.id, buf.id), buf.name, {
         md: buf.md,
         modified: buf.modified,
+        stale: buf.stale,
         current: group.current && buf.current,
       });
       button.dataset.buf = String(buf.id);

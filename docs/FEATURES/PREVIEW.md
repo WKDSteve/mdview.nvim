@@ -100,20 +100,38 @@ immediately.
 ## Reload on external changes
 
 Neovim only notices that a file was changed by another program (Claude editing
-it, a formatter, `git checkout`) on `:checktime`, which it runs when it gets
-the focus. The buffer in front, and with it the preview, therefore stayed
-stale until you focused Neovim once. While a session runs, mdview now does that
-check itself, every `browser.auto_reload_ms` (default 1 s), for the buffers
-shown in the windows of the current tab: a changed file is reloaded and the
-one in front is pushed to the preview at once.
+it, a formatter, `git checkout`) on `:checktime`, which it runs when it gets the
+focus -- and even then only for buffers that a window shows. A hidden buffer, or
+one in another tab, stayed stale, and so did the preview of it, until it was
+entered by hand. While a session runs, mdview therefore keeps them current
+itself:
 
-Only a buffer **without unsaved changes** is reloaded; with changes of your
-own, or for a deleted file, nothing happens and Neovim warns about it on the
-next focus, as before. The check waits while Neovim is not in Normal mode.
-`browser.auto_reload = false` turns it off.
+- it watches the folders of the loaded file buffers and checks them right after
+  something there changed (no polling);
+- every `browser.auto_reload_ms` (default 5 s) it checks all of them as a safety
+  net, for what a folder watcher does not see (network drives);
+- after a reload, from mdview or from Neovim itself, the document is pushed into
+  **every** preview that shows it, not only the one in front.
+
+Only a buffer **without unsaved changes** is reloaded. With changes of your own,
+the buffer is left alone and the group and buffer bars mark it with `⚠` (the
+preview keeps showing your buffer); Neovim warns about the file on the next
+focus, as before. A deleted file is left alone too. While Neovim is in a
+command line or a pending operator nothing is reloaded, in Insert or Visual mode
+only the buffer under the cursor waits.
+
+The **Sync button** at the start of the group bar (the circular arrows), and
+`:MDView refresh`, do the whole round at once: reload what changed and push
+every previewed document again. (`:MDView sync` is something else: it pauses the
+scroll sync.)
+
+`browser.auto_reload = false` turns the watching off; the button still works.
+
+On Windows a watched folder can keep its parent from being renamed while the
+session runs.
 
 - **Module:** `lua/mdview/bindings/autocmds/auto_reload.lua`
-- **Config:** `browser.auto_reload` (default `true`), `browser.auto_reload_ms` (default `1000`)
+- **Config:** `browser.auto_reload` (default `true`), `browser.auto_reload_ms` (default `5000`)
 
 ## Scroll sync (Neovim → browser)
 

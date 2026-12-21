@@ -18,6 +18,7 @@ import {
   MAX_BUFS,
   parseBuffers,
   parseGroups,
+  SYNC_HREF,
   tabHref,
   type BufEntry,
   type GroupEntry,
@@ -385,5 +386,30 @@ describe('Open in a new Neovim buffer / tab', () => {
       [null, 'window'],
       [{ first: 2, last: 2 }, 'window'],
     ]);
+  });
+});
+
+describe('Sync button and stale mark', () => {
+  it('sits in the fixed column of the group bar and sends the sync request', () => {
+    const picked: string[] = [];
+    applyGroups(GROUPS, href => picked.push(href));
+    const button = document.querySelector<HTMLButtonElement>('#mdview-groupbar .mdview-tab-sync')!;
+    expect(button.getAttribute('aria-label')).toContain('Sync');
+    expect(button.hasAttribute('aria-haspopup')).toBe(false);
+    button.click();
+    expect(picked).toEqual([SYNC_HREF]);
+  });
+
+  it('marks a buffer whose file changed on disk without it', () => {
+    const parsed = parseBuffers([
+      { id: 2, name: 'a.md', md: true, modified: true, stale: true, current: true },
+      { id: 3, name: 'b.md', md: true, modified: false, stale: 'yes', current: false },
+    ]) as BufEntry[];
+    expect(parsed.map(b => b.stale)).toEqual([true, undefined]);
+    applyBuffers(parsed, () => {});
+    const [a, b] = buttonsOf('mdview-bufferbar');
+    expect(a.querySelector('.mdview-tab-stale')).not.toBeNull();
+    expect(a.title).toContain('changed on disk');
+    expect(b.querySelector('.mdview-tab-stale')).toBeNull();
   });
 });
