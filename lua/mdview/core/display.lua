@@ -632,6 +632,19 @@ function M.statuses()
   return vim.deepcopy(statuses)
 end
 
+--- Make whatever is running for `target` stale: a push that bypasses the
+--- transform (a picture) replaces the room's content, and a late translation of
+--- the document before it must not land on top.
+---@param target string
+---@return nil
+function M.supersede(target)
+  local room = rooms[target]
+  if room then
+    room.gen = room.gen + 1
+    cancel_room(room)
+  end
+end
+
 --- Cancel what runs for the room `key` and forget its state (the tab of a language was closed).
 ---@param key string
 ---@return nil

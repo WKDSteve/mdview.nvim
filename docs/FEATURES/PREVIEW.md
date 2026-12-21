@@ -70,6 +70,19 @@ otherwise the next plain `:MDView start` would silently inherit it. Out of
 range (1–65535) is refused; with a server already running it is ignored with
 a warning, exactly as `cwd=` is.
 
+## Picture files
+
+Entering a buffer on a picture (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.bmp`,
+`.svg`) shows the picture in the preview; going back to Markdown shows the text
+again. `any_file` is not needed. Saving the buffer loads the picture again. A file
+changed by another program is picked up when you come back from another document.
+
+The page loads the file from the relay as an `<img>`, so an SVG runs no script and
+loads nothing. The relay serves only files of the picture's own folder (symlinks
+and junctions that lead elsewhere are refused) and none over 32 MiB. The tab
+cannot edit a picture. `:MDView images` applies to it as well. Only the preview
+follows: what Neovim itself shows for the buffer is unchanged.
+
 ## Live push on edit and save
 
 `TextChanged`/`TextChangedI` push the full buffer to the relay so the preview

@@ -11,6 +11,8 @@ import { languageForPath } from '../highlight/languageForPath';
 
 const MARKDOWN_EXTENSIONS = new Set(['md', 'markdown', 'mdx']);
 
+const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg']);
+
 /** Extension (lowercase, no dot), or '' if `path` has none. */
 function extOf(path: string): string {
   const base = path.split(/[/\\]/).pop() ?? path;
@@ -22,6 +24,11 @@ function extOf(path: string): string {
 /** Whether `path` should be rendered as Markdown. */
 export function isMarkdownPath(path: string): boolean {
   return MARKDOWN_EXTENSIONS.has(extOf(path));
+}
+
+/** Whether `path` is a picture, shown as the picture itself (render/imageView.ts). */
+export function isImagePath(path: string): boolean {
+  return IMAGE_EXTENSIONS.has(extOf(path));
 }
 
 /**
@@ -48,6 +55,8 @@ export function needsRerenderAfterDocChange(
   doc: string,
 ): boolean {
   if (renderedAsMarkdown === null || renderedPath === null) return false;
+  // A picture is shown by its path alone, so another one is a new view.
+  if ((isImagePath(doc) || isImagePath(renderedPath)) && doc !== renderedPath) return true;
   const markdown = isMarkdownPath(doc);
   if (markdown !== renderedAsMarkdown) return true;
   return !markdown && languageForPath(doc) !== languageForPath(renderedPath);

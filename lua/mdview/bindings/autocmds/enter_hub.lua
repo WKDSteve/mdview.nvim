@@ -56,7 +56,7 @@ local owners = {}
 ---@internal
 ---@return Lib.Autocmd.Dispatcher.Handle
 local function ensure()
-  local pattern = require("mdview.config").defaults.ft_pattern
+  local pattern = require("mdview.helper.image_file").with_patterns(require("mdview.config").defaults.ft_pattern)
   local signature = vim.inspect(pattern)
   if handle and built_for ~= signature then
     handle.detach()

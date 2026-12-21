@@ -242,6 +242,9 @@ local function target_buffer(key, doc)
   if require("mdview.core.generated").is(buf) then
     return nil, "this view is generated, it cannot be edited here"
   end
+  if require("mdview.helper.previewable").is_image(buf) then
+    return nil, "a picture cannot be edited here"
+  end
   return buf
 end
 -- Tell the person at the tab (room `key`) why a write-back was not applied.

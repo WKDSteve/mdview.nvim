@@ -426,6 +426,11 @@ body {
 
 /* Images (render/images.ts): the symbol on a picture, the stand-ins of the
    collapsed and off modes, the message for one that cannot be shown. */
+/* A picture file as the whole document (render/imageView.ts). */
+#mdview-root .mdview-image-view img {
+  max-width: 100%;
+  height: auto;
+}
 #mdview-root .mdview-img {
   position: relative;
   display: inline-block;

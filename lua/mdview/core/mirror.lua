@@ -83,6 +83,12 @@ function M.lines(bufnr)
   if generated.is(bufnr) then
     return generated.lines(bufnr)
   end
+  -- A picture shows as a picture: its text (or bytes) never goes to the preview.
+  local image_file = require("mdview.helper.image_file")
+  local name = api.nvim_buf_get_name(bufnr)
+  if image_file.is_file(name) then
+    return image_file.lines(name)
+  end
   if api.nvim_buf_is_loaded(bufnr) then
     return api.nvim_buf_get_lines(bufnr, 0, -1, false)
   end
@@ -165,6 +171,10 @@ function M.lines_for_path(path)
   if bufnr then
     return M.lines(bufnr)
   end
+  local image_file = require("mdview.helper.image_file")
+  if image_file.is_file(abs) then
+    return image_file.lines(abs)
+  end
   return read_disk(abs)
 end
 
@@ -188,6 +198,13 @@ function M.lines_async(bufnr, cb, opts)
   opts = opts or {}
   local name = api.nvim_buf_get_name(bufnr)
   local original = M.lines(bufnr)
+  if require("mdview.helper.image_file").is_file(name) then
+    -- No translation of a marker; a translation still running for the document
+    -- before it must not arrive on top of the picture either.
+    require("mdview.core.display").supersede(opts.target or name)
+    cb(original, true, original)
+    return false
+  end
   return require("mdview.core.display").stream(
     {
       path = opts.path or name,

@@ -37,6 +37,12 @@ function M.is(bufnr)
     return false
   end
 
+  -- A picture file is shown as the picture (mdview.helper.image_file), so its
+  -- filetype and 'binary' do not matter.
+  if require("mdview.helper.image_file").is_file(name) then
+    return true
+  end
+
   local ok_bin, binary = pcall(safe_buf_get_option, bufnr, "binary")
   if ok_bin and binary then
     return false
@@ -51,13 +57,23 @@ function M.is(bufnr)
   return ft == "markdown" or ft == "md"
 end
 
+--- Whether the preview of `bufnr` is the picture its file holds.
+---@param bufnr integer
+---@return boolean
+function M.is_image(bufnr)
+  if require("mdview.core.generated").is(bufnr) then
+    return false
+  end
+  return M.is(bufnr) and require("mdview.helper.image_file").is_file(api.nvim_buf_get_name(bufnr))
+end
+
 --- Whether the preview of `bufnr` is its own text, line for line: what scroll and
 --- selection sync, breadcrumbs and the browser write-back rely on. False for a
 --- generated view, whose lines are not the lines on screen.
 ---@param bufnr integer
 ---@return boolean
 function M.mirrors_source(bufnr)
-  return M.is(bufnr) and not require("mdview.core.generated").is(bufnr)
+  return M.is(bufnr) and not require("mdview.core.generated").is(bufnr) and not M.is_image(bufnr)
 end
 
 return M

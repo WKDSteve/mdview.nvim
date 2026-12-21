@@ -14,6 +14,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"mime"
 	"net"
@@ -427,18 +428,29 @@ var assetExts = map[string]bool{
 	".webp": true, ".bmp": true, ".svg": true,
 }
 
+// maxAssetBytes caps what /asset serves (the same limit casedesk-web puts on a
+// picture it shows).
+const maxAssetBytes = 32 << 20
+
+// assetCSP keeps a picture a picture when its URL is opened on its own: an SVG
+// is a document then, and without this its scripts would run in the relay's
+// origin, next to the session token. An <img> is not affected.
+const assetCSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"
+
 // containedIn reports whether target is dir itself or lies underneath it. The
 // separator-terminated prefix avoids a "/docs-evil" vs "/docs" false positive
 // on a bare string prefix check.
 func containedIn(target, dir string) bool {
+	// A drive or filesystem root already ends in the separator.
+	dir = strings.TrimSuffix(dir, string(filepath.Separator))
 	return target == dir || strings.HasPrefix(target, dir+string(filepath.Separator))
 }
 
 // withinDocDir reports whether reqPath, resolved against dir, stays inside it.
 //
 // Two checks, because filepath.Clean is purely lexical. The lexical one stops
-// "../.." and always applies. The second one exists because a *symlink* inside
-// the directory is lexically inside it while pointing anywhere at all, and
+// "../.." and always applies. The second one exists because a *symlink* or a
+// Windows junction inside the directory is lexically inside it while pointing anywhere at all, and
 // http.ServeFile / os.Open follow it without asking -- so a repo shipping
 // `logo.png -> ~/.ssh/id_rsa` would have had that served as an image. When the
 // path does not resolve the file does not exist, and the caller answers 404
@@ -449,15 +461,16 @@ func withinDocDir(dir, reqPath string) (string, bool) {
 		return resolved, false
 	}
 
-	real, err := filepath.EvalSymlinks(resolved)
+	real, err := realPath(resolved)
 	if err != nil {
-		return resolved, true
+		// Missing: the caller answers 404. Anything else: not provably inside.
+		return resolved, errors.Is(err, fs.ErrNotExist)
 	}
 
 	// The directory is resolved too: on macOS a temp dir sits under a
 	// symlinked /var, so comparing a resolved file against an unresolved
 	// directory would reject perfectly ordinary paths.
-	realDir, err := filepath.EvalSymlinks(dir)
+	realDir, err := realPath(dir)
 	if err != nil {
 		realDir = dir
 	}
@@ -511,6 +524,18 @@ func handleAsset(registry *relay.Registry, token string) http.HandlerFunc {
 			return
 		}
 
+		info, err := os.Stat(resolved)
+		if err != nil || !info.Mode().IsRegular() {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		if info.Size() > maxAssetBytes {
+			http.Error(w, "file too large", http.StatusRequestEntityTooLarge)
+			return
+		}
+
+		w.Header().Set("Content-Security-Policy", assetCSP)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		http.ServeFile(w, r, resolved)
 	}
 }

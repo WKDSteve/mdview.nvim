@@ -269,7 +269,7 @@ function M.attach(group)
   end
 
   local opts_b = {
-    pattern = defaults.ft_pattern,
+    pattern = require("mdview.helper.image_file").with_patterns(defaults.ft_pattern),
     desc = "[mdview] Push a full buffer snapshot to the browser preview on write",
   }
   if group then
@@ -292,7 +292,7 @@ function M.attach(group)
     end)
   end
   local opts_c = {
-    pattern = defaults.ft_pattern,
+    pattern = require("mdview.helper.image_file").with_patterns(defaults.ft_pattern),
     desc = "[mdview] Announce a renamed document to the browser preview",
   }
   if group then

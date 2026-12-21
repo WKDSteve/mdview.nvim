@@ -227,3 +227,49 @@ func TestHandleAsset_MissingFileIsNotFoundNotForbidden(t *testing.T) {
 		t.Fatalf("expected 404 for a missing file, got %d: %s", w.Code, w.Body.String())
 	}
 }
+
+func TestHandleAsset_RefusesTooLargeAndDirectories(t *testing.T) {
+	dir := t.TempDir()
+	big := mustWriteFile(t, dir, "big.png", "")
+	if err := os.Truncate(big, maxAssetBytes+1); err != nil {
+		t.Fatalf("truncate: %v", err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "folder.png"), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	registry := relay.NewRegistry()
+	registry.SetDocDir("session-1", dir)
+	h := handleAsset(registry, testToken)
+
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, assetRequest("session-1", "big.png", testToken))
+	if w.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected 413, got %d", w.Code)
+	}
+	w = httptest.NewRecorder()
+	h.ServeHTTP(w, assetRequest("session-1", "folder.png", testToken))
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for a directory, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// Opened on its own an SVG is a document: the headers keep it from running.
+func TestHandleAsset_SvgCannotRunScripts(t *testing.T) {
+	dir := t.TempDir()
+	mustWriteFile(t, dir, "d.svg", `<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`)
+	registry := relay.NewRegistry()
+	registry.SetDocDir("session-1", dir)
+
+	w := httptest.NewRecorder()
+	handleAsset(registry, testToken).ServeHTTP(w, assetRequest("session-1", "d.svg", testToken))
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	csp := w.Header().Get("Content-Security-Policy")
+	if !strings.Contains(csp, "sandbox") || !strings.Contains(csp, "default-src 'none'") {
+		t.Fatalf("expected a sandboxing CSP, got %q", csp)
+	}
+	if w.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("expected nosniff")
+	}
+}

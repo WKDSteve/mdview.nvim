@@ -12,7 +12,13 @@
 
 import { createTransport } from './transport/transportFactory';
 import { DiffDoc, isEnvelope } from './render/diffDoc';
-import { isMarkdownPath, needsRerenderAfterDocChange, shownPath } from './render/fileKind';
+import {
+  isImagePath,
+  isMarkdownPath,
+  needsRerenderAfterDocChange,
+  shownPath,
+} from './render/fileKind';
+import { imageVersion, renderImageView } from './render/imageView';
 import { renderPlainText } from './render/plainText';
 import { createMermaidView } from './render/mermaid';
 import { parseNvimTheme, applyNvimTheme } from './themes/nvimPalette';
@@ -660,11 +666,22 @@ async function boot() {
     if (!container) return;
     const docPath = shownPath(currentDocument(), key);
     const docIsMarkdown = isMarkdownPath(docPath);
+    // The marker of a picture comes before the ping that names it: keep the
+    // document on screen until then instead of showing the marker.
+    if (imageVersion(text) !== null && !isImagePath(docPath)) {
+      lastText = text;
+      return;
+    }
     try {
       renderedAsMarkdown = docIsMarkdown;
       renderedPath = docPath;
       viewSwitch?.setAvailable(docIsMarkdown);
-      if (docIsMarkdown && viewSwitch?.isSource()) {
+      if (isImagePath(docPath)) {
+        lastText = text;
+        if (renderImageView(container, text, docPath, key, token)) {
+          applyImages(container, imageMode, lightbox);
+        }
+      } else if (docIsMarkdown && viewSwitch?.isSource()) {
         const ranges = private_line_ranges(text);
         lastText = text;
         renderSource(container, text, ranges);
@@ -847,7 +864,10 @@ async function boot() {
       writeImageMode(token ?? '', key ?? '', imageMode);
       mermaid.allowLoading(imageMode === 'inline');
       // The source view and plain text files have no images to change.
-      if (viewSwitch?.isSource() !== true && renderedAsMarkdown) {
+      if (
+        isImagePath(renderedPath ?? '') ||
+        (viewSwitch?.isSource() !== true && renderedAsMarkdown)
+      ) {
         applyImages(container, imageMode, lightbox);
       }
     }
