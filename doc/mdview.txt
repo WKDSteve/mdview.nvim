@@ -473,8 +473,11 @@ browser.group_bar ~
   A file that is open as a buffer has a red × before these buttons: it closes
   the buffer, as the × of the bars does (with unsaved changes only after a
   second click on "Discard?"), and the dialog stays open.
+  Two buttons at the top of the dialog list Neovim's working directory (which
+  it opens with) or the folder of the document the page shows; the listed one
+  is marked. Without a document the second one is off and says why.
   Only a file
-  Neovim listed, and that still lies under the working directory once
+  Neovim listed, and that still lies under the listed folder once
   symlinks are resolved, is opened.
 
   Drag a buffer in the buffer or the group bar to move it, or press

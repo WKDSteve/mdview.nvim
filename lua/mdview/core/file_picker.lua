@@ -19,6 +19,9 @@
 --                                of the bars ("mdview-tab:close:<buf>",
 --                                core/tab_bar).
 --   "mdview-tab:files:case"      the same for browser.case_dir (the case icon)
+--   "mdview-tab:files:doc"       the same for the folder of the document that
+--                                the asking page shows; which one that is
+--                                Neovim knows, the page names none
 --   "mdview-tab:files:dir:<dir>" the same for the folder typed into the
 --                                explorer (percent-encoded; `~` and $VARS
 --                                expanded, a relative one is taken from the
@@ -35,6 +38,9 @@
 --                                window it is in, and so does the preview;
 --                                "buffer" or no place: `:badd` (listed in the
 --                                bars, shown nowhere)
+--
+-- Every list says in `places` which folders the two buttons above it stand for
+-- (mdview.FilePlaces); when that changes later, the control `filePlaces` does.
 --
 -- Only what Neovim offered can be opened: <path> must be in the list last sent
 -- to that room, and after symlinks are resolved it must still lie under the
@@ -69,6 +75,15 @@ M.SKIP_DIRS = { node_modules = true, target = true, dist = true, __pycache__ = t
 ---@field real table<string, string[]>|nil the links by the file they lead to; made on first use
 ---@field rows table<string, string[]> the paths a buffer name stands for, once looked up
 ---@field open mdview.OpenFile[] what the room was told last
+---@field places mdview.FilePlaces|nil what the room was told last
+
+---@class mdview.FilePlaces
+---@field cwd string Neovim's cwd, as a label
+---@field doc string|false the folder of the document the room shows; false: none
+---@field why string|nil why there is none
+---@field cwdListed boolean the list is that of the cwd
+---@field docListed boolean the list is that of the document's folder
+---@field same boolean both are one folder
 
 --- The list last offered to each room.
 ---@type table<string, mdview.Offered>
@@ -228,6 +243,66 @@ local function send_open(room)
   end
 end
 
+--- The folder of the document `room` shows, or nil and why there is none.
+---@param room string
+---@return string|nil dir
+---@return string|nil why
+function M.doc_dir(room)
+  local doc = require("mdview.bindings.autocmds.live_push").shown_document(room)
+  if not doc then
+    return nil, "No document is open"
+  end
+  if require("mdview.core.generated").by_name(doc) then
+    return nil, "The document is no file"
+  end
+  local dir = vim.fs.dirname(doc)
+  if vim.fn.isdirectory(dir) ~= 1 then
+    return nil, "Its folder does not exist"
+  end
+  return dir
+end
+
+--- What the two buttons of the dialog in `room` stand for, while it shows `list`.
+---@param room string
+---@param list mdview.Offered
+---@return mdview.FilePlaces
+local function places_of(room, list)
+  local function real(path)
+    return norm(vim.uv.fs_realpath(path) or path)
+  end
+  local function label(path)
+    local text = vim.fn.fnamemodify(path, ":~")
+    return is_windows and (text:gsub("\\", "/")) or text
+  end
+  local cwd = vim.fn.getcwd()
+  local doc, why = M.doc_dir(room)
+  local shown, real_cwd, real_doc = real(list.cwd), real(cwd), doc and real(doc)
+  return {
+    cwd = label(cwd),
+    doc = doc and label(doc) or false,
+    why = why,
+    cwdListed = shown == real_cwd,
+    docListed = shown == real_doc,
+    same = real_cwd == real_doc,
+  }
+end
+
+--- Tell `room` what the two buttons stand for, if it got a list and that changed.
+--- `live_push` calls it when the room shows another document.
+---@param room string
+---@return nil
+function M.refresh_places(room)
+  local list = offered[room]
+  if not list then
+    return
+  end
+  local places = places_of(room, list)
+  if not vim.deep_equal(places, list.places) then
+    list.places = places
+    require("mdview.adapter.control").send({ filePlaces = places }, room)
+  end
+end
+
 --- Send the files under `root` (default: Neovim's cwd) to the preview watching
 --- `room`, and remember them.
 ---@param room string
@@ -248,9 +323,10 @@ function M.send(room, root)
   ---@type mdview.Offered
   local offer = { cwd = cwd, paths = paths, links = links, folded = folded, rows = {}, open = {} }
   offer.open = open_files(offer)
+  offer.places = places_of(room, offer)
   offered[room] = offer
   local sent = require("mdview.adapter.control").send({
-    files = { cwd = vim.fn.fnamemodify(cwd, ":~"), list = list, truncated = truncated },
+    files = { cwd = vim.fn.fnamemodify(cwd, ":~"), list = list, truncated = truncated, places = offer.places },
   }, room)
   if #offer.open > 0 then
     send_open(room)
@@ -260,13 +336,15 @@ end
 
 --- Tell the previews that got a list which of its files are open now, if that
 --- changed; core/tab_bar calls it whenever it sends the lists of the bars.
---- Only the open files are sent, not the names again.
+--- Only the open files are sent, not the names again. The cwd may be another one
+--- too (`M.refresh_places`).
 ---@param room string|nil only this room, changed or not; nil: every room
 ---@return nil
 function M.refresh(room)
   local rooms = {}
   for key, list in pairs(offered) do
     if room == nil or room == key then
+      M.refresh_places(key)
       local open = open_files(list)
       if room or not vim.deep_equal(open, list.open) then
         list.open = open
@@ -342,7 +420,7 @@ end
 
 --- Answer "mdview-tab:files…" (`arg` is what follows "mdview-tab:") for `room`.
 ---@param room string
----@param arg string "files", "files:case" or "files:dir:<encoded>"
+---@param arg string "files", "files:case", "files:doc" or "files:dir:<encoded>"
 ---@return nil
 function M.request(room, arg)
   local function tell(message)
@@ -350,6 +428,15 @@ function M.request(room, arg)
   end
   if arg == "files" then
     M.send(room)
+    return
+  end
+  if arg == "files:doc" then
+    local doc, reason = M.doc_dir(room)
+    if doc then
+      M.send(room, doc)
+    else
+      tell("Not listed: " .. reason)
+    end
     return
   end
   local dir, label

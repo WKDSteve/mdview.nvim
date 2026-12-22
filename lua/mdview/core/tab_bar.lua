@@ -23,6 +23,7 @@
 --   "mdview-tab:files"        send the files of the cwd ("Open…", the explorer
 --                             icon; core/file_picker)
 --   "mdview-tab:files:case"   the same for browser.case_dir (the case icon)
+--   "mdview-tab:files:doc"    the same for the folder of the document shown
 --   "mdview-tab:files:dir:<dir>" the same for a folder typed into the explorer
 --   "mdview-tab:open:<path>[:<where>][:bg]"  open one of them: in the current
 --                             window, a tab or a split, or in the background
@@ -65,6 +66,8 @@ M.EVENTS = {
   "WinClosed",
   "BufAdd",
   "BufDelete",
+  -- The file dialog names Neovim's cwd.
+  "DirChanged",
 }
 
 --- The User event a buffer line sends after a buffer was moved in its tabline

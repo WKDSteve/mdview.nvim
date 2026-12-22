@@ -86,7 +86,8 @@ In detail in [`PREVIEW.md`](PREVIEW.md).
   of the buffer bar, and the explorer and case icons at the start of the
   group bar (`browser.case_dir`), open a file in Neovim from a folder (in the
   current window, a new tab, a split or just as a buffer; Shift keeps the
-  list open), and a red × there closes one that is open. See
+  list open), and a red × there closes one that is open; two buttons
+  switch between Neovim's cwd and the folder of the document. See
   [`PREVIEW.md`](PREVIEW.md#buffer-bar-and-group-bar).
 - **Messages by kind** — what Neovim tells the preview (closed, not opened,
   busy) is colored by its kind: green for a success, amber for "not now", red

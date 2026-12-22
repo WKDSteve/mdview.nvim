@@ -6,7 +6,11 @@
 // "mdview-tab:files:case" for browser.case_dir); Neovim answers with the
 // `files` field of a control message. The folder field above the list asks
 // for another folder ("mdview-tab:files:dir:<dir>", percent-encoded; Neovim
-// expands `~` and takes a relative one from the folder shown). A pick sends
+// expands `~` and takes a relative one from the folder shown). Two buttons
+// above it go to Neovim's cwd ("mdview-tab:files") and to the folder of the
+// document this page shows ("mdview-tab:files:doc"); which folders these are
+// Neovim says with the list (`places`) and again when it changes
+// (`filePlaces`). A pick sends
 // "mdview-tab:open:<path>" (path relative to the folder, percent-encoded); a
 // ":<where>" after it says where (OPEN_WHERE), a last ":bg" in the background.
 // Neovim opens only what it offered, so the page never names an arbitrary file.
@@ -32,10 +36,11 @@
 // it, closes it on Esc and gives the focus back to "Open…". `closedby="any"`
 // adds a click on the backdrop, with a fallback where it is missing.
 
-import { TAB_HREF_PREFIX, closeButton, closeClick } from './tabBar';
+import { FILES_HREF, TAB_HREF_PREFIX, closeButton, closeClick } from './tabBar';
 
 export { FILES_HREF } from './tabBar';
 export const OPEN_HREF_PREFIX = `${TAB_HREF_PREFIX}open:`;
+export const DOC_FILES_HREF = `${TAB_HREF_PREFIX}files:doc`;
 export const DIR_HREF_PREFIX = `${TAB_HREF_PREFIX}files:dir:`;
 export const MAX_FILES = 2000;
 export const MAX_PATH = 1000;
@@ -70,6 +75,22 @@ export interface OpenFiles {
   open: OpenFile[];
 }
 
+/** What the two buttons above the list stand for (labels, not paths to send). */
+export interface FilePlaces {
+  /** Neovim's cwd. */
+  cwd: string;
+  /** The folder of the document this page shows, or null: there is none. */
+  doc: string | null;
+  /** Why there is none. */
+  why: string;
+  /** The list shown is that of the cwd. */
+  cwdListed: boolean;
+  /** The list shown is that of the document's folder. */
+  docListed: boolean;
+  /** Both are one folder. */
+  same: boolean;
+}
+
 export interface FileList {
   /** The cwd as Neovim shows it (`~/notes`): only a label. */
   cwd: string;
@@ -77,6 +98,24 @@ export interface FileList {
   list: string[];
   /** Neovim stopped before the end (a very large directory). */
   truncated: boolean;
+  /** Missing from a Neovim side that does not know the two buttons. */
+  places?: FilePlaces;
+}
+
+/** `files.places` or the `filePlaces` field, or undefined when it is not one. */
+export function parsePlaces(raw: unknown): FilePlaces | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const { cwd, doc, why, cwdListed, docListed, same } = raw as Record<string, unknown>;
+  if (typeof cwd !== 'string') return undefined;
+  const hasDoc = typeof doc === 'string';
+  return {
+    cwd: cwd.slice(0, MAX_PATH),
+    doc: hasDoc ? doc.slice(0, MAX_PATH) : null,
+    why: typeof why === 'string' ? why.slice(0, MAX_PATH) : '',
+    cwdListed: cwdListed === true,
+    docListed: hasDoc && docListed === true,
+    same: hasDoc && same === true,
+  };
 }
 
 function parseOpen(raw: unknown[]): OpenFile[] {
@@ -103,14 +142,19 @@ export function parseOpenFiles(raw: unknown): OpenFiles | undefined {
 /** The `files` field of a control message, or undefined when it is not one. */
 export function parseFiles(raw: unknown): FileList | undefined {
   if (typeof raw !== 'object' || raw === null) return undefined;
-  const { cwd, list, truncated } = raw as Record<string, unknown>;
+  const { cwd, list, truncated, places } = raw as Record<string, unknown>;
   if (typeof cwd !== 'string' || !Array.isArray(list)) return undefined;
   const paths: string[] = [];
   for (const p of list) {
     if (paths.length >= MAX_FILES) break;
     if (typeof p === 'string' && p !== '' && p.length <= MAX_PATH) paths.push(p);
   }
-  return { cwd: cwd.slice(0, MAX_PATH), list: paths, truncated: truncated === true };
+  return {
+    cwd: cwd.slice(0, MAX_PATH),
+    list: paths,
+    truncated: truncated === true,
+    places: parsePlaces(places),
+  };
 }
 
 /**
@@ -156,6 +200,20 @@ export function match(list: string[], query: string): string[] {
     .map(x => x.p);
 }
 
+/** One of the two buttons: a name and, under it, the folder (see syncPlaces). */
+function placeButton(doc: Document, place: 'cwd' | 'doc', name: string): HTMLButtonElement {
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.dataset.place = place;
+  const title = doc.createElement('span');
+  title.className = 'mdview-filepicker-place-name';
+  title.textContent = name;
+  const folder = doc.createElement('span');
+  folder.className = 'mdview-filepicker-place-folder';
+  button.append(title, ' ', folder);
+  return button;
+}
+
 /** The dialog, made on first use. */
 function dialog(doc: Document, onPick: (href: string) => void): HTMLDialogElement {
   const existing = doc.getElementById(DIALOG_ID);
@@ -170,6 +228,21 @@ function dialog(doc: Document, onPick: (href: string) => void): HTMLDialogElemen
   title.textContent = 'Open a file';
   const where = doc.createElement('p');
   where.className = 'mdview-filepicker-cwd';
+
+  const places = doc.createElement('div');
+  places.className = 'mdview-filepicker-places';
+  places.setAttribute('role', 'group');
+  places.setAttribute('aria-label', 'Folder to list');
+  places.hidden = true;
+  places.append(
+    placeButton(doc, 'cwd', 'Neovim\u2019s cwd'),
+    placeButton(doc, 'doc', 'Folder of the document'),
+  );
+  places.addEventListener('click', event => {
+    const button = (event.target as Element | null)?.closest?.('button[data-place]');
+    if (!button || button.getAttribute('aria-disabled') === 'true') return;
+    onPick(button.getAttribute('data-place') === 'doc' ? DOC_FILES_HREF : FILES_HREF);
+  });
 
   // Another folder: Neovim lists it and answers with a new `files` field.
   const folder = doc.createElement('form');
@@ -219,7 +292,7 @@ function dialog(doc: Document, onPick: (href: string) => void): HTMLDialogElemen
   close.textContent = 'Close';
   form.append(close);
 
-  dlg.append(title, where, folder, label, search, status, list, form);
+  dlg.append(title, where, places, folder, label, search, status, list, form);
 
   // Opens `button`'s file where it says, the way the modifiers of `event` say.
   const pick = (button: Element, event: MouseEvent | KeyboardEvent): void => {
@@ -277,6 +350,23 @@ function dialog(doc: Document, onPick: (href: string) => void): HTMLDialogElemen
 const files = new WeakMap<HTMLDialogElement, FileList>();
 /** The open files of that list; none until Neovim says so (an older one never does). */
 const openFiles = new WeakMap<HTMLDialogElement, OpenFile[]>();
+
+/** Write what Neovim said into the two buttons, which stay: one may have the focus. */
+function syncPlaces(dlg: HTMLDialogElement, places: FilePlaces | undefined): void {
+  dlg.querySelector<HTMLElement>('.mdview-filepicker-places')!.hidden = !places;
+  if (!places) return;
+  const set = (place: 'cwd' | 'doc', folder: string, listed: boolean, off: boolean) => {
+    const button = dlg.querySelector<HTMLButtonElement>(`button[data-place="${place}"]`)!;
+    button.querySelector('.mdview-filepicker-place-folder')!.textContent = folder;
+    button.setAttribute('aria-pressed', String(listed));
+    // Not `disabled`: the reason stays within reach of the keyboard.
+    if (off) button.setAttribute('aria-disabled', 'true');
+    else button.removeAttribute('aria-disabled');
+  };
+  set('cwd', places.cwd, places.cwdListed, false);
+  const doc = places.same ? 'the same folder' : (places.doc ?? places.why);
+  set('doc', doc, places.docListed, places.doc === null);
+}
 
 /** After a pick with the dialog kept open: mark the row and say what happened. */
 function markOpened(button: Element, where: OpenWhere | undefined, background: boolean): void {
@@ -379,6 +469,7 @@ export function showFiles(
   // Neovim says again which are open, right after a list.
   openFiles.delete(dlg);
   dlg.querySelector<HTMLElement>('.mdview-filepicker-cwd')!.textContent = data.cwd;
+  syncPlaces(dlg, data.places);
   const search = dlg.querySelector<HTMLInputElement>('input[type="search"]')!;
   const folder = dlg.querySelector<HTMLInputElement>(`#${DIALOG_ID}-folder`)!;
   if (!dlg.open) {
@@ -389,7 +480,8 @@ export function showFiles(
     // Another folder: its own names, so the old search would hide them.
     search.value = '';
     folder.value = data.cwd;
-    search.focus();
+    // On one of the two buttons the focus stays, to go back and forth.
+    if (!doc.activeElement?.matches('button[data-place]')) search.focus();
   }
   render(dlg);
 }
@@ -401,6 +493,12 @@ export function updateOpenFiles(update: OpenFiles, doc: Document = document): vo
   if (files.get(dlg)?.cwd !== update.cwd) return;
   openFiles.set(dlg, update.open);
   syncClose(dlg);
+}
+
+/** The two buttons stand for other folders now; the list shown stays. */
+export function updatePlaces(places: FilePlaces, doc: Document = document): void {
+  const dlg = doc.getElementById(DIALOG_ID);
+  if (dlg instanceof HTMLDialogElement) syncPlaces(dlg, places);
 }
 
 /**

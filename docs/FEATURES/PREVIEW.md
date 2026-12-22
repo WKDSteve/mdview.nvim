@@ -729,7 +729,20 @@ shown for listed buffers of the folder shown, for at most 200 of them; a buffer
 of another folder is closed in the bars. While the dialog is open its status
 line repeats the messages of Neovim ("notes.md closed").
 
-The **Folder** field at the top of the dialog lists another folder: type a
+Two buttons at the top of the dialog go back and forth between two folders;
+each says which one it is, and the one that is listed is marked (✓):
+
+- **Neovim's cwd** lists the working directory of Neovim. The dialog opens with
+  it.
+- **Folder of the document** lists the folder of the document this page shows,
+  also while the preview is [pinned](#document-pinning). With no document open,
+  or one that is no file, the button is off and says why.
+
+When Neovim shows another document while the dialog is open, the button means
+the folder of that one; the list stays until you click. The buttons need a
+client with this feature (a release after v0.4.19).
+
+The **Folder** field below them lists another folder: type a
 path and press Enter (or *Show*). `~` and `$VARS` are expanded; a relative
 path is taken from the folder shown, so `..` goes up one. The case folder is
 set like this:

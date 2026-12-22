@@ -8,6 +8,7 @@
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
+  DOC_FILES_HREF,
   FILES_HREF,
   MAX_SHOWN,
   dirHref,
@@ -16,8 +17,11 @@ import {
   openHref,
   parseFiles,
   parseOpenFiles,
+  parsePlaces,
   showFiles,
   updateOpenFiles,
+  updatePlaces,
+  type FilePlaces,
 } from '../../src/client/render/filePicker';
 import {
   CASE_FILES_HREF,
@@ -515,5 +519,104 @@ describe('the × of a file that is open as a buffer', () => {
     dialog().close();
     noteInDialog('later');
     expect(status()).toBe('README.md closed');
+  });
+});
+
+describe('the buttons for the cwd and the folder of the document', () => {
+  const PLACES: FilePlaces = {
+    cwd: '~/repo',
+    doc: '~/repo/deep/er',
+    why: '',
+    cwdListed: true,
+    docListed: false,
+    same: false,
+  };
+  const open = (places?: FilePlaces, cwd = '~/repo') => {
+    const picks: string[] = [];
+    showFiles({ cwd, list: LIST, truncated: false, places }, href => picks.push(href));
+    return picks;
+  };
+  const button = (place: string) =>
+    dialog().querySelector<HTMLButtonElement>(`button[data-place="${place}"]`)!;
+  const pressed = () => ['cwd', 'doc'].map(p => button(p).getAttribute('aria-pressed'));
+
+  it('say which folder they are and which one is listed', () => {
+    open(PLACES);
+    expect(button('cwd').textContent).toBe('Neovim’s cwd ~/repo');
+    expect(button('doc').textContent).toBe('Folder of the document ~/repo/deep/er');
+    expect(pressed()).toEqual(['true', 'false']);
+    expect(button('cwd').closest('[role="group"]')!.getAttribute('aria-label')).toBeTruthy();
+  });
+
+  it('ask Neovim for their folder without naming it; the dialog stays open', () => {
+    const picks = open(PLACES);
+    button('doc').click();
+    button('cwd').querySelector('span')!.click();
+    expect(picks).toEqual([DOC_FILES_HREF, FILES_HREF]);
+    expect(DOC_FILES_HREF).toBe('mdview-tab:files:doc');
+    expect(dialog().open).toBe(true);
+  });
+
+  it('keep the focus when the other folder is listed', () => {
+    open(PLACES);
+    search('guide');
+    button('doc').focus();
+    open({ ...PLACES, cwdListed: false, docListed: true }, '~/repo/deep/er');
+    expect(document.activeElement).toBe(button('doc'));
+    expect(pressed()).toEqual(['false', 'true']);
+    expect(shown()).toHaveLength(LIST.length);
+  });
+
+  it('is off without a document, says why and stays within reach', () => {
+    const picks = open({ ...PLACES, doc: null, why: 'No document is open' });
+    expect(button('doc').getAttribute('aria-disabled')).toBe('true');
+    expect(button('doc').disabled).toBe(false);
+    expect(button('doc').textContent).toContain('No document is open');
+    button('doc').click();
+    expect(picks).toEqual([]);
+  });
+
+  it('say when both are the same folder', () => {
+    open({ ...PLACES, doc: '~/repo', docListed: true, same: true });
+    expect(button('doc').textContent).toContain('the same folder');
+    expect(pressed()).toEqual(['true', 'true']);
+  });
+
+  it('follow what changes in Neovim; the list and the search stay', () => {
+    open({ ...PLACES, doc: null, why: 'No document is open' });
+    search('guide');
+    const doc = button('doc');
+    updatePlaces({ ...PLACES, doc: '~/other' });
+    expect(button('doc')).toBe(doc);
+    expect(doc.textContent).toContain('~/other');
+    expect(doc.hasAttribute('aria-disabled')).toBe(false);
+    expect(shown()).toEqual(['docs/guide.md']);
+  });
+
+  it('are not there with a Neovim side that does not know them, nor before the dialog', () => {
+    updatePlaces(PLACES);
+    expect(dialog()).toBeNull();
+    open();
+    expect(button('doc').parentElement!.hidden).toBe(true);
+    open(PLACES);
+    expect(button('doc').parentElement!.hidden).toBe(false);
+  });
+
+  it('accept only what Neovim may send', () => {
+    expect(parsePlaces(null)).toBeUndefined();
+    expect(parsePlaces({ doc: '~' })).toBeUndefined();
+    expect(parsePlaces({ cwd: '~', doc: false, why: 'x', docListed: true, same: true })).toEqual({
+      cwd: '~',
+      doc: null,
+      why: 'x',
+      cwdListed: false,
+      docListed: false,
+      same: false,
+    });
+    const msg = parseControl(
+      JSON.stringify({ filePlaces: PLACES, files: { cwd: '~', list: [], places: PLACES } }),
+    )!;
+    expect(msg.filePlaces).toEqual(PLACES);
+    expect(msg.files!.places).toEqual(PLACES);
   });
 });

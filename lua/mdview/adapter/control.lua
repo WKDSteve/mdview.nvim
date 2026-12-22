@@ -67,8 +67,8 @@ M.BASELINE_TIMEOUT_MS = 500
 local KEPT = 50
 
 --- The fields whose latest value says all: the lists of the bars (core/tab_bar)
---- and the open files of the file dialog (core/file_picker).
-local WHOLE = { tabs = true, buffers = true, groups = true, caseDir = true, openFiles = true }
+--- and the open files and the folders of the file dialog (core/file_picker).
+local WHOLE = { tabs = true, buffers = true, groups = true, caseDir = true, openFiles = true, filePlaces = true }
 
 ---@class mdview.control.Kept
 ---@field json string

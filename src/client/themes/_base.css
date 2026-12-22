@@ -1313,6 +1313,55 @@ body.mdview-tabbar-on #mdview-root {
   opacity: 0.7;
   overflow-wrap: anywhere;
 }
+.mdview-filepicker-places {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.mdview-filepicker-places[hidden] {
+  display: none;
+}
+.mdview-filepicker-places button {
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.mdview-filepicker-places span {
+  display: block;
+}
+.mdview-filepicker-place-folder {
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+.mdview-filepicker-places button:hover {
+  background: rgba(147, 197, 253, 0.2);
+}
+.mdview-filepicker-places button[aria-pressed='true'] {
+  border-color: #93c5fd;
+  background: rgba(147, 197, 253, 0.16);
+}
+.mdview-filepicker-places button[aria-pressed='true'] .mdview-filepicker-place-name::before {
+  content: '\2713\00a0';
+  /* Not read out where the browser knows this: aria-pressed says it. */
+  content: '\2713\00a0' / '';
+}
+.mdview-filepicker-places button[aria-disabled='true'] {
+  border-style: dashed;
+  background: none;
+  color: rgba(255, 255, 255, 0.65);
+  cursor: not-allowed;
+}
+.mdview-filepicker-places button:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: -2px;
+}
 .mdview-filepicker-folder {
   display: flex;
   align-items: center;

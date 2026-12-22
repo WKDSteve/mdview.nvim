@@ -12,7 +12,14 @@ import {
   type GroupEntry,
   type TabEntry,
 } from './tabBar';
-import { parseFiles, parseOpenFiles, type FileList, type OpenFiles } from './filePicker';
+import {
+  parseFiles,
+  parseOpenFiles,
+  parsePlaces,
+  type FileList,
+  type FilePlaces,
+  type OpenFiles,
+} from './filePicker';
 import { toastKind, type ToastKind } from './toast';
 
 export interface ControlMessage {
@@ -58,6 +65,8 @@ export interface ControlMessage {
   files?: FileList;
   /** Which files of that list are open as buffers now (render/filePicker). */
   openFiles?: OpenFiles;
+  /** Which folders its two buttons stand for now (render/filePicker). */
+  filePlaces?: FilePlaces;
 }
 
 export const MAX_NOTICE_LENGTH = 200;
@@ -142,5 +151,7 @@ export function parseControl(json: string): ControlMessage | null {
   if (files !== undefined) msg.files = files;
   const openFiles = parseOpenFiles(raw.openFiles);
   if (openFiles !== undefined) msg.openFiles = openFiles;
+  const filePlaces = parsePlaces(raw.filePlaces);
+  if (filePlaces !== undefined) msg.filePlaces = filePlaces;
   return msg;
 }

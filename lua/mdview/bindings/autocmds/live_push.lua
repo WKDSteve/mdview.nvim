@@ -50,6 +50,7 @@ end
 ---@return nil
 function M.forget_room(room)
   M._last_doc[room] = nil
+  require("mdview.core.file_picker").refresh_places(room)
 end
 
 --- Record (and announce to the tab) that `path` is the document now shown in
@@ -64,6 +65,7 @@ function M.announce_document(room, path)
   if M._last_doc[room] ~= path then
     M._last_doc[room] = path
     ws_client.send_doc(room, path)
+    require("mdview.core.file_picker").refresh_places(room)
   end
 end
 

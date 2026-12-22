@@ -94,7 +94,7 @@ import {
   TAB_ACT_NORMAL_HREF,
   TAB_REFRESH_HREF,
 } from './render/tabBar';
-import { noteInDialog, showFiles, updateOpenFiles } from './render/filePicker';
+import { noteInDialog, showFiles, updateOpenFiles, updatePlaces } from './render/filePicker';
 import { highlight, parseHighlighter } from './highlight';
 import init, { render_markdown, private_line_ranges } from './wasm-render/mdview_wasm_render.js';
 
@@ -911,6 +911,7 @@ async function boot() {
     // The answer to "Open…" of those bars: a pick asks Neovim to open the file.
     if (msg.files !== undefined) showFiles(msg.files, href => navigateTo(href));
     if (msg.openFiles !== undefined) updateOpenFiles(msg.openFiles);
+    if (msg.filePlaces !== undefined) updatePlaces(msg.filePlaces);
     if (msg.clickCursor !== undefined && container) {
       clickCursorEnabled = msg.clickCursor;
       container.classList.toggle('mdview-click-cursor', clickCursorEnabled);

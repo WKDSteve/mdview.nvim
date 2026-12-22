@@ -649,6 +649,146 @@ describe("Open… of the bars", function()
     end
   end)
 
+  describe("the folder of the document", function()
+    local live = require("mdview.bindings.autocmds.live_push")
+    local ws = require("mdview.adapter.ws_client")
+    local send_doc
+
+    before_each(function()
+      send_doc = ws.send_doc
+      ws.send_doc = function() end
+      live._last_doc = {}
+    end)
+    after_each(function()
+      ws.send_doc = send_doc
+      live._last_doc = {}
+    end)
+
+    local function label(path)
+      return (vim.fn.fnamemodify(path, ":~"):gsub("\\", "/"))
+    end
+    local function show(path)
+      live.announce_document(ROOM, vim.fs.normalize(path))
+    end
+    local function ask(what)
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. what)
+      for i = #sent, 1, -1 do -- `openFiles` may come after it
+        if sent[i].files then
+          return sent[i].files
+        end
+      end
+    end
+
+    it("is named with the list of the cwd, which stays the first one", function()
+      show(write("deep/er/a.md"))
+      write("b.md")
+      local files = ask("files")
+      assert.are.same({ "b.md", "deep/er/a.md" }, files.list)
+      assert.are.same({
+        cwd = label(dir),
+        doc = label(vim.fs.joinpath(dir, "deep/er")),
+        cwdListed = true,
+        docListed = false,
+        same = false,
+      }, files.places)
+    end)
+
+    it("is listed on request, and its files can be opened, no others", function()
+      local a = write("deep/er/a.md")
+      write("deep/er/sub/c.md")
+      write("b.md")
+      show(a)
+      ask("files")
+      local files = ask("files:doc")
+      assert.are.same({ "a.md", "sub/c.md" }, files.list)
+      assert.is_true(files.places.docListed)
+      assert.is_false(files.places.cwdListed)
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:b.md")
+      assert.are.equal("Not opened: b.md: not in the list Neovim sent", notes[1])
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:a.md")
+      assert.is_true(same_file(vim.api.nvim_buf_get_name(0), a))
+      assert.is_true(ask("files").places.cwdListed)
+    end)
+
+    it("is that of the room's document, not of the buffer in front", function()
+      show(write("deep/a.md"))
+      vim.cmd.edit(vim.fn.fnameescape(write("other/b.md")))
+      assert.are.same({ "a.md" }, ask("files:doc").list)
+    end)
+
+    it("is not taken from the page", function()
+      show(write("deep/a.md"))
+      write("other/b.md")
+      local n = #sent
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:doc:other")
+      assert.are.equal(n, #sent)
+    end)
+
+    it("can be the cwd, which both say", function()
+      show(write("a.md"))
+      local places = ask("files").places
+      assert.is_true(places.same and places.cwdListed and places.docListed)
+    end)
+
+    it("is missing with a reason, and then lists nothing", function()
+      write("a.md")
+      local places = ask("files").places
+      assert.is_false(places.doc)
+      assert.is_false(places.docListed)
+      assert.is_false(places.same)
+      assert.are.equal("No document is open", places.why)
+      local n = #sent
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:doc")
+      assert.are.equal(n, #sent)
+      assert.are.equal("Not listed: No document is open", notes[1])
+
+      show(vim.fs.joinpath(dir, "gone/new.md"))
+      assert.are.equal("Its folder does not exist", ask("files").places.why)
+
+      local generated = require("mdview.core.generated")
+      local by_name = generated.by_name
+      generated.by_name = function()
+        return 1
+      end
+      places = ask("files").places
+      generated.by_name = by_name
+      assert.are.equal("The document is no file", places.why)
+    end)
+
+    it("is said again when the room shows another document or none, once", function()
+      local a, b = write("one/a.md"), write("two/b.md")
+      show(a)
+      ask("files:doc")
+      local n = #sent
+      show(b)
+      assert.are.equal(n + 1, #sent)
+      assert.are.equal(ROOM, sent[#sent].room)
+      assert.are.equal(label(vim.fs.joinpath(dir, "two")), sent[#sent].filePlaces.doc)
+      assert.is_false(sent[#sent].filePlaces.docListed)
+      show(vim.fs.joinpath(dir, "two/c.md"))
+      assert.are.equal(n + 1, #sent)
+      live.forget_room(ROOM)
+      assert.are.equal("No document is open", sent[#sent].filePlaces.why)
+    end)
+
+    it("is said again when the cwd changed", function()
+      show(write("one/a.md"))
+      ask("files")
+      vim.cmd.cd("one")
+      picker.refresh()
+      local places = sent[#sent].filePlaces
+      assert.are.equal(label(vim.fs.joinpath(dir, "one")), places.cwd)
+      assert.is_true(places.same)
+      assert.is_false(places.cwdListed)
+      assert.is_true(vim.tbl_contains(tab_bar.EVENTS, "DirChanged"))
+    end)
+
+    it("is not said to a room that never asked for a list", function()
+      show(write("one/a.md"))
+      assert.are.same({}, sent)
+    end)
+  end)
+
   it("names the case folder with the group bar's lists", function()
     bcfg.defaults.group_bar = true
     bcfg.defaults.case_dir = "~/Cases"
