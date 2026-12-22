@@ -14,6 +14,7 @@ local session = require("mdview.core.session")
 local autocmds = require("mdview.bindings.autocmds")
 local state = require("mdview.core.state")
 local normalize = require("mdview.helper.normalize")
+local uri = require("mdview.helper.uri")
 local log = require("mdview.helper.log")
 
 local api = vim.api
@@ -86,31 +87,31 @@ local function resolve_browser_url(opts)
     return base
   end
 
-  local url = base .. "?key=" .. normalize.path_for_url(key) .. "&token=" .. vim.uri_encode(token)
+  local url = base .. "?key=" .. normalize.path_for_url(key) .. "&token=" .. uri.encode(token)
 
   -- pass the configured preview theme to the client (main.ts reads ?theme=)
   local browser_defaults = require("mdview.config.browser").defaults
   local theme = browser_defaults.theme
   if type(theme) == "string" and theme ~= "" then
-    url = url .. "&theme=" .. vim.uri_encode(require("mdview.core.nvim_theme").url_value(theme))
+    url = url .. "&theme=" .. uri.encode(require("mdview.core.nvim_theme").url_value(theme))
   end
 
   -- pass the code-fence highlighter choice (client reads ?hl=; lazy-loaded)
   local highlighter = browser_defaults.highlighter
   if type(highlighter) == "string" and highlighter ~= "" then
-    url = url .. "&hl=" .. vim.uri_encode(highlighter)
+    url = url .. "&hl=" .. uri.encode(highlighter)
   end
 
   -- how external links behave in the preview tab (client reads ?extlinks=)
   local extlinks = browser_defaults.external_links
   if type(extlinks) == "string" and extlinks ~= "" then
-    url = url .. "&extlinks=" .. vim.uri_encode(extlinks)
+    url = url .. "&extlinks=" .. uri.encode(extlinks)
   end
 
   -- cursor marker mode (client reads ?cursor=)
   local cursor_marker = browser_defaults.cursor_marker
   if type(cursor_marker) == "string" and cursor_marker ~= "" then
-    url = url .. "&cursor=" .. vim.uri_encode(cursor_marker)
+    url = url .. "&cursor=" .. uri.encode(cursor_marker)
   end
 
   -- block marker blink (client reads ?blink=<ms>); only when on, steady otherwise
@@ -124,7 +125,7 @@ local function resolve_browser_url(opts)
   -- freshly reopened tab starts at the zoom :MDView zoom last set.
   local zoom = browser_defaults.zoom
   if type(zoom) == "number" and zoom > 0 and zoom ~= 1.0 then
-    url = url .. "&zoom=" .. vim.uri_encode(("%.3f"):format(zoom))
+    url = url .. "&zoom=" .. uri.encode(("%.3f"):format(zoom))
   end
 
   -- visual-selection mirroring (client reads ?sel=1); only pass when ON, so a
@@ -144,7 +145,7 @@ local function resolve_browser_url(opts)
     end
     if #on > 0 then
       table.sort(on)
-      url = url .. "&overlays=" .. vim.uri_encode(table.concat(on, ","))
+      url = url .. "&overlays=" .. uri.encode(table.concat(on, ","))
     end
   end
 

@@ -18,6 +18,7 @@
 local uv = vim.uv or vim.loop
 
 local notify = require("lib.nvim.notify").create("").notify
+local uri = require("mdview.helper.uri")
 local writeback_save = require("mdview.adapter.writeback_save")
 
 local M = {}
@@ -57,12 +58,8 @@ local function url_for(endpoint)
   local token = require("mdview.core.state").get_token() or ""
   -- On a shared relay this instance names itself, and the relay hands it the
   -- write-backs of the rooms it owns only (mdview.adapter.shared_relay).
-  return string.format(
-    "%s/%s?token=%s",
-    require("mdview.adapter.relay_url").base(port),
-    endpoint,
-    vim.uri_encode(token)
-  ) .. require("mdview.adapter.shared_relay").client_param()
+  return string.format("%s/%s?token=%s", require("mdview.adapter.relay_url").base(port), endpoint, uri.encode(token))
+    .. require("mdview.adapter.shared_relay").client_param()
 end
 
 -- Report a failure of a request handler (it is never silent) and carry on.

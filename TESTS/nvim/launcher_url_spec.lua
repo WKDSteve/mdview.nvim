@@ -7,6 +7,7 @@
 
 ---@diagnostic disable: undefined-global
 
+local url_decode = require("lib.lua.strings.encoding").url_decode
 local launcher = require("mdview.bindings.usrcmds.start.server.launcher")
 local state = require("mdview.core.state")
 local config = require("mdview.config")
@@ -266,7 +267,7 @@ describe("launcher.resolve_browser_url", function()
 
       bcfg.defaults.overlays = { toc = true, keycast = true, ["bad name&x=1"] = true }
       local raw = query_of(launcher.resolve_browser_url({ key = "k" })).overlays
-      assert.are.equal("keycast,toc", vim.uri_decode(raw))
+      assert.are.equal("keycast,toc", url_decode(raw))
     end)
   end)
 

@@ -15,6 +15,7 @@ local ws = require("mdview.adapter.ws_client")
 local state = require("mdview.core.state")
 local config = require("mdview.config")
 local normalize = require("mdview.helper.normalize")
+local uri = require("mdview.helper.uri")
 
 local ME = shared.client_id()
 
@@ -108,7 +109,7 @@ describe("shared_relay", function()
       assert.are.equal(1, #started)
       local url = url_of(started[1])
       assert.truthy(url and url:find("/update?", 1, true))
-      assert.truthy(url:find("&client=" .. vim.uri_encode(ME), 1, true), url)
+      assert.truthy(url:find("&client=" .. uri.encode(ME), 1, true), url)
     end)
   end)
 

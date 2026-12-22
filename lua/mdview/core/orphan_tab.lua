@@ -8,6 +8,7 @@
 -- `:MDView start` hands both to its relay (native/server/handoff.go).
 
 local uv = vim.uv or vim.loop
+local uri = require("mdview.helper.uri")
 
 local M = {}
 
@@ -111,9 +112,9 @@ function M.claim(port, token, url, done)
     return
   end
   local target = ("/handoff?token=%s&accept=%s&url=%s"):format(
-    vim.uri_encode(token, "rfc2396"),
+    uri.encode(token, "rfc2396"),
     table.concat(accept, ","),
-    vim.uri_encode(query, "rfc2396")
+    uri.encode(query, "rfc2396")
   )
   local started = uv.now()
   local state = require("mdview.core.state")

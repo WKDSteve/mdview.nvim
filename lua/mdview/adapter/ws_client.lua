@@ -12,6 +12,7 @@
 -- Neovim below the supported 0.11 (where :checkhealth says so).
 local uv = vim.uv or vim.loop
 local normalize = require("mdview.helper.normalize")
+local uri = require("mdview.helper.uri")
 local log = require("mdview.helper.log")
 local shared_relay = require("mdview.adapter.shared_relay")
 local relay_url = require("mdview.adapter.relay_url")
@@ -249,7 +250,7 @@ local function endpoint_url_for(endpoint, path)
   local token = require("mdview.core.state").get_token() or ""
   -- On a shared relay every request names this instance: a heartbeat, and for
   -- /update and /doc the claim on the room (see mdview.adapter.shared_relay).
-  return string.format("%s/%s?key=%s&token=%s", relay_url.base(port), endpoint, normalized, vim.uri_encode(token))
+  return string.format("%s/%s?key=%s&token=%s", relay_url.base(port), endpoint, normalized, uri.encode(token))
     .. shared_relay.client_param()
 end
 
@@ -850,7 +851,7 @@ function M.send_spotlight(json, cb)
   end
   local port = vim.g.mdview_server_port or DEFAULT_PORT
   local token = require("mdview.core.state").get_token() or ""
-  local url = relay_url.base(port) .. "/spotlight?token=" .. vim.uri_encode(token)
+  local url = relay_url.base(port) .. "/spotlight?token=" .. uri.encode(token)
   local epoch = M._epoch
   http_post_nonblocking(url, json, function(code, stdout_lines, stderr_lines)
     if code ~= 0 and epoch ~= M._epoch then
@@ -888,7 +889,7 @@ function M.send_keys(json, cb)
   end
   local port = vim.g.mdview_server_port or DEFAULT_PORT
   local token = require("mdview.core.state").get_token() or ""
-  local url = relay_url.base(port) .. "/keys?token=" .. vim.uri_encode(token)
+  local url = relay_url.base(port) .. "/keys?token=" .. uri.encode(token)
   lane_post("keys", {
     url = url,
     body = json,
@@ -933,7 +934,7 @@ function M.send_close()
     require("mdview.adapter.relay_http").request_sync,
     port,
     "POST",
-    "/close?token=" .. vim.uri_encode(token),
+    "/close?token=" .. uri.encode(token),
     M.CLOSE_TIMEOUT_MS
   )
 end
@@ -1016,7 +1017,7 @@ function M.tab_seqs_now(timeout_ms)
     require("mdview.adapter.relay_http").request_sync,
     port,
     "GET",
-    "/attach?token=" .. vim.uri_encode(token),
+    "/attach?token=" .. uri.encode(token),
     timeout_ms
   )
   if not ok or type(body) ~= "string" or M.parse_tab_rooms(body) == nil then
@@ -1037,7 +1038,7 @@ function M.tab_status(cb)
     return
   end
   local port = vim.g.mdview_server_port or DEFAULT_PORT
-  local url = relay_url.base(port) .. "/attach?token=" .. vim.uri_encode(token)
+  local url = relay_url.base(port) .. "/attach?token=" .. uri.encode(token)
   require("mdview.adapter.relay_http").get_async(url, 2000, function(code, lines)
     if code ~= 0 then
       cb(nil, nil)

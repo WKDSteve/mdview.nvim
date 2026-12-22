@@ -21,6 +21,7 @@
 -- luacheck: globals vim
 ---@diagnostic disable: duplicate-set-field
 
+local uri = require("mdview.helper.uri")
 local M = {}
 
 ---@type { msg: string, level: integer? }[]
@@ -140,7 +141,7 @@ end
 function _G.relay_url(route, query)
   local port = vim.g.mdview_server_port or _G.port
   local token = require("mdview.core.state").get_token() or ""
-  return ("http://127.0.0.1:%d/%s?token=%s%s"):format(port, route, vim.uri_encode(token), query or "")
+  return ("http://127.0.0.1:%d/%s?token=%s%s"):format(port, route, uri.encode(token), query or "")
 end
 
 ---What the preview tab sends when a checkbox on `line` is ticked: POST /toggle for the room of the current buffer.
@@ -149,7 +150,7 @@ end
 function _G.browser_tick(line)
   local key = require("mdview.core.state").get_preview_key() or require("mdview.helper.target_key").resolve(0)
   local doc = vim.api.nvim_buf_get_name(0)
-  local query = ("&key=%s&doc=%s"):format(vim.uri_encode(key), vim.uri_encode(doc))
+  local query = ("&key=%s&doc=%s"):format(uri.encode(key), uri.encode(doc))
   _G.tick_result = nil
   vim.system(
     -- 204 has no body: stdout is the status code alone.

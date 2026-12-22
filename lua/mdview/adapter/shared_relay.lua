@@ -29,6 +29,7 @@
 
 local uv = vim.uv or vim.loop
 local notify = require("lib.nvim.notify").create("").notify
+local uri = require("mdview.helper.uri")
 
 local M = {}
 
@@ -85,7 +86,7 @@ function M.client_param()
   if not M._attached then
     return ""
   end
-  return "&client=" .. vim.uri_encode(M.client_id())
+  return "&client=" .. uri.encode(M.client_id())
 end
 
 --- Whether this instance may push into the tab's room: always without a shared
@@ -124,8 +125,8 @@ end
 local function attach_url(port, token)
   return ("%s/attach?token=%s&client=%s"):format(
     require("mdview.adapter.relay_url").base(port),
-    vim.uri_encode(token),
-    vim.uri_encode(M.client_id())
+    uri.encode(token),
+    uri.encode(M.client_id())
   )
 end
 
@@ -458,7 +459,7 @@ function M.detach()
   end
   -- A loopback connection, not a curl process: the process start alone froze
   -- `:MDView stop` and quitting for 150-450 ms on Windows (relay_http).
-  local target = ("/detach?token=%s&client=%s"):format(vim.uri_encode(token), vim.uri_encode(M.client_id()))
+  local target = ("/detach?token=%s&client=%s"):format(uri.encode(token), uri.encode(M.client_id()))
   pcall(require("mdview.adapter.relay_http").request_sync, port, "POST", target, 1000)
 end
 

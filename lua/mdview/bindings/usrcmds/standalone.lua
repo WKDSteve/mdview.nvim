@@ -21,6 +21,7 @@
 local detached = require("mdview.adapter.detached")
 local install = require("mdview.adapter.install")
 local log = require("mdview.helper.log")
+local uri = require("mdview.helper.uri")
 
 local notify = require("lib.nvim.notify").create("").notify
 
@@ -249,9 +250,9 @@ function M.run(file_arg, no_browser, theme_arg)
     local url = ("http://localhost:%d/?key=%s&token=%s&theme=%s&hl=%s"):format(
       port,
       require("mdview.helper.normalize").path_for_url(target),
-      vim.uri_encode(token),
-      vim.uri_encode(theme),
-      vim.uri_encode(highlighter)
+      uri.encode(token),
+      uri.encode(theme),
+      uri.encode(highlighter)
     )
 
     log.debug(("standalone: spawned pid %d for %s at %s"):format(pid, target, url), nil, "usercmds.standalone", true)

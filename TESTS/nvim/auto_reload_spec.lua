@@ -142,6 +142,10 @@ describe("reload on external changes", function()
   it("starts no timer with browser.auto_reload = false", function()
     local bcfg = require("mdview.config.browser").defaults
     local saved_cfg = { bcfg.auto_reload, bcfg.auto_reload_ms }
+    -- Neovim 0.13 watches the files of 'autoread' buffers and reloads them by
+    -- itself: off here, so that only a timer of this module could.
+    local saved_autoread = vim.go.autoread
+    vim.go.autoread = false
     bcfg.auto_reload, bcfg.auto_reload_ms = false, 200
     write({ "# two" }, 1000000100)
     reload.attach()
@@ -150,6 +154,7 @@ describe("reload on external changes", function()
     end, 50)
     reload.stop()
     bcfg.auto_reload, bcfg.auto_reload_ms = saved_cfg[1], saved_cfg[2]
+    vim.go.autoread = saved_autoread
     assert.are.same({ "# one" }, vim.api.nvim_buf_get_lines(0, 0, -1, false))
   end)
 

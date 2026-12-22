@@ -11,6 +11,7 @@
 
 ---@diagnostic disable: undefined-global
 
+local url_decode = require("lib.lua.strings.encoding").url_decode
 local normalize = require("mdview.helper.normalize")
 
 describe("normalize.path_for_url encodes drive letters", function()
@@ -27,9 +28,9 @@ describe("normalize.path_for_url encodes drive letters", function()
     assert(out:find("%%2[fF]"), "expected '/' to be percent-encoded, got: " .. out)
   end)
 
-  it("round-trips back to the original path via uri_decode", function()
+  it("round-trips back to the original path via url_decode", function()
     local path = "C:/Users/bartl/AppData/Local/Temp/mdv.md"
-    local decoded = vim.uri_decode(normalize.path_for_url(path))
+    local decoded = url_decode(normalize.path_for_url(path))
     -- The relay decodes the query param exactly once; the room key must be
     -- unchanged by the stronger encoding.
     assert.are.equal(path, decoded)
@@ -37,7 +38,7 @@ describe("normalize.path_for_url encodes drive letters", function()
 
   it("normalizes backslashes before encoding", function()
     local out = normalize.path_for_url("C:\\Users\\x\\a.md")
-    assert.are.equal("C:/Users/x/a.md", vim.uri_decode(out))
+    assert.are.equal("C:/Users/x/a.md", url_decode(out))
   end)
 
   it("returns nil for a nil path", function()

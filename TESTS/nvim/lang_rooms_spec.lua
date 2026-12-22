@@ -16,6 +16,7 @@ local config = require("mdview.config")
 local live = require("mdview.bindings.autocmds.live_push")
 local buffer_switch = require("mdview.bindings.autocmds.buffer_switch")
 local rooms = require("mdview.core.lang_rooms")
+local uri = require("mdview.helper.uri")
 
 local MAIN = "the/one/preview/room"
 
@@ -396,8 +397,8 @@ describe("the tabs of other display languages: what follows the preview", functi
       end
     end
     assert.are.equal(2, #urls)
-    assert.is_truthy(urls[1]:find(vim.uri_encode(MAIN, "rfc2396") .. "&", 1, true))
-    assert.is_truthy(urls[2]:find(vim.uri_encode(MAIN .. "#es", "rfc2396") .. "&", 1, true))
+    assert.is_truthy(urls[1]:find(uri.encode(MAIN, "rfc2396") .. "&", 1, true))
+    assert.is_truthy(urls[2]:find(uri.encode(MAIN .. "#es", "rfc2396") .. "&", 1, true))
   end)
 end)
 
@@ -470,7 +471,7 @@ describe(":MDView lang open / close / tabs", function()
       end
     end
     assert.are.equal(1, engine_notes, "the notice names engine and language, once per language and session")
-    assert.is_truthy(opened[1]:find(vim.uri_encode(MAIN .. "#es", "rfc2396"), 1, true))
+    assert.is_truthy(opened[1]:find(uri.encode(MAIN .. "#es", "rfc2396"), 1, true))
   end)
 
   it("close forgets one or all", function()

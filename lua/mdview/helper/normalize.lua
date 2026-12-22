@@ -6,6 +6,7 @@
 ---    URL query value
 
 local unify_slashes = require("lib.nvim.cross.fs.separators.unify_slashes")
+local uri = require("mdview.helper.uri")
 
 local M = {}
 
@@ -32,7 +33,7 @@ function M.path_for_url(path)
   -- :MDView standalone (whose Go side url.QueryEscape's the key) worked. Both
   -- forms decode back to the same path server-side, so the relay room key is
   -- unchanged; this only removes the bare "C:" from the emitted URL.
-  return vim.uri_encode(unify_slashes(tostring(path)), "rfc2396")
+  return uri.encode(unify_slashes(tostring(path)), "rfc2396")
 end
 
 return M

@@ -126,6 +126,8 @@ every previewed document again. (`:MDView sync` is something else: it pauses the
 scroll sync.)
 
 `browser.auto_reload = false` turns the watching off; the button still works.
+Neovim 0.13 and later also watch the files of `'autoread'` buffers themselves
+and reload them whatever this option says; `:set noautoread` turns that off.
 
 On Windows a watched folder can keep its parent from being renamed while the
 session runs.
