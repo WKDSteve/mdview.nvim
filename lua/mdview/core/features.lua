@@ -141,6 +141,24 @@ M.list = {
       return browser.group_bar == true and type(browser.case_dir) == "string" and browser.case_dir ~= ""
     end,
   },
+  {
+    id = "dialog_clicks",
+    label = "a click in the file dialog shows the file, Shift+click opens it in the background, Ctrl+click keeps the dialog",
+    since = "v0.4.20",
+    client = true,
+  },
+  {
+    id = "dialog_close",
+    label = "closing an open file from the file dialog (×)",
+    since = "v0.4.20",
+    client = true,
+  },
+  {
+    id = "dialog_folders",
+    label = "the buttons for Neovim's cwd and the folder of the document in the file dialog",
+    since = "v0.4.20",
+    client = true,
+  },
   -- Nothing to warn about: an older relay does not say which tabs got a
   -- control, and adapter/control sends again what was sent while a tab opened.
   {

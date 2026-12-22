@@ -740,7 +740,7 @@ each says which one it is, and the one that is listed is marked (✓):
 
 When Neovim shows another document while the dialog is open, the button means
 the folder of that one; the list stays until you click. The buttons need a
-client with this feature (a release after v0.4.19).
+client with this feature (v0.4.20 or newer).
 
 The **Folder** field below them lists another folder: type a
 path and press Enter (or *Show*). `~` and `$VARS` are expanded; a relative
