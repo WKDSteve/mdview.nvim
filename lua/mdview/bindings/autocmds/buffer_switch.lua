@@ -80,7 +80,8 @@ function M.resync(bufnr)
     -- called, not necessarily by the time this fires (e.g. the buffer was
     -- wiped while the health check was still polling). Re-validate before
     -- touching it, or nvim_buf_get_lines throws on the stale handle.
-    if not api.nvim_buf_is_valid(bufnr) then
+    -- `:bdelete` leaves a valid handle without a text.
+    if not api.nvim_buf_is_loaded(bufnr) then
       return
     end
     -- The text of the new buffer as the preview should show it: with a display
@@ -96,7 +97,7 @@ function M.resync(bufnr)
       -- synchronous one; language.nvim never calls back before it returned,
       -- not even for the first text) can find the buffer gone or the preview
       -- pinned meanwhile.
-      if returned and (not api.nvim_buf_is_valid(bufnr) or pin.is_pinned()) then
+      if returned and (not api.nvim_buf_is_loaded(bufnr) or pin.is_pinned()) then
         return
       end
       -- A buffer switch is a whole-document change of the previewed room,
@@ -155,6 +156,16 @@ local function on_switch(bufnr, path)
   end
 
   local behavior = require("mdview.config.browser").defaults.behavior or "reuse"
+  -- A tab of its own that said its document was closed: here it is again.
+  if behavior ~= "reuse" and require("mdview.core.closed_document").closed_in(path) then
+    M._last = path
+    ws_client.wait_ready(function(ok)
+      if ok then
+        require("mdview.bindings.autocmds.live_push").push_buffer_changes(bufnr, { full = true, reason = "switch" })
+      end
+    end)
+    return
+  end
   if behavior == "manual" then
     M._last = path
     return

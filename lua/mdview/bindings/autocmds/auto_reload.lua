@@ -524,6 +524,8 @@ function M.sync_all()
         live_push.refresh_shown(buf)
       end
     end
+    -- A page that still shows a document nobody has open any more.
+    require("mdview.core.closed_document").sweep(true)
   end)
   require("mdview.core.tab_bar").schedule()
   return result

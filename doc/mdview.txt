@@ -603,6 +603,9 @@ browser.behavior ~
                 (once per file; respects `browser_autostart`).
     "manual"  — switching buffers does nothing; open other files explicitly
                 with |:MDView-open|.
+  A document you close in Neovim leaves the preview: with "reuse" the page
+  shows the document in its place; is there none, it says that no document
+  is open.
   |:MDView-pin| suspends the follow for as long as you want to keep one
   document on screen, without changing this setting.
 
@@ -1047,6 +1050,9 @@ breadcrumbs) share one autocmd, `bindings/autocmds/enter_hub.lua`.
   Event                           Purpose ~
   BufEnter                        Take a session snapshot of the entered
                                    buffer.
+  BufDelete, BufWipeout            Take a closed document off the preview:
+                                   the page shows the document in its
+                                   place, else says that none is open.
   TextChanged, TextChangedI        Push the full current buffer content to
                                    the relay for live preview.
   BufWritePost                    Same full push, triggered on save.

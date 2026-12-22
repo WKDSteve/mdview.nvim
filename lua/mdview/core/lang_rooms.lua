@@ -170,7 +170,7 @@ function M.push(bufnr, opts)
     if main and r.key == main .. "#" .. r.code then
       local first = true
       require("mdview.core.mirror").lines_async(bufnr, function(lines)
-        if not vim.api.nvim_buf_is_valid(bufnr) or pin.blocks(bufnr) then
+        if not vim.api.nvim_buf_is_loaded(bufnr) or pin.blocks(bufnr) then
           return
         end
         ws_client.send_content(r.key, lines, { full = first and (opts.full or nil) or nil })

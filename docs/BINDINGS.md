@@ -72,6 +72,7 @@ The three `BufEnter` handlers (snapshot, buffer switch, and the enter half of th
 | --- | --- | --- |
 | `BufEnter` | [`bindings/autocmds/bufenter.lua`](../lua/mdview/bindings/autocmds/bufenter.lua) | Takes a session snapshot of the entered buffer. |
 | `BufEnter` | [`bindings/autocmds/buffer_switch.lua`](../lua/mdview/bindings/autocmds/buffer_switch.lua) | Applies `browser.behavior` on a switch to another markdown buffer: `"reuse"` pushes it into the open tab's room (the tab follows you), `"new_tab"` opens a tab for it once, `"manual"` does nothing. Skipped entirely while a document pin is up (`:MDView pin`) and in `open_preview_tab` mode. |
+| `BufDelete`, `BufWipeout` | [`core/closed_document.lua`](../lua/mdview/core/closed_document.lua) | Takes a closed document off the preview: the page shows the document in its place, else says that no document is open. Releases a pin on it. |
 | `TextChanged`, `TextChangedI` | [`bindings/autocmds/live_push.lua`](../lua/mdview/bindings/autocmds/live_push.lua) | Pushes the full current buffer content to the relay server for live preview. |
 | `BufWritePost` | [`bindings/autocmds/live_push.lua`](../lua/mdview/bindings/autocmds/live_push.lua) | Same full push, triggered on save. |
 | `CursorMoved`, `CursorMovedI` | [`bindings/autocmds/scroll_sync.lua`](../lua/mdview/bindings/autocmds/scroll_sync.lua) | Sends the cursor's line + total line count to the relay (throttled), so the browser preview scrolls to follow. Nvim-to-browser only. Gated behind `mdview.config.defaults.scroll_sync` (default `true`). |

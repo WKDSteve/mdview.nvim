@@ -39,6 +39,9 @@ In detail in [`PREVIEW.md`](PREVIEW.md).
   browser tab and is rendered client-side.
 - **Live push on change and on save** — `TextChanged`/`TextChangedI` plus
   `BufWritePost`.
+- **A closed document leaves the preview** — the page shows the document in its
+  place, else says that none is open. See
+  [`PREVIEW.md`](PREVIEW.md#closing-the-document).
 - **Scroll sync Neovim → browser**, and **reverse scroll** browser → Neovim.
 - **Cursor marker** — Neovim's position, shown in the rendered document.
 - **Cursor paragraph highlight** — the whole block the cursor is in (paragraph,

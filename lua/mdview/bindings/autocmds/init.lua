@@ -79,6 +79,7 @@ function M.attach()
   bufenter.attach() -- BufEnter snapshot (through the BufEnter hub)
   buffer_switch.attach() -- Apply browser.behavior on buffer switch (through the BufEnter hub)
   live_push.attach(M.augroup_id) -- Live Markdown push (diffs + full push on write)
+  require("mdview.core.closed_document").attach(M.augroup_id) -- a closed document leaves the preview
   scroll_sync.attach(M.augroup_id) -- nvim-to-browser scroll sync (config: scroll_sync)
   selection_sync.attach(M.augroup_id) -- visual selection mirrored into the preview (config: browser.selection_sync)
   spotlight_sync.attach(M.augroup_id) -- spotlight.nvim's highlights mirrored into the preview (config: browser.spotlight_sync)

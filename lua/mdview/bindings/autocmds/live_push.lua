@@ -60,6 +60,7 @@ end
 ---@param path string # normalized document path
 ---@return nil
 function M.announce_document(room, path)
+  require("mdview.core.closed_document").reopened(room)
   if M._last_doc[room] ~= path then
     M._last_doc[room] = path
     ws_client.send_doc(room, path)
@@ -202,8 +203,9 @@ function M.push_buffer_changes(bufnr, opts)
   require("mdview.core.mirror").lines_async(bufnr, function(lines, final, original)
     -- The answer of a transform comes later (even the first text: language.nvim
     -- never calls back before it has returned) and can land after the buffer is
-    -- gone or the preview was pinned to another document meanwhile.
-    if not api.nvim_buf_is_valid(bufnr) or (not side and pin.blocks(bufnr)) then
+    -- gone or the preview was pinned to another document meanwhile. A push that
+    -- waited for the throttle too: `:bdelete` keeps the number, without a text.
+    if not api.nvim_buf_is_loaded(bufnr) or (not side and pin.blocks(bufnr)) then
       return
     end
     ws_client.send_content(target, lines, { full = full })

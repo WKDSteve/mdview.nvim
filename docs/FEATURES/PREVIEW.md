@@ -97,6 +97,30 @@ immediately.
 - **Autocmds:** `TextChanged`, `TextChangedI`, `BufWritePost` — see [../BINDINGS.md#autocommands](../BINDINGS.md#autocommands)
 - **Config:** `live_push_throttle_ms` (default `150`)
 
+## Closing the document
+
+A document you close in Neovim (`:bdelete`, `:bwipeout`, the × of a bar or of
+the file dialog) leaves the preview:
+
+- With `browser.behavior = "reuse"` the page shows the document that took its
+  place, or one that another window of the Neovim tab shows.
+- Is there none, the page says `No document is open in Neovim.` It says so after
+  a reload too, and nothing can be written back to the closed file.
+- Opening the file again shows it again.
+
+Going to a terminal, a file tree or a help page closes nothing: the page keeps
+the document.
+
+A [pin](#document-pinning) on a closed document is released. Tabs of other
+display languages follow the main tab. With `"new_tab"` or `"manual"` the tab of
+the closed document says so, and shows the file when you open it again. A tab
+that a link opened ([several tabs](#several-tabs)) keeps its document.
+
+If a page still shows a closed document, the Sync button puts it right.
+
+- **Module:** `lua/mdview/core/closed_document.lua`
+- **Autocmds:** `BufDelete`, `BufWipeout`
+
 ## Reload on external changes
 
 Neovim only notices that a file was changed by another program (Claude editing
@@ -376,7 +400,8 @@ A pin is session state, like the room key of the open tab: it is cleared by
 `:MDView stop` and by a fresh `:MDView start`, since it held *that* tab on
 *that* document and means nothing without it. `:MDView open` is the one thing
 that moves a live pin instead of being blocked by it — it re-points the tab at
-the current buffer on purpose, so the pin comes along.
+the current buffer on purpose, so the pin comes along. Closing the pinned
+document in Neovim releases the pin (see [closing the document](#closing-the-document)).
 
 - **Module:** `lua/mdview/core/pin.lua`, `lua/mdview/bindings/usrcmds/pin.lua`, `lua/mdview/bindings/autocmds/buffer_switch.lua`
 - **Usercmds:** `:MDView pin [on|off|toggle|status]` (no argument toggles)
