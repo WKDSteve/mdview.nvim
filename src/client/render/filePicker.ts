@@ -230,9 +230,13 @@ function dialog(doc: Document, onPick: (href: string) => void): HTMLDialogElemen
     onPick(openHref(button.getAttribute('data-path') ?? '', where, background));
     if (keep) markOpened(button, where, background);
   };
+  // The second click of a double click on a × may find it gone and the file name
+  // in its place: that must not open the file again.
+  let closing = false;
   list.addEventListener('click', event => {
     const close = (event.target as Element | null)?.closest?.('button.mdview-tab-close');
     if (close) {
+      closing = true;
       // The row changes when Neovim reports the buffer closed.
       const href = closeClick(close);
       if (href) onPick(href);
@@ -240,7 +244,9 @@ function dialog(doc: Document, onPick: (href: string) => void): HTMLDialogElemen
     }
     const button = (event.target as Element | null)?.closest?.('button[data-path]');
     if (!button || !list.contains(button)) return;
-    pick(button, event);
+    const second = closing && event.detail > 1;
+    closing = second;
+    if (!second) pick(button, event);
   });
   search.addEventListener('input', () => render(dlg));
   // Enter in the search field is a click on the first match, with the same modifiers.

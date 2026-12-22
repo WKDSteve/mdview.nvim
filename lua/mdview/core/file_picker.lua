@@ -133,11 +133,14 @@ end
 ---@param path string
 ---@return string|nil
 local function below(root, path)
-  local r, p = vim.fs.normalize(root):gsub("/$", "") .. "/", vim.fs.normalize(path)
-  if #p <= #r or norm(p:sub(1, #r)) ~= norm(r) then
-    return nil
+  -- Real names: a "$" in one is no variable.
+  local as_is = { expand_env = false }
+  local r, p = vim.fs.normalize(root, as_is):gsub("/$", "") .. "/", vim.fs.normalize(path, as_is)
+  local head = p:sub(1, #r)
+  if #p > #r and (head == r or (is_windows and head:lower() == r:lower())) then
+    return p:sub(#r + 1)
   end
-  return p:sub(#r + 1)
+  return nil
 end
 
 --- The paths of `list` that are the file `name` (a buffer name): spelled that

@@ -425,6 +425,23 @@ describe('the × of a file that is open as a buffer', () => {
     expect(shown()).toEqual(['docs/guide.md', 'docs/notes/todo.md']);
   });
 
+  it('does not open the file again with the second click of a double click', () => {
+    const onPick = vi.fn();
+    showFiles(DATA, onPick);
+    open(['README.md', 2]);
+    const click = (on: Element, detail: number) =>
+      on.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+    const file = row('README.md').querySelector('button')!;
+    click(cross('README.md')!, 1);
+    open();
+    click(file, 2);
+    expect(onPick.mock.calls).toEqual([[closeHref(2)]]);
+    expect(dialog().open).toBe(true);
+    // A click of its own opens it.
+    click(file, 1);
+    expect(onPick).toHaveBeenLastCalledWith(openHref('README.md'));
+  });
+
   it('asks before it discards unsaved changes', () => {
     const onPick = vi.fn();
     showFiles(DATA, onPick);

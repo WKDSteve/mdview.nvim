@@ -383,6 +383,18 @@ describe("Open… of the bars", function()
       assert.are.same({ "a.md" }, paths())
     end)
 
+    it("are found by their path alone when the file is gone, a $ in it taken as it is", function()
+      local gone = write("sub/$MDVIEW_SPEC_NAME.md")
+      vim.env.MDVIEW_SPEC_NAME = "other"
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+      local buf = vim.api.nvim_create_buf(true, false)
+      vim.api.nvim_buf_set_name(buf, gone)
+      vim.fn.delete(gone)
+      picker.refresh()
+      vim.env.MDVIEW_SPEC_NAME = nil
+      assert.are.same({ "sub/$MDVIEW_SPEC_NAME.md" }, paths())
+    end)
+
     it("are found in another spelling of case on Windows, also when the file is gone", function()
       if vim.fn.has("win32") ~= 1 then
         print("n/a  paths differ by case here")
