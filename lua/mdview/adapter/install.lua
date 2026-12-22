@@ -76,7 +76,7 @@ local function file_sha256(path)
   if not content then
     return nil
   end
-  return fn.sha256(content)
+  return require("mdview.helper.sha256").hex(content)
 end
 
 -- Parse a goreleaser-style checksums.txt (lines: "<sha256>  <filename>") and

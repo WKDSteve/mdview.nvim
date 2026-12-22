@@ -92,4 +92,29 @@ describe("release download (lib.nvim.net.curl.download_blocking)", function()
     assert.is_nil(err)
     assert.equals(1, fn.filereadable(path))
   end)
+
+  it("verifies a binary on Neovim 0.11, whose sha256 refuses the NUL bytes every binary has", function()
+    local body = "a\0b"
+    local sha256 = fn.sha256
+    fn.sha256 = function(text)
+      if text:find("\0", 1, true) then
+        error("Vim:E976: Using a Blob as a String", 0)
+      end
+      return sha256(text)
+    end
+    local sum = "59b271ae1bbcb1d31d41929817f4b16fb439eb4f31520b5ad1d5ce98920a7138"
+    stub(function(url, dest)
+      if url:match("checksums%.txt$") then
+        put(dest, sum .. "  " .. install.status().binary_path:match("[^/\\]+$") .. "\n")
+      else
+        put(dest, body)
+      end
+      return true, { status = 200, status_text = "OK", headers = {}, body = "" }
+    end)
+    local ran, path, err = pcall(install.ensure_binary)
+    fn.sha256 = sha256
+    assert.is_true(ran, path)
+    assert.is_nil(err)
+    assert.equals(1, fn.filereadable(path))
+  end)
 end)

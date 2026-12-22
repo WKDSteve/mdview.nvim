@@ -150,7 +150,11 @@ describe("mdview.adapter.writeback_save", function()
 
   it("does not save a read-only buffer", function()
     vim.bo[buf].readonly = true
-    tick(true)
+    -- silent: Neovim warns about the first change of a read-only buffer (W10), which is not what this case is about
+    _G.mdview_spec_tick = tick
+    vim.cmd("silent lua _G.mdview_spec_tick(true)")
+    _G.mdview_spec_tick = nil
+    assert.is_true(vim.bo[buf].modified)
     settle()
     assert.equals("- [ ] one", on_disk()[1])
   end)
