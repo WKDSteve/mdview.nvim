@@ -8,6 +8,16 @@
 --                                field `files`:
 --                                { cwd = "~/notes", list = { "a.md", "sub/b.md" },
 --                                  truncated = false }
+--                                and, when some of them are open as a listed
+--                                buffer, right after it with `openFiles`:
+--                                { cwd = "~/notes", open = {
+--                                  { path = "a.md", id = 3, modified = false } } }
+--                                That one is sent again whenever it changes
+--                                (M.refresh). A control of its own: the names
+--                                alone can come near the size the relay takes.
+--                                The page closes such a file with the messages
+--                                of the bars ("mdview-tab:close:<buf>",
+--                                core/tab_bar).
 --   "mdview-tab:files:case"      the same for browser.case_dir (the case icon)
 --   "mdview-tab:files:dir:<dir>" the same for the folder typed into the
 --                                explorer (percent-encoded; `~` and $VARS
@@ -37,6 +47,8 @@ local M = {}
 
 --- At most this many files go into one list.
 M.MAX_FILES = 2000
+--- At most this many of them are reported as open (as many as a bar shows).
+M.MAX_OPEN = 200
 --- At most this many directory entries are looked at (a home directory as cwd).
 M.MAX_SCANNED = 20000
 --- How deep the walk goes below the cwd.
@@ -44,8 +56,22 @@ M.MAX_DEPTH = 8
 --- Directories never walked into, besides the hidden ones.
 M.SKIP_DIRS = { node_modules = true, target = true, dist = true, __pycache__ = true }
 
---- The list last offered to each room: the cwd it was made in and its paths.
----@type table<string, { cwd: string, paths: table<string, true> }>
+---@class mdview.OpenFile
+---@field path string a path of the list
+---@field id integer the buffer
+---@field modified boolean it has unsaved changes
+
+---@class mdview.Offered
+---@field cwd string the folder the list was made in
+---@field paths table<string, true>
+---@field links string[] those of the paths that are symlinks
+---@field folded table<string, string[]> the paths by their spelling without case (Windows)
+---@field real table<string, string[]>|nil the links by the file they lead to; made on first use
+---@field rows table<string, string[]> the paths a buffer name stands for, once looked up
+---@field open mdview.OpenFile[] what the room was told last
+
+--- The list last offered to each room.
+---@type table<string, mdview.Offered>
 local offered = {}
 
 local is_windows = vim.fn.has("win32") == 1
@@ -62,8 +88,9 @@ end
 ---@param cwd string
 ---@return string[] list
 ---@return boolean truncated
+---@return string[] links the entries of `list` that are symlinks
 function M.list(cwd)
-  local out, scanned, truncated = {}, 0, false
+  local out, scanned, truncated, links = {}, 0, false, {}
   local ok = pcall(function()
     for name, kind in
       vim.fs.dir(cwd, {
@@ -82,6 +109,9 @@ function M.list(cwd)
       local base = vim.fs.basename(name)
       if (kind == "file" or kind == "link") and base:sub(1, 1) ~= "." then
         out[#out + 1] = name
+        if kind == "link" then
+          links[#links + 1] = name
+        end
       end
     end
   end)
@@ -95,7 +125,104 @@ function M.list(cwd)
     end
     return la < lb
   end)
-  return out, truncated
+  return out, truncated, links
+end
+
+--- `path` below `root` (both absolute), or nil when it is not.
+---@param root string
+---@param path string
+---@return string|nil
+local function below(root, path)
+  local r, p = vim.fs.normalize(root):gsub("/$", "") .. "/", vim.fs.normalize(path)
+  if #p <= #r or norm(p:sub(1, #r)) ~= norm(r) then
+    return nil
+  end
+  return p:sub(#r + 1)
+end
+
+--- The paths of `list` that are the file `name` (a buffer name): spelled that
+--- way, or (Windows) in another case, or reached through symlinks on either
+--- side. Usually one; a file and a link to it are one buffer in Neovim.
+---@param list mdview.Offered
+---@param name string
+---@return string[]
+local function rows_of(list, name)
+  if list.rows[name] then
+    return list.rows[name]
+  end
+  local out, have = {}, {}
+  local function add(path)
+    if not have[path] then
+      have[path] = true
+      out[#out + 1] = path
+    end
+  end
+  local function look_up(rel)
+    if not rel then
+      return
+    end
+    if list.paths[rel] then
+      add(rel)
+    elseif is_windows then
+      for _, path in ipairs(list.folded[rel:lower()] or {}) do
+        add(path)
+      end
+    end
+  end
+  look_up(below(list.cwd, name))
+  local real = vim.uv.fs_realpath(name)
+  if real then
+    look_up(below(vim.uv.fs_realpath(list.cwd) or list.cwd, real))
+    if not list.real then
+      list.real = {}
+      for _, link in ipairs(list.links) do
+        local target = vim.uv.fs_realpath(vim.fs.joinpath(list.cwd, link))
+        if target then
+          local key = norm(target)
+          list.real[key] = list.real[key] or {}
+          table.insert(list.real[key], link)
+        end
+      end
+    end
+    for _, link in ipairs(list.real[norm(real)] or {}) do
+      add(link)
+    end
+  end
+  list.rows[name] = out
+  return out
+end
+
+--- The files of `list` that are open as a listed buffer, by buffer number.
+---@param list mdview.Offered
+---@return mdview.OpenFile[]
+local function open_files(list)
+  local out = {}
+  for _, buf in ipairs(api.nvim_list_bufs()) do
+    if vim.bo[buf].buflisted and vim.bo[buf].buftype == "" then
+      local name = api.nvim_buf_get_name(buf)
+      if name ~= "" then
+        for _, path in ipairs(rows_of(list, name)) do
+          if #out >= M.MAX_OPEN then
+            return out
+          end
+          out[#out + 1] = { path = path, id = buf, modified = vim.bo[buf].modified == true }
+        end
+      end
+    end
+  end
+  return out
+end
+
+--- Tell `room` which files of its list are open.
+---@param room string
+---@return nil
+local function send_open(room)
+  local list = offered[room]
+  if list then
+    require("mdview.adapter.control").send({
+      openFiles = { cwd = vim.fn.fnamemodify(list.cwd, ":~"), open = list.open },
+    }, room)
+  end
 end
 
 --- Send the files under `root` (default: Neovim's cwd) to the preview watching
@@ -105,15 +232,59 @@ end
 ---@return boolean sent
 function M.send(room, root)
   local cwd = root or vim.fn.getcwd()
-  local list, truncated = M.list(cwd)
-  local paths = {}
+  local list, truncated, links = M.list(cwd)
+  local paths, folded = {}, {}
   for _, p in ipairs(list) do
     paths[p] = true
+    if is_windows then
+      local key = p:lower()
+      folded[key] = folded[key] or {}
+      table.insert(folded[key], p)
+    end
   end
-  offered[room] = { cwd = cwd, paths = paths }
-  return require("mdview.adapter.control").send({
+  ---@type mdview.Offered
+  local offer = { cwd = cwd, paths = paths, links = links, folded = folded, rows = {}, open = {} }
+  offer.open = open_files(offer)
+  offered[room] = offer
+  local sent = require("mdview.adapter.control").send({
     files = { cwd = vim.fn.fnamemodify(cwd, ":~"), list = list, truncated = truncated },
   }, room)
+  if #offer.open > 0 then
+    send_open(room)
+  end
+  return sent
+end
+
+--- Tell the previews that got a list which of its files are open now, if that
+--- changed; core/tab_bar calls it whenever it sends the lists of the bars.
+--- Only the open files are sent, not the names again.
+---@param room string|nil only this room, changed or not; nil: every room
+---@return nil
+function M.refresh(room)
+  local rooms = {}
+  for key, list in pairs(offered) do
+    if room == nil or room == key then
+      local open = open_files(list)
+      if room or not vim.deep_equal(open, list.open) then
+        list.open = open
+        rooms[#rooms + 1] = key
+      end
+    end
+  end
+  if #rooms <= 1 then
+    if rooms[1] then
+      send_open(rooms[1])
+    end
+    return
+  end
+  -- A tab per document: only those that still have one (as control.broadcast).
+  require("mdview.adapter.ws_client").tab_rooms(function(tabs)
+    for _, key in ipairs(rooms) do
+      if not tabs or vim.tbl_contains(tabs, key) then
+        send_open(key)
+      end
+    end
+  end)
 end
 
 --- The folder `dir` names as an absolute path: `~` and $VARS expanded, a

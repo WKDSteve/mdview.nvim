@@ -194,8 +194,7 @@ function bar(doc: Document, id: BarId, onPick: (href: string) => void): HTMLElem
     const button = (event.target as Element | null)?.closest?.('button[data-href]');
     if (!button || !nav.contains(button)) return;
     if (button.getAttribute('aria-current') === 'true') return;
-    if (button.hasAttribute('data-confirm') && !armed(button)) return;
-    const href = button.getAttribute('data-href');
+    const href = closeClick(button);
     if (href) onPick(href);
   });
   if (id !== 'mdview-tabbar') installReorder(nav, onPick);
@@ -272,6 +271,15 @@ function bufferItem(doc: Document, entry: HTMLButtonElement, buf: BufEntry): HTM
   const item = doc.createElement('span');
   item.className = 'mdview-bufitem';
   item.dataset.buf = String(buf.id);
+  item.append(entry, closeButton(doc, buf));
+  return item;
+}
+
+/** The × that closes `buf`, here and in the file dialog (render/filePicker). */
+export function closeButton(
+  doc: Document,
+  buf: Pick<BufEntry, 'id' | 'name' | 'modified'>,
+): HTMLButtonElement {
   const close = doc.createElement('button');
   close.type = 'button';
   close.className = 'mdview-tab-close';
@@ -286,8 +294,16 @@ function bufferItem(doc: Document, entry: HTMLButtonElement, buf: BufEntry): HTM
     close.title = `Close ${buf.name}`;
     close.setAttribute('aria-label', `Close ${buf.name}`);
   }
-  item.append(entry, close);
-  return item;
+  return close;
+}
+
+/**
+ * What a click on a `closeButton` sends, or undefined when it only armed the
+ * "Discard?" of unsaved changes.
+ */
+export function closeClick(button: Element): string | undefined {
+  if (button.hasAttribute('data-confirm') && !armed(button)) return undefined;
+  return button.getAttribute('data-href') ?? undefined;
 }
 
 /** Arm a "Discard?" button, or tell whether it already is (then it may go). */

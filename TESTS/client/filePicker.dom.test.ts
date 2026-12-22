@@ -12,11 +12,20 @@ import {
   MAX_SHOWN,
   dirHref,
   match,
+  noteInDialog,
   openHref,
   parseFiles,
+  parseOpenFiles,
   showFiles,
+  updateOpenFiles,
 } from '../../src/client/render/filePicker';
-import { CASE_FILES_HREF, applyBuffers, applyGroups } from '../../src/client/render/tabBar';
+import {
+  CASE_FILES_HREF,
+  applyBuffers,
+  applyGroups,
+  closeHref,
+  discardHref,
+} from '../../src/client/render/tabBar';
 import { parseControl } from '../../src/client/render/controlMessage';
 
 beforeAll(() => {
@@ -348,5 +357,146 @@ describe('the folder field', () => {
     search('y');
     showFiles({ cwd: '~/Cases', list: ['x.md', 'y/z.md'], truncated: false }, () => {});
     expect(shown()).toEqual(['y/z.md']);
+  });
+});
+
+describe('the × of a file that is open as a buffer', () => {
+  const DATA = { cwd: '~', list: LIST, truncated: false };
+  const row = (path: string) =>
+    dialog().querySelector(`button.mdview-filepicker-file[data-path="${path}"]`)!.closest('li')!;
+  const cross = (path: string) =>
+    row(path).querySelector<HTMLButtonElement>('button.mdview-tab-close');
+  const open = (...entries: [path: string, id: number, modified?: boolean][]) =>
+    updateOpenFiles({
+      cwd: '~',
+      open: entries.map(([path, id, modified = false]) => ({ path, id, modified })),
+    });
+
+  it('comes through the control message; broken entries are dropped', () => {
+    const list = [
+      { path: 'a.md', id: 3, modified: true },
+      { path: 'b.md', id: 4 },
+      { path: 'c.md', id: 0 },
+      { path: 'd.md', id: '5' },
+      { id: 6 },
+      null,
+    ];
+    expect(
+      parseControl(JSON.stringify({ openFiles: { cwd: '~', open: list } }))!.openFiles,
+    ).toEqual({
+      cwd: '~',
+      open: [
+        { path: 'a.md', id: 3, modified: true },
+        { path: 'b.md', id: 4, modified: false },
+      ],
+    });
+    expect(parseOpenFiles({ cwd: '~' })).toBeUndefined();
+    expect(parseOpenFiles({ open: [] })).toBeUndefined();
+    expect(parseOpenFiles(null)).toBeUndefined();
+  });
+
+  it('is there before Tab, Split and Buffer in the rows of open files only, and names the file', () => {
+    showFiles(DATA, () => {});
+    expect(dialog().querySelector('.mdview-tab-close')).toBeNull();
+    open(['docs/guide.md', 7]);
+    const buttons = [
+      ...row('docs/guide.md').querySelectorAll<HTMLButtonElement>(
+        '.mdview-filepicker-where button',
+      ),
+    ];
+    expect(buttons.map(b => b.textContent)).toEqual(['×', 'Tab', 'Split', 'Buffer']);
+    expect(buttons[0].getAttribute('aria-label')).toBe('Close docs/guide.md');
+    expect(dialog().querySelectorAll('.mdview-tab-close')).toHaveLength(1);
+  });
+
+  it('closes that buffer and leaves the dialog, its search and the row alone', () => {
+    const onPick = vi.fn();
+    showFiles(DATA, onPick);
+    open(['docs/guide.md', 7]);
+    search('docs');
+    const kept = row('docs/guide.md');
+    cross('docs/guide.md')!.click();
+    expect(onPick.mock.calls).toEqual([[closeHref(7)]]);
+    expect(dialog().open).toBe(true);
+    // Neovim says it is closed.
+    open();
+    expect(cross('docs/guide.md')).toBeNull();
+    expect(row('docs/guide.md')).toBe(kept);
+    expect(shown()).toEqual(['docs/guide.md', 'docs/notes/todo.md']);
+  });
+
+  it('asks before it discards unsaved changes', () => {
+    const onPick = vi.fn();
+    showFiles(DATA, onPick);
+    open(['README.md', 2, true]);
+    cross('README.md')!.click();
+    expect(onPick).not.toHaveBeenCalled();
+    expect(cross('README.md')!.textContent).toBe('Discard?');
+    // An update about another file does not disarm it.
+    open(['README.md', 2, true], ['src/main.lua', 9]);
+    expect(cross('README.md')!.textContent).toBe('Discard?');
+    cross('README.md')!.click();
+    expect(onPick.mock.calls).toEqual([[discardHref(2)]]);
+    expect(dialog().open).toBe(true);
+  });
+
+  it('follows the unsaved changes of the buffer, and keeps the focus', () => {
+    showFiles(DATA, () => {});
+    open(['README.md', 2]);
+    cross('README.md')!.focus();
+    open(['README.md', 2, true]);
+    expect(cross('README.md')!.dataset.href).toBe(discardHref(2));
+    expect(document.activeElement).toBe(cross('README.md'));
+    // Closed: the × goes, the focus stays in the row.
+    open();
+    expect(document.activeElement).toBe(row('README.md').querySelector('button'));
+  });
+
+  it('takes the mark of an opened row away with the buffer', () => {
+    showFiles(DATA, () => {});
+    row('README.md')
+      .querySelector('button')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    // Not open yet: an update on the way does not take it away.
+    open(['src/main.lua', 9]);
+    expect(row('README.md').classList.contains('mdview-filepicker-opened')).toBe(true);
+    open(['README.md', 2]);
+    open();
+    expect(row('README.md').classList.contains('mdview-filepicker-opened')).toBe(false);
+  });
+
+  it('stays through a search, and goes with a list of another folder', () => {
+    showFiles(DATA, () => {});
+    open(['README.md', 2]);
+    search('docs');
+    search('readme');
+    expect(cross('README.md')).not.toBeNull();
+    showFiles({ cwd: '~/other', list: ['README.md'], truncated: false }, () => {});
+    expect(cross('README.md')).toBeNull();
+    // A late word about the folder shown before is not about this list.
+    open(['README.md', 2]);
+    expect(cross('README.md')).toBeNull();
+  });
+
+  it('does not take the buttons of the row or Enter in the search away from their file', () => {
+    const onPick = vi.fn();
+    showFiles(DATA, onPick);
+    open(['README.md', 2]);
+    search('readme');
+    dialog()
+      .querySelector<HTMLInputElement>('input[type="search"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(onPick.mock.calls).toEqual([[openHref('README.md')]]);
+  });
+
+  it('says a message of Neovim in the status line, only while the dialog is open', () => {
+    noteInDialog('nothing there');
+    showFiles(DATA, () => {});
+    const status = () => dialog().querySelector('[role="status"]')!.textContent;
+    noteInDialog('README.md closed');
+    expect(status()).toBe('README.md closed');
+    dialog().close();
+    noteInDialog('later');
+    expect(status()).toBe('README.md closed');
   });
 });

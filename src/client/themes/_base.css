@@ -1360,6 +1360,7 @@ body.mdview-tabbar-on #mdview-root {
 }
 .mdview-filepicker-list .mdview-filepicker-where button {
   width: auto;
+  min-height: 1.5rem;
   padding: 0.125rem 0.375rem;
   border: 1px solid rgba(255, 255, 255, 0.25);
   font-size: 0.8em;
@@ -1368,6 +1369,21 @@ body.mdview-tabbar-on #mdview-root {
 .mdview-filepicker-list .mdview-filepicker-where button:hover,
 .mdview-filepicker-list .mdview-filepicker-where button:focus-visible {
   opacity: 1;
+}
+/* The × of a file that is open as a buffer: red, and a sign of its own. Left
+   of the places, so those stay in line in every row. */
+.mdview-filepicker-list .mdview-filepicker-where button.mdview-tab-close {
+  min-width: 1.75rem;
+  border-color: rgb(248, 113, 113);
+  color: rgb(248, 113, 113);
+  font-weight: 700;
+  text-align: center;
+  opacity: 1;
+}
+.mdview-filepicker-list .mdview-filepicker-where button.mdview-tab-close:hover,
+.mdview-filepicker-list .mdview-filepicker-where button.mdview-tab-close-armed {
+  background: rgb(185, 28, 28);
+  color: #fff;
 }
 .mdview-filepicker-opened .mdview-filepicker-file {
   background: rgba(134, 239, 172, 0.18);

@@ -470,6 +470,9 @@ browser.group_bar ~
                    stay where they are (the path and "Buffer" only list it,
                    |:badd|). The dialog stays open.
     Ctrl+click     As a click (Cmd on a Mac), but the dialog stays open.
+  A file that is open as a buffer has a red × before these buttons: it closes
+  the buffer, as the × of the bars does (with unsaved changes only after a
+  second click on "Discard?"), and the dialog stays open.
   Only a file
   Neovim listed, and that still lies under the working directory once
   symlinks are resolved, is opened.

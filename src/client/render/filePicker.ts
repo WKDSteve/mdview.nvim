@@ -21,11 +21,18 @@
 //   Ctrl or Cmd+click  as a click, but the dialog stays open
 // The row of a file opened with the dialog kept open is marked.
 //
+// A file that is open in Neovim as a buffer has a red × before those buttons:
+// the × of the bars (tabBar's closeButton, with its "Discard?" for unsaved
+// changes). It closes the buffer; the dialog stays open. Which files are open
+// Neovim says in the field `openFiles`, after the list and whenever it changes;
+// it changes only the × of the rows, so the search, the scroll position, the
+// focus and an armed "Discard?" stay.
+//
 // A native modal dialog: the browser makes the page inert, keeps the focus in
 // it, closes it on Esc and gives the focus back to "Open…". `closedby="any"`
 // adds a click on the backdrop, with a fallback where it is missing.
 
-import { TAB_HREF_PREFIX } from './tabBar';
+import { TAB_HREF_PREFIX, closeButton, closeClick } from './tabBar';
 
 export { FILES_HREF } from './tabBar';
 export const OPEN_HREF_PREFIX = `${TAB_HREF_PREFIX}open:`;
@@ -47,6 +54,22 @@ export type OpenWhere = (typeof OPEN_WHERE)[number]['id'];
 
 const DIALOG_ID = 'mdview-filepicker';
 
+/** A file of the list that is open in Neovim. */
+export interface OpenFile {
+  /** A path of the list. */
+  path: string;
+  /** Neovim's buffer number: what the × sends back. */
+  id: number;
+  /** Unsaved changes. */
+  modified: boolean;
+}
+
+/** The `openFiles` field: the open files of the list of `cwd`, all of them. */
+export interface OpenFiles {
+  cwd: string;
+  open: OpenFile[];
+}
+
 export interface FileList {
   /** The cwd as Neovim shows it (`~/notes`): only a label. */
   cwd: string;
@@ -54,6 +77,27 @@ export interface FileList {
   list: string[];
   /** Neovim stopped before the end (a very large directory). */
   truncated: boolean;
+}
+
+function parseOpen(raw: unknown[]): OpenFile[] {
+  const out: OpenFile[] = [];
+  for (const item of raw) {
+    if (out.length >= MAX_FILES) break;
+    if (typeof item !== 'object' || item === null) continue;
+    const { path, id, modified } = item as Record<string, unknown>;
+    if (typeof path !== 'string' || typeof id !== 'number') continue;
+    if (!Number.isInteger(id) || id <= 0) continue;
+    out.push({ path, id, modified: modified === true });
+  }
+  return out;
+}
+
+/** The `openFiles` field of a control message, or undefined when it is not one. */
+export function parseOpenFiles(raw: unknown): OpenFiles | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const { cwd, open } = raw as Record<string, unknown>;
+  if (typeof cwd !== 'string' || !Array.isArray(open)) return undefined;
+  return { cwd: cwd.slice(0, MAX_PATH), open: parseOpen(open) };
 }
 
 /** The `files` field of a control message, or undefined when it is not one. */
@@ -187,6 +231,13 @@ function dialog(doc: Document, onPick: (href: string) => void): HTMLDialogElemen
     if (keep) markOpened(button, where, background);
   };
   list.addEventListener('click', event => {
+    const close = (event.target as Element | null)?.closest?.('button.mdview-tab-close');
+    if (close) {
+      // The row changes when Neovim reports the buffer closed.
+      const href = closeClick(close);
+      if (href) onPick(href);
+      return;
+    }
     const button = (event.target as Element | null)?.closest?.('button[data-path]');
     if (!button || !list.contains(button)) return;
     pick(button, event);
@@ -218,6 +269,8 @@ function dialog(doc: Document, onPick: (href: string) => void): HTMLDialogElemen
 }
 
 const files = new WeakMap<HTMLDialogElement, FileList>();
+/** The open files of that list; none until Neovim says so (an older one never does). */
+const openFiles = new WeakMap<HTMLDialogElement, OpenFile[]>();
 
 /** After a pick with the dialog kept open: mark the row and say what happened. */
 function markOpened(button: Element, where: OpenWhere | undefined, background: boolean): void {
@@ -233,6 +286,32 @@ function markOpened(button: Element, where: OpenWhere | undefined, background: b
     how = title.replace(/^Open /, 'opened ') + (background ? ', in the background' : '');
   }
   dlg.querySelector<HTMLElement>('.mdview-filepicker-status')!.textContent = `${path}: ${how}`;
+}
+
+/** Give the rows the × of their open buffers, touching only those that changed. */
+function syncClose(dlg: HTMLDialogElement): void {
+  const doc = dlg.ownerDocument;
+  const open = new Map(openFiles.get(dlg)?.map(f => [f.path, f]));
+  for (const places of Array.from(dlg.querySelectorAll<HTMLElement>('.mdview-filepicker-where'))) {
+    const row = places.closest('li')!;
+    const file = row.querySelector<HTMLButtonElement>('.mdview-filepicker-file')!;
+    const before = places.querySelector('button.mdview-tab-close');
+    const entry = open.get(file.dataset.path!);
+    if (!entry) {
+      if (!before) continue;
+      // Keyboard users stay in the row.
+      if (before === doc.activeElement) file.focus({ preventScroll: true });
+      before.remove();
+      row.classList.remove('mdview-filepicker-opened');
+      continue;
+    }
+    const next = closeButton(doc, { ...entry, name: entry.path });
+    if (before?.getAttribute('data-href') === next.dataset.href) continue;
+    const focused = before !== null && before === doc.activeElement;
+    before?.remove();
+    places.prepend(next);
+    if (focused) next.focus({ preventScroll: true });
+  }
 }
 
 function render(dlg: HTMLDialogElement): void {
@@ -269,6 +348,7 @@ function render(dlg: HTMLDialogElement): void {
       return li;
     }),
   );
+  syncClose(dlg);
   let text =
     hits.length === 0
       ? 'No file matches.'
@@ -290,6 +370,8 @@ export function showFiles(
   const dlg = dialog(doc, onPick);
   const before = files.get(dlg);
   files.set(dlg, data);
+  // Neovim says again which are open, right after a list.
+  openFiles.delete(dlg);
   dlg.querySelector<HTMLElement>('.mdview-filepicker-cwd')!.textContent = data.cwd;
   const search = dlg.querySelector<HTMLInputElement>('input[type="search"]')!;
   const folder = dlg.querySelector<HTMLInputElement>(`#${DIALOG_ID}-folder`)!;
@@ -304,4 +386,23 @@ export function showFiles(
     search.focus();
   }
   render(dlg);
+}
+
+/** The open files changed: update the × of the rows, if the list shown is the one meant. */
+export function updateOpenFiles(update: OpenFiles, doc: Document = document): void {
+  const dlg = doc.getElementById(DIALOG_ID);
+  if (!(dlg instanceof HTMLDialogElement)) return;
+  if (files.get(dlg)?.cwd !== update.cwd) return;
+  openFiles.set(dlg, update.open);
+  syncClose(dlg);
+}
+
+/**
+ * Say `message` in the status line of the dialog while it is open: the page
+ * under it is inert, so its toast is dimmed and not announced.
+ */
+export function noteInDialog(message: string, doc: Document = document): void {
+  const dlg = doc.getElementById(DIALOG_ID);
+  if (!(dlg instanceof HTMLDialogElement) || !dlg.open) return;
+  dlg.querySelector<HTMLElement>('.mdview-filepicker-status')!.textContent = message;
 }

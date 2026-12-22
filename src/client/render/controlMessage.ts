@@ -12,7 +12,7 @@ import {
   type GroupEntry,
   type TabEntry,
 } from './tabBar';
-import { parseFiles, type FileList } from './filePicker';
+import { parseFiles, parseOpenFiles, type FileList, type OpenFiles } from './filePicker';
 import { toastKind, type ToastKind } from './toast';
 
 export interface ControlMessage {
@@ -56,6 +56,8 @@ export interface ControlMessage {
   caseDir?: string | false;
   /** The files of Neovim's cwd, the answer to "Open…" (render/filePicker). */
   files?: FileList;
+  /** Which files of that list are open as buffers now (render/filePicker). */
+  openFiles?: OpenFiles;
 }
 
 export const MAX_NOTICE_LENGTH = 200;
@@ -138,5 +140,7 @@ export function parseControl(json: string): ControlMessage | null {
   }
   const files = parseFiles(raw.files);
   if (files !== undefined) msg.files = files;
+  const openFiles = parseOpenFiles(raw.openFiles);
+  if (openFiles !== undefined) msg.openFiles = openFiles;
   return msg;
 }

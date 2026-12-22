@@ -12,7 +12,8 @@
 --   "mdview-tab:<tab>"        switch to that tabpage
 --   "mdview-tab:b<buf>"       show that buffer in the current window
 --   "mdview-tab:<tab>/<buf>"  switch to that tabpage, then to that buffer there
---   "mdview-tab:close:<buf>"  close that buffer (refused with unsaved changes)
+--   "mdview-tab:close:<buf>"  close that buffer (refused with unsaved changes);
+--                             also from the file dialog
 --   "mdview-tab:discard:<buf>" close it and discard its unsaved changes
 --   "mdview-tab:move:<buf>:<before>[:<tab>]" move that buffer right before
 --                             buffer <before> (0: to the end) in both bars,
@@ -515,10 +516,15 @@ function M.push(room)
   end
   local control = require("mdview.adapter.control")
   local fields = M.fields()
+  local sent
   if room then
-    return control.send(fields, room)
+    sent = control.send(fields, room)
+  else
+    sent = control.broadcast(fields)
   end
-  return control.broadcast(fields)
+  -- The × of the file dialog follows the same changes.
+  require("mdview.core.file_picker").refresh(room)
+  return sent
 end
 
 --- Remove one bar (`field`, a key of M.BARS), or every bar, from the open previews.
@@ -646,7 +652,7 @@ local function replacement(win, buf)
   return best or api.nvim_create_buf(true, false)
 end
 
---- Close buffer `buf` (the × in the buffer or group bar); `discard`: also when
+--- Close buffer `buf` (the × in the buffer or group bar, or in the file dialog); `discard`: also when
 --- it has unsaved changes, which are then lost (`:bdelete!`). The windows that
 --- show it stay open and show another buffer.
 ---@param room string

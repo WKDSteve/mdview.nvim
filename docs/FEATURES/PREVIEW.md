@@ -694,6 +694,16 @@ marked and the status line says what happened. The preview shows what
 `mdview` previews: a file it does not (a `.lua` file without `any_file`)
 opens in Neovim and the preview stays where it is.
 
+A file that is already open in Neovim as a buffer has a red **×** before those
+buttons. It closes the buffer as the × of the bars does: windows that show it
+stay open and show another buffer, and with unsaved changes it first turns into
+**Discard?** and needs a second click. The dialog stays open, with its search
+and its scroll position, so several files can be closed one after the other. The
+× comes and goes with what happens in Neovim while the dialog is open. It is
+shown for listed buffers of the folder shown, for at most 200 of them; a buffer
+of another folder is closed in the bars. While the dialog is open its status
+line repeats the messages of Neovim ("notes.md closed").
+
 The **Folder** field at the top of the dialog lists another folder: type a
 path and press Enter (or *Show*). `~` and `$VARS` are expanded; a relative
 path is taken from the folder shown, so `..` goes up one. The case folder is

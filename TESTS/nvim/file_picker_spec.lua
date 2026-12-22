@@ -253,6 +253,183 @@ describe("Open… of the bars", function()
     end)
   end)
 
+  describe("the files that are open as buffers", function()
+    --- What the page was told last: "path" -> { id, modified }, and the paths in order.
+    local function told()
+      local last
+      for _, fields in ipairs(sent) do
+        last = fields.openFiles or last
+      end
+      return last
+    end
+
+    local function paths()
+      local open = told()
+      return open and vim.tbl_map(function(f)
+        return f.path
+      end, open.open)
+    end
+
+    local function badd(path)
+      vim.cmd.badd(vim.fn.fnameescape(path))
+      return vim.fn.bufnr(path)
+    end
+
+    it("are told right after the list, with their buffer and unsaved changes", function()
+      local a, b = write("a.md"), write("docs/b.md")
+      write("c.md")
+      badd(a)
+      vim.cmd.edit(vim.fn.fnameescape(b))
+      vim.api.nvim_buf_set_lines(0, 0, -1, false, { "changed" })
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+      assert.are.equal(2, #sent)
+      assert.is_nil(sent[1].openFiles)
+      assert.are.equal(ROOM, sent[2].room)
+      assert.are.same({
+        cwd = sent[1].files.cwd,
+        open = {
+          -- By buffer number: `:edit` took the empty buffer of this case over.
+          { path = "docs/b.md", id = vim.api.nvim_get_current_buf(), modified = true },
+          { path = "a.md", id = vim.fn.bufnr(a), modified = false },
+        },
+      }, sent[2].openFiles)
+    end)
+
+    it("are not told when none is open, nor an unlisted or special buffer or one of another folder", function()
+      local a, b = write("a.md"), write("b.md")
+      write("sub/c.md")
+      vim.bo[badd(a)].buflisted = false
+      vim.bo[badd(b)].buftype = "nofile"
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+      assert.are.equal(1, #sent)
+      badd(write("other.md"))
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:dir:sub")
+      assert.are.equal(2, #sent)
+      assert.is_nil(told())
+    end)
+
+    it("follow every change, without the names again and without a word when nothing changed", function()
+      local a = write("a.md")
+      local before = write("b.md")
+      vim.cmd.edit(vim.fn.fnameescape(before))
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+      assert.are.same({ "b.md" }, paths())
+      local n = #sent
+      picker.refresh()
+      assert.are.equal(n, #sent, "nothing changed")
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:a.md:bg")
+      picker.refresh()
+      assert.are.equal(n + 1, #sent)
+      assert.is_nil(sent[#sent].files)
+      assert.are.same({ "b.md", "a.md" }, paths())
+      vim.bo[vim.fn.bufnr(a)].modified = true
+      picker.refresh()
+      assert.is_true(told().open[2].modified)
+      vim.cmd("bdelete! " .. vim.fn.bufnr(a))
+      picker.refresh()
+      assert.are.same({ "b.md" }, paths())
+    end)
+
+    it("are sent along with the lists of the bars", function()
+      local a = write("a.md")
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+      badd(a)
+      tab_bar.push()
+      assert.are.same({ "a.md" }, paths())
+      -- A page that asks is told also when nothing changed.
+      sent = {}
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "refresh")
+      assert.are.same({ "a.md" }, paths())
+    end)
+
+    it("closes one through the messages of the bars; unsaved changes only when discarded", function()
+      local a = write("a.md")
+      vim.cmd.edit(vim.fn.fnameescape(a))
+      local win = vim.api.nvim_get_current_win()
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+      local id = told().open[1].id
+      vim.api.nvim_buf_set_lines(0, 0, -1, false, { "changed" })
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "close:" .. id)
+      assert.is_true(vim.bo[id].buflisted)
+      assert.is_true(told().open[1].modified, "the page learns why")
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "discard:" .. id)
+      picker.refresh()
+      assert.are.same({}, paths())
+      assert.is_true(vim.api.nvim_win_is_valid(win))
+    end)
+
+    it("are found under the name of a link and of the file it leads to", function()
+      local a = write("a.md")
+      if not vim.uv.fs_symlink(a, vim.fs.joinpath(dir, "link.md")) then
+        print("n/a  no symlink can be made here")
+        return
+      end
+      badd(a)
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+      local got = paths()
+      table.sort(got)
+      assert.are.same({ "a.md", "link.md" }, got)
+    end)
+
+    it("are found when the folder is reached through a link", function()
+      local a = write("real/a.md")
+      if not vim.uv.fs_symlink(vim.fs.joinpath(dir, "real"), vim.fs.joinpath(dir, "alias"), { junction = true }) then
+        print("n/a  no symlink or junction can be made here")
+        return
+      end
+      badd(a)
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "files:dir:alias")
+      assert.are.same({ "a.md" }, sent[1].files.list)
+      assert.are.same({ "a.md" }, paths())
+    end)
+
+    it("are found in another spelling of case on Windows, also when the file is gone", function()
+      if vim.fn.has("win32") ~= 1 then
+        print("n/a  paths differ by case here")
+        return
+      end
+      write("Docs/Guide.md")
+      local gone = write("Docs/Gone.md")
+      badd(vim.fs.joinpath(dir, "Docs/Guide.md"):upper())
+      badd(gone:upper())
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+      assert.are.same({ "Docs/Guide.md", "Docs/Gone.md" }, paths())
+      vim.fn.delete(gone)
+      picker.refresh(ROOM)
+      assert.are.same({ "Docs/Guide.md", "Docs/Gone.md" }, paths())
+    end)
+
+    it("are at most MAX_OPEN", function()
+      local max = picker.MAX_OPEN
+      picker.MAX_OPEN = 2
+      for i = 1, 4 do
+        badd(write(("f%d.md"):format(i)))
+      end
+      local ok, err = pcall(tab_bar.handle, ROOM, tab_bar.PREFIX .. "files")
+      picker.MAX_OPEN = max
+      assert(ok, err)
+      assert.are.same({ "f1.md", "f2.md" }, paths())
+    end)
+
+    it("go to each preview with a list of its own, only to those that still have a tab", function()
+      local a = write("a.md")
+      local ws_client = require("mdview.adapter.ws_client")
+      local tab_rooms = ws_client.tab_rooms
+      ws_client.tab_rooms = function(cb)
+        cb({ "other.md" })
+      end
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+      tab_bar.handle("other.md", tab_bar.PREFIX .. "files")
+      sent = {}
+      badd(a)
+      local ok, err = pcall(picker.refresh)
+      ws_client.tab_rooms = tab_rooms
+      assert(ok, err)
+      assert.are.equal(1, #sent)
+      assert.are.equal("other.md", sent[1].room)
+    end)
+  end)
+
   it("treats an unknown place as part of the name, so it is not offered", function()
     write("a.md")
     tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
