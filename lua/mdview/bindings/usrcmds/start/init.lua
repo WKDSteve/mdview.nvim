@@ -113,6 +113,21 @@ local function initial_push_async(push_strategy, try_push_opts, wait_timeout, br
   return ok_browser
 end
 
+--- Take back a start whose session wiring raised: the relay is up by then, and
+--- without a server in the state neither :MDView stop nor quitting Neovim would
+--- end it. A shared relay of another instance is only left, not stopped (its
+--- handle has no process).
+---@internal
+---@param proc table
+---@return nil
+local function abort_start(proc)
+  pcall(autocmds.teardown)
+  session.shutdown()
+  pcall(require("mdview.adapter.shared_relay").detach)
+  pcall(require("mdview.adapter.runner").stop_server, proc)
+  require("mdview.adapter.ws_client").reset_ready()
+end
+
 --- Run the start action. Accepts an optional file path and an optional
 --- `cwd=...` override, in either order, e.g.:
 ---   :MDView start
@@ -251,8 +266,15 @@ function M.run(fargs)
   -- if autocmds.attach() errors, we don't want state.get_server() left
   -- truthy (which would make every later :MDView start say "already
   -- running" against a never-fully-started session).
-  session.init()
-  autocmds.attach()
+  local wired, wire_err = pcall(function()
+    session.init()
+    autocmds.attach()
+  end)
+  if not wired then
+    abort_start(proc)
+    restore_port()
+    error(wire_err, 0)
+  end
   state.set_server(proc)
   state.set_attached(true)
 

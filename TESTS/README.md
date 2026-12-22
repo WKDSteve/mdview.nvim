@@ -142,6 +142,8 @@ coverage), the entire `bindings/usrcmds/start/*` tree, `core/{events,session}.lu
   sync_checkboxes/sync_fields, plus the open_url/dev-port/key+token
   precedence) and `has_display`. Previously untested despite being fully
   public and side-effect-free.
+- `start_failed_wiring_spec.lua` — `:MDView start` whose session wiring raises
+  stops the relay it spawned (and only detaches from another instance's).
 - `start_args_spec.lua` — `start/init.lua`'s `parse_start_args` (`cwd=`/`port=`
   parsing, quote-stripping, order-independence), exposed as
   `M._parse_start_args` for exactly this (see "Internals exposed for
