@@ -282,7 +282,7 @@ try {
   check(await waitNav('mdview-tab:discard:4'), 'the second click sends discard to /nav');
 
   // The file dialog (the explorer icon of the group bar): a plain click opens the file and closes the list, a click
-  // with Shift held opens it and leaves the list open.
+  // with Shift held opens it in the background, one with Ctrl shows it; both leave the list open.
   await page.click('#mdview-groupbar [data-href="mdview-tab:files"]');
   check(await waitNav('mdview-tab:files'), 'the explorer icon asks Neovim for the files');
   await control({ files: { cwd: '~/proj', list: ['a.md', 'docs/b.md'], truncated: false } });
@@ -290,7 +290,10 @@ try {
   await page.click('#mdview-filepicker button.mdview-filepicker-file[data-path="a.md"]', {
     modifiers: ['Shift'],
   });
-  check(await waitNav('mdview-tab:open:a.md'), 'a Shift+click sends the file to /nav');
+  check(
+    await waitNav('mdview-tab:open:a.md:bg'),
+    'a Shift+click asks for the file in the background',
+  );
   check(
     await page.evaluate(() => document.getElementById('mdview-filepicker')?.open === true),
     'the file dialog is still open after a Shift+click',

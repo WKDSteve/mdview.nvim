@@ -114,7 +114,9 @@ describe('"Open…" in the buffer bar', () => {
 
 describe('the icons of the group bar', () => {
   const icons = () => [
-    ...document.querySelectorAll<HTMLButtonElement>('#mdview-groupbar .mdview-bar-tools-stack button'),
+    ...document.querySelectorAll<HTMLButtonElement>(
+      '#mdview-groupbar .mdview-bar-tools-stack button',
+    ),
   ];
 
   it('start the bar with the file explorer, and no Open… at its end', () => {
@@ -202,55 +204,85 @@ describe('the dialog', () => {
     expect(dialog().open).toBe(false);
   });
 
-  it('keeps the dialog open on Shift+click, and marks the row', () => {
-    const onPick = vi.fn();
-    showFiles({ cwd: '~', list: LIST, truncated: false }, onPick);
-    const file = dialog().querySelector<HTMLButtonElement>('button.mdview-filepicker-file')!;
-    file.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
-    expect(onPick).toHaveBeenCalledWith(openHref(file.dataset.path!));
-    expect(dialog().open).toBe(true);
-    expect(file.closest('li')!.classList.contains('mdview-filepicker-opened')).toBe(true);
-    expect(dialog().querySelector('.mdview-filepicker-status')!.textContent).toContain(
-      file.dataset.path!,
-    );
-    // A button of another place keeps it open too.
-    const buf = dialog().querySelector<HTMLButtonElement>('button[data-where="buffer"]')!;
-    buf.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
-    expect(onPick).toHaveBeenLastCalledWith(openHref(buf.dataset.path!, 'buffer'));
-    expect(dialog().open).toBe(true);
-    expect(dialog().querySelector('.mdview-filepicker-status')!.textContent).toBe(
-      `${buf.dataset.path!}: opened as a buffer in the background`,
-    );
+  // The same rules for the row and each of its buttons.
+  describe.each([
+    ['the row', 'button.mdview-filepicker-file', undefined, 'buffer in the current window'],
+    ['Tab', 'button[data-where="tab"]', 'tab', 'new tab'],
+    ['Split', 'button[data-where="split"]', 'split', 'split of the current window'],
+    ['Buffer', 'button[data-where="buffer"]', 'buffer', 'buffer in the current window'],
+  ] as const)('a click on %s', (_, selector, where, place) => {
+    const pick = (init: MouseEventInit) => {
+      const onPick = vi.fn();
+      showFiles({ cwd: '~', list: LIST, truncated: false }, onPick);
+      const button = dialog().querySelector<HTMLButtonElement>(selector)!;
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, ...init }));
+      expect(onPick).toHaveBeenCalledTimes(1);
+      return {
+        href: onPick.mock.calls[0][0] as string,
+        path: button.dataset.path!,
+        marked: button.closest('li')!.classList.contains('mdview-filepicker-opened'),
+        status: dialog().querySelector('.mdview-filepicker-status')!.textContent,
+      };
+    };
+
+    it('opens the file there and closes the dialog', () => {
+      const { href, path } = pick({});
+      expect(href).toBe(openHref(path, where));
+      expect(href).not.toMatch(/:bg$/);
+      expect(dialog().open).toBe(false);
+    });
+
+    it('with Shift opens it in the background, and the dialog stays', () => {
+      const { href, path, marked, status } = pick({ shiftKey: true });
+      expect(href).toBe(openHref(path, where, true));
+      expect(href).toMatch(/:bg$/);
+      expect(dialog().open).toBe(true);
+      expect(marked).toBe(true);
+      expect(status).toContain(path);
+      expect(status).toContain('in the background');
+    });
+
+    it.each([
+      ['Ctrl', { ctrlKey: true }],
+      ['Cmd', { metaKey: true }],
+    ] as const)('with %s opens it as a plain click does, but the dialog stays', (_key, init) => {
+      const { href, path, marked, status } = pick(init);
+      expect(href).toBe(openHref(path, where));
+      expect(dialog().open).toBe(true);
+      expect(marked).toBe(true);
+      expect(status).toMatch(new RegExp(`^${path}: opened (as a|in a) ${place}$`));
+    });
   });
 
-  it('keeps the dialog open on Ctrl+click and Cmd+click too, and on Ctrl+Enter', () => {
-    const onPick = vi.fn();
-    showFiles({ cwd: '~', list: LIST, truncated: false }, onPick);
-    const file = dialog().querySelector<HTMLButtonElement>('button.mdview-filepicker-file')!;
-    file.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
-    expect(onPick).toHaveBeenLastCalledWith(openHref(file.dataset.path!));
-    expect(dialog().open).toBe(true);
-    const tab = dialog().querySelector<HTMLButtonElement>('button[data-where="tab"]')!;
-    tab.dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
-    expect(onPick).toHaveBeenLastCalledWith(openHref(tab.dataset.path!, 'tab'));
-    expect(dialog().open).toBe(true);
-    const search = dialog().querySelector<HTMLInputElement>('input[type="search"]')!;
-    search.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }),
-    );
-    expect(onPick).toHaveBeenCalledTimes(3);
-    expect(dialog().open).toBe(true);
+  it('says in the title of every button what the modifiers do', () => {
+    showFiles({ cwd: '~', list: ['a.md'], truncated: false }, () => {});
+    const titles = [...dialog().querySelectorAll<HTMLButtonElement>('li button')].map(b => b.title);
+    expect(titles).toHaveLength(4);
+    for (const t of titles) {
+      expect(t).toMatch(/Shift: in the background, Ctrl\/Cmd: keep this list open/);
+    }
   });
 
-  it('keeps the dialog open on Shift+Enter in the search field', () => {
+  it('builds the href from the path, the place and the background', () => {
+    expect(openHref('a b.md')).toBe('mdview-tab:open:a%20b.md');
+    expect(openHref('a b.md', undefined, true)).toBe('mdview-tab:open:a%20b.md:bg');
+    expect(openHref('a:bg', 'tab', true)).toBe('mdview-tab:open:a%3Abg:tab:bg');
+  });
+
+  it.each([
+    ['Enter', {}, false, false],
+    ['Shift+Enter', { shiftKey: true }, true, true],
+    ['Ctrl+Enter', { ctrlKey: true }, false, true],
+    ['Cmd+Enter', { metaKey: true }, false, true],
+  ] as const)('%s in the search field is that click on the first match', (_, init, bg, open) => {
     const onPick = vi.fn();
     showFiles({ cwd: '~', list: LIST, truncated: false }, onPick);
-    const search = dialog().querySelector<HTMLInputElement>('input[type="search"]')!;
-    search.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }),
-    );
-    expect(onPick).toHaveBeenCalledTimes(1);
-    expect(dialog().open).toBe(true);
+    search('todo');
+    dialog()
+      .querySelector<HTMLInputElement>('input[type="search"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, ...init }));
+    expect(onPick.mock.calls).toEqual([[openHref('docs/notes/todo.md', undefined, bg)]]);
+    expect(dialog().open).toBe(open);
   });
 
   it('opens the first match on Enter in the search field', () => {

@@ -23,7 +23,8 @@
 --                             icon; core/file_picker)
 --   "mdview-tab:files:case"   the same for browser.case_dir (the case icon)
 --   "mdview-tab:files:dir:<dir>" the same for a folder typed into the explorer
---   "mdview-tab:open:<path>"  open one of them in the current window
+--   "mdview-tab:open:<path>[:<where>][:bg]"  open one of them: in the current
+--                             window, a tab or a split, or in the background
 -- and a tab that was just (re)loaded asks for the lists with
 -- "mdview-tab:refresh": the relay keeps no controls for later, and it needs
 -- nothing new for any of it.

@@ -18,8 +18,13 @@
 --                                current window
 --   "mdview-tab:open:<path>:<where>"  the same somewhere else: "tab" (a new
 --                                tabpage), "split" (a split of the current
---                                window) or "buffer" (:badd, listed in the
---                                bars, nothing switches)
+--                                window) or "buffer" (the current window, like
+--                                no place at all)
+--   "mdview-tab:open:<path>[:<where>]:bg"  the same in the background: the tab
+--                                or split is made, but Neovim stays in the
+--                                window it is in, and so does the preview;
+--                                "buffer" or no place: `:badd` (listed in the
+--                                bars, shown nowhere)
 --
 -- Only what Neovim offered can be opened: <path> must be in the list last sent
 -- to that room, and after symlinks are resolved it must still lie under the
@@ -242,7 +247,8 @@ function M.resolve(room, rel)
   return vim.fs.joinpath(list.cwd, rel)
 end
 
---- Where a file can be opened besides the current window: the command that does it.
+--- Where a file can be opened: the command that shows it there and makes that
+--- window the current one, so the preview follows through BufEnter.
 ---@type table<string, fun(path: string)>
 M.WHERE = {
   tab = function(path)
@@ -252,11 +258,58 @@ M.WHERE = {
     vim.cmd.split(path)
   end,
   buffer = function(path)
-    vim.cmd.badd(path)
+    vim.cmd.edit(path)
   end,
 }
 
---- Open `encoded` (from "mdview-tab:open:<encoded>[:<where>]") for the preview watching `room`.
+--- The last part of a request for a file in the background.
+M.BACKGROUND = "bg"
+
+--- The events of going to another window, tabpage or buffer.
+local ENTER_EVENTS = "BufEnter,BufLeave,WinEnter,WinLeave,TabEnter,TabLeave"
+
+--- Run `fn`, which may go to other windows and tabpages, and come back to the
+--- current window. Nobody switched, so nobody is told: without the events of
+--- ENTER_EVENTS the preview (and whatever else follows the current buffer) stays
+--- where it is. What a new file or window needs (filetype, TabNew, BufWinEnter)
+--- still fires.
+---@param fn fun()
+---@return boolean ok
+---@return any err
+local function in_background(fn)
+  local win = api.nvim_get_current_win()
+  local ignored = vim.o.eventignore
+  vim.o.eventignore = ignored == "" and ENTER_EVENTS or (ignored .. "," .. ENTER_EVENTS)
+  local ok, err = pcall(fn)
+  if api.nvim_win_is_valid(win) then
+    pcall(api.nvim_set_current_win, win)
+  end
+  vim.o.eventignore = ignored
+  return ok, err
+end
+
+--- Take a request apart: the name and, after it, where to open the file and
+--- whether in the background. Only known words count: the name itself has no
+--- raw ":" (the tab percent-encodes it), so anything else is left in it and is
+--- then a name nobody offered.
+---@param request string "<encoded>[:<where>][:bg]"
+---@return string encoded
+---@return string|nil where a key of M.WHERE
+---@return boolean background
+local function parse(request)
+  local background = false
+  local head, tail = request:match("^(.*):(%a+)$")
+  if head and tail == M.BACKGROUND then
+    request, background = head, true
+    head, tail = request:match("^(.*):(%a+)$")
+  end
+  if head and M.WHERE[tail] then
+    return head, tail, background
+  end
+  return request, nil, background
+end
+
+--- Open `encoded` (from "mdview-tab:open:<encoded>[:<where>][:bg]") for the preview watching `room`.
 ---@param room string
 ---@param encoded string
 ---@return nil
@@ -266,13 +319,8 @@ function M.open(room, encoded)
   local function tell(message, kind)
     pcall(control.send, { notice = message, noticeKind = kind or "error" }, room)
   end
-  -- A trailing ":<where>" only counts for a known place; the path itself has
-  -- no raw ":" (the tab percent-encodes it).
-  local where
-  local head, tail = encoded:match("^(.*):(%a+)$")
-  if head and M.WHERE[tail] then
-    encoded, where = head, tail
-  end
+  local where, background
+  encoded, where, background = parse(encoded)
   local rel = M.decode(encoded)
   local path, why
   if rel then
@@ -291,16 +339,21 @@ function M.open(room, encoded)
     end)
     return
   end
-  -- Not from a window that cannot show it (a file tree, E1513): tab and buffer
-  -- do not depend on the current window.
-  if where ~= "tab" and where ~= "buffer" then
-    pcall(require("mdview.core.target_win").focus)
+  local function show()
+    -- Not from a window that cannot show it (a file tree, E1513): only a tab
+    -- does not depend on the current window.
+    if where ~= "tab" then
+      pcall(require("mdview.core.target_win").focus)
+    end
+    M.WHERE[where or "buffer"](vim.fn.fnameescape(path))
   end
   local ok, err
-  if where then
-    ok, err = pcall(M.WHERE[where], vim.fn.fnameescape(path))
+  if not background then
+    ok, err = pcall(show)
+  elseif where == "tab" or where == "split" then
+    ok, err = in_background(show)
   else
-    ok, err = pcall(vim.cmd.edit, vim.fn.fnameescape(path))
+    ok, err = pcall(vim.cmd.badd, vim.fn.fnameescape(path))
   end
   if not ok then
     tell("Not opened: " .. rel .. ": " .. tostring(err):gsub("^Vim:", ""))

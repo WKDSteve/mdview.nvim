@@ -130,9 +130,8 @@ describe("Open… of the bars", function()
     assert.are.equal("", vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(tree)))
   end)
 
-  it("opens an offered file in a new tab, a split, or only as a buffer", function()
+  it("opens an offered file in a new tab, a split or the current window, and goes there", function()
     local path = write("docs/guide.md")
-    local first = vim.api.nvim_get_current_buf()
     tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
 
     tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:docs%2Fguide.md:tab")
@@ -144,20 +143,114 @@ describe("Open… of the bars", function()
     assert.are.equal(2, #vim.api.nvim_tabpage_list_wins(0))
     assert.is_true(same_file(vim.api.nvim_buf_get_name(0), path))
     vim.cmd.close()
+    assert.is_false(same_file(vim.api.nvim_buf_get_name(0), path))
 
-    vim.api.nvim_win_set_buf(0, first)
-    local before = #vim.api.nvim_list_bufs()
     tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:docs%2Fguide.md:buffer")
-    assert.are.equal(first, vim.api.nvim_get_current_buf(), "nothing switched")
-    assert.is_true(#vim.api.nvim_list_bufs() >= before)
-    local listed = false
-    for _, b in ipairs(vim.api.nvim_list_bufs()) do
-      if vim.bo[b].buflisted and same_file(vim.api.nvim_buf_get_name(b), path) then
-        listed = true
+    assert.are.equal(1, #vim.api.nvim_list_tabpages())
+    assert.are.equal(1, #vim.api.nvim_tabpage_list_wins(0))
+    assert.is_true(same_file(vim.api.nvim_buf_get_name(0), path), "Buffer shows the file too")
+    assert.are.same({}, notes)
+  end)
+
+  describe("in the background", function()
+    --- The events a pick fires that say somebody switched.
+    local function switches(fn)
+      local seen = {}
+      local id = vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter", "TabEnter" }, {
+        callback = function(ev)
+          -- Reading a file into a buffer no window shows goes through Neovim's own throwaway window.
+          if vim.fn.win_gettype() ~= "autocmd" then
+            seen[#seen + 1] = ev.event
+          end
+        end,
+      })
+      local ok, err = pcall(fn)
+      vim.api.nvim_del_autocmd(id)
+      assert(ok, err)
+      return seen
+    end
+
+    local function find(path)
+      for _, b in ipairs(vim.api.nvim_list_bufs()) do
+        if vim.bo[b].buflisted and same_file(vim.api.nvim_buf_get_name(b), path) then
+          return b
+        end
       end
     end
-    assert.is_true(listed, "the file is a listed buffer")
-    assert.are.same({}, notes)
+
+    for _, case in ipairs({
+      { where = ":tab", tabs = 2, wins = 1 },
+      { where = ":split", tabs = 1, wins = 2 },
+      { where = ":buffer", tabs = 1, wins = 1 },
+      { where = "", tabs = 1, wins = 1 },
+    }) do
+      it(("opens the file, and Neovim stays where it is (open:<path>%s:bg)"):format(case.where), function()
+        local path = write("docs/guide.md")
+        local win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+        tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+        local seen = switches(function()
+          tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:docs%2Fguide.md" .. case.where .. ":bg")
+        end)
+        assert.are.same({}, notes)
+        assert.are.same({}, seen, "nothing that follows the current buffer is told of a switch")
+        assert.are.equal(win, vim.api.nvim_get_current_win())
+        assert.are.equal(buf, vim.api.nvim_get_current_buf())
+        assert.are.equal(case.tabs, #vim.api.nvim_list_tabpages())
+        assert.are.equal(case.wins, #vim.api.nvim_tabpage_list_wins(0))
+        assert.are.equal("", vim.o.eventignore)
+        local opened = assert(find(path), "the file is a listed buffer")
+        if case.tabs + case.wins > 2 then
+          assert.are.equal(1, #vim.fn.win_findbuf(opened), "a window shows it")
+          assert.are.same({ "# docs/guide.md" }, vim.api.nvim_buf_get_lines(opened, 0, -1, false))
+        end
+      end)
+    end
+
+    it("goes back to the pinned file tree it was asked from", function()
+      local path = write("a.md")
+      local editor = vim.api.nvim_get_current_win()
+      vim.cmd("topleft vertical new")
+      local tree = vim.api.nvim_get_current_win()
+      vim.wo[tree].winfixbuf = true
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:a.md:split:bg")
+      local back = vim.api.nvim_get_current_win()
+      vim.api.nvim_win_close(tree, true)
+      vim.api.nvim_set_current_win(editor)
+      assert.are.same({}, notes)
+      assert.are.equal(tree, back)
+      assert.are.equal(1, #vim.fn.win_findbuf(assert(find(path))))
+    end)
+
+    it("keeps 'eventignore' as it was, also when the file cannot be opened", function()
+      write("a.md")
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+      local win = vim.api.nvim_get_current_win()
+      local split = picker.WHERE.split
+      vim.o.eventignore = "CursorHold"
+      picker.WHERE.split = function()
+        vim.cmd("split")
+        error("no room")
+      end
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:a.md:split:bg")
+      picker.WHERE.split = split
+      local after = vim.o.eventignore
+      vim.o.eventignore = ""
+      assert.are.equal("CursorHold", after)
+      assert.are.equal(win, vim.api.nvim_get_current_win())
+      assert.are.equal(1, #notes)
+      assert.is_truthy(notes[1]:find("no room", 1, true), notes[1])
+    end)
+
+    it("opens nothing that was not offered", function()
+      write("a.md")
+      tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+      for _, request in ipairs({ "b.md:bg", "b.md:tab:bg", "a.md:bg:tab", "a.md:window:bg" }) do
+        tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:" .. request)
+      end
+      assert.are.equal(4, #notes)
+      assert.are.equal(1, #vim.api.nvim_list_tabpages())
+    end)
   end)
 
   it("treats an unknown place as part of the name, so it is not offered", function()
@@ -246,6 +339,24 @@ describe("Open… of the bars", function()
     tab_bar.handle(ROOM, tab_bar.PREFIX .. "act:normal")
     assert.are.equal("n", vim.api.nvim_get_mode().mode)
     assert.is_true(same_file(vim.api.nvim_buf_get_name(0), path))
+  end)
+
+  it("the button of the busy message carries out the same kind of pick, in the background too", function()
+    local path = write("a.md")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "files")
+    local before = vim.api.nvim_get_current_buf()
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "x" })
+    vim.cmd("normal! v")
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:a.md:tab:bg")
+    assert.are.equal(1, #vim.api.nvim_list_tabpages())
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "act:normal")
+    assert.are.equal("n", vim.api.nvim_get_mode().mode)
+    assert.are.equal(2, #vim.api.nvim_list_tabpages())
+    assert.are.equal(before, vim.api.nvim_get_current_buf())
+    local other = vim.api.nvim_list_tabpages()[2]
+    assert.is_true(
+      same_file(vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(vim.api.nvim_tabpage_get_win(other))), path)
+    )
   end)
 
   it("needs the buffer or the group bar", function()

@@ -462,8 +462,15 @@ browser.group_bar ~
   Neovim's working directory (hidden ones and `node_modules` left out, at
   most 2000) in a dialog with a search field; a pick opens the file in the
   current window. The buttons at the right of a row open it in a new tab,
-  a split or only as a buffer (|:badd|). With Shift, Ctrl or Cmd held
-  (click, or Enter in the search field) the dialog stays open. Only a file
+  a split or the current window. For all of them, and for Enter in the
+  search field (the first match):
+    Click          Neovim and the preview switch to the file, the dialog
+                   closes.
+    Shift+click    The file opens in the background: Neovim and the preview
+                   stay where they are (the path and "Buffer" only list it,
+                   |:badd|). The dialog stays open.
+    Ctrl+click     As a click (Cmd on a Mac), but the dialog stays open.
+  Only a file
   Neovim listed, and that still lies under the working directory once
   symlinks are resolved, is opened.
 

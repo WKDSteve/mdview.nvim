@@ -676,13 +676,23 @@ first, Enter opens the first match. A pick opens the file in Neovim's current
 window (`:edit`), so it becomes a buffer like any other and the preview
 follows it.
 
-At the right end of every row are buttons for the other places: **Tab** (a new
+At the right end of every row are buttons for the places: **Tab** (a new
 tab, `:tabedit`), **Split** (`:split` of the current window) and **Buffer**
-(`:badd`: the file is listed in the bars, nothing switches). Hold **Shift**,
-**Ctrl** or **Cmd** while clicking a row or one of its buttons, or press
-Shift/Ctrl/Cmd+Enter in the search field, and the file is opened but the dialog stays, so several files can be
-opened in a row; the rows already opened are marked and the status line says
-what happened.
+(the current window, like a click on the path). The path and the three buttons
+follow the same rules:
+
+| Mouse | In the search field | The file | Neovim and the preview | The dialog |
+|---|---|---|---|---|
+| Click | Enter | opens in that place | switch to it at once | closes |
+| Shift+click | Shift+Enter | opens in that place in the background | stay on the document they show | stays open |
+| Ctrl+click, Cmd+click | Ctrl+Enter, Cmd+Enter | opens in that place | switch to it at once | stays open |
+
+In the background a tab or split is really made, only nothing goes there; a
+path or **Buffer** has no place of its own then, so the file is just listed in
+the bars (`:badd`). While the dialog stays open, the rows already opened are
+marked and the status line says what happened. The preview shows what
+`mdview` previews: a file it does not (a `.lua` file without `any_file`)
+opens in Neovim and the preview stays where it is.
 
 The **Folder** field at the top of the dialog lists another folder: type a
 path and press Enter (or *Show*). `~` and `$VARS` are expanded; a relative
