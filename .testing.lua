@@ -112,11 +112,20 @@ return {
       -- `testing ci land`: a check branch ci/** runs the hosted legs, main moves to a commit only once it is green there,
       -- in this workflow and in native.yml (`name: native`)
       land = { also = { "native" } },
+      -- one more ubuntu leg that runs only the suite, on the oldest Neovim the README names
+      min_nvim = { version = "0.11.0", why = "the README and docs/installation.md promise Neovim 0.11+" },
       go = { version_file = "native/server/go.mod", used_by = "the relay build" },
       -- The browser sheets and their screenshots, on the ubuntu leg: Node, Chromium and the client bundle.
       node = { version = "22", used_by = "the client build and the browser sheets" },
       playwright = { version = "1.64.1", used_by = "the browser sheets" },
-      setup = { { run = { "bash", "scripts/ci-client.sh" }, why = "builds the client bundle the browser sheets load" } },
+      setup = {
+        { run = { "bash", "scripts/ci-client.sh" }, why = "builds the client bundle the browser sheets load" },
+        {
+          run = { "node", "scripts/build-go.mjs" },
+          why = "the leg on the minimum Neovim runs only the suite: without the relay its feature sheets are a skip",
+          legs = "hosted",
+        },
+      },
       -- The neighbor plugins some sheets drive, each at the commit its own CI passed.
       checkouts = {
         { repo = "WKDSteve/spotlight.nvim", ref = "ci-verified", why = "the spotlight-mirror sheets" },

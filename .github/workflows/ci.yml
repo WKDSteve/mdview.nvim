@@ -73,7 +73,9 @@ jobs:
       matrix:
         # Every event gets hosted runners: the whole profile on ubuntu, and on windows and macOS the steps that depend
         # on the platform (stylua, luacheck and the client build and the browser sheets do not).
-        include: ${{ fromJSON('[{"name":"ubuntu","runs-on":"ubuntu-latest","hosted":true,"steps":""},{"name":"windows","runs-on":"windows-latest","hosted":true,"steps":"--step=relay,suite,conformance"},{"name":"macos","runs-on":"macos-latest","hosted":true,"steps":"--step=relay,suite,conformance"}]') }}
+        # ubuntu-min: the suite on the promised minimum, nvim: v0.11.0 (the README and docs/installation.md promise
+        # Neovim 0.11+). It runs only the suite: the tools come from the full leg.
+        include: ${{ fromJSON('[{"name":"ubuntu","runs-on":"ubuntu-latest","hosted":true,"steps":""},{"name":"windows","runs-on":"windows-latest","hosted":true,"steps":"--step=relay,suite,conformance"},{"name":"macos","runs-on":"macos-latest","hosted":true,"steps":"--step=relay,suite,conformance"},{"name":"ubuntu-min","runs-on":"ubuntu-latest","hosted":true,"steps":"--step=suite","nvim":"0.11.0"}]') }}
     defaults:
       run:
         # One shell on every runner: `bash` is the WSL launcher on the self-hosted machine, pwsh is everywhere.
@@ -141,7 +143,7 @@ jobs:
         if: matrix.hosted
         with:
           neovim: true
-          version: v0.12.2
+          version: v${{ matrix.nvim || '0.12.2' }}
       # The shim was for the action only: specs that find an `unzip` call it with options it does not know (-Z1, -o -d)
       # and fail where they would take tar otherwise.
       - if: matrix.hosted && runner.os == 'Windows'
@@ -190,6 +192,12 @@ jobs:
         shell: bash
         run: |
           bash scripts/ci-client.sh
+      # the leg on the minimum Neovim runs only the suite: without the relay its feature sheets are a skip
+      - name: Setup 2 (ci.workflow.setup)
+        if: matrix.hosted
+        shell: bash
+        run: |
+          node scripts/build-go.mjs
       # macOS: the runner's TMPDIR lies under /var/folders/.../T/, and a Unix socket below the sandbox of a child editor
       # (an RPC server, a pipe of fzf) then exceeds sun_path (104 bytes, ENOTSOCK). /tmp keeps those paths short. An
       # `env.TMPDIR` of ci.workflow still wins: it is the environment of the pipeline step itself.
@@ -202,8 +210,8 @@ jobs:
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}/testing-cache
-          key: testing-${{ runner.os }}-nvim0.12.2-${{ github.sha }}
-          restore-keys: testing-${{ runner.os }}-nvim0.12.2-
+          key: testing-${{ runner.os }}-nvim${{ matrix.nvim || '0.12.2' }}-${{ github.sha }}
+          restore-keys: testing-${{ runner.os }}-nvim${{ matrix.nvim || '0.12.2' }}-
       - name: scripts/test.sh ci ${{ matrix.steps }}
         env:
           TESTING_CACHE_HOME: ${{ runner.temp }}/testing-cache
@@ -221,7 +229,7 @@ jobs:
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           path: ${{ runner.temp }}/testing-cache
-          key: testing-${{ runner.os }}-nvim0.12.2-${{ github.sha }}
+          key: testing-${{ runner.os }}-nvim${{ matrix.nvim || '0.12.2' }}-${{ github.sha }}
       # The report names every step and, for a red one, its findings or last output lines; the suite IR (everything
       # after `--` goes to the suite step) names the failing case and its assertions.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
