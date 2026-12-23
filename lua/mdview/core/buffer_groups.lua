@@ -137,7 +137,13 @@ local function clean(value)
     return nil
   end
   label = (label ~= nil and label ~= "") and label or key
-  return { key = key, label = label:sub(1, M.MAX_TEXT) }
+  -- Invalid UTF-8 would fail the whole message to the relay, not just this
+  -- label (vim.json.encode lets it through, vim.fn.json_encode does not).
+  if not (pcall(vim.fn.json_encode, label) and pcall(vim.fn.json_encode, key)) then
+    return nil
+  end
+  -- By characters: a cut inside one would make it invalid.
+  return { key = key, label = vim.fn.strcharpart(label, 0, M.MAX_TEXT) }
 end
 
 --- Ask `fn`; an error or an answer of the wrong shape is no group, with one
@@ -158,7 +164,12 @@ local function ask(id, what, fn, path)
   end
   local group = clean(value)
   if not group then
-    warn_once(id, ("[mdview] %s returned something other than { key = string, label = string }; ignored"):format(what))
+    warn_once(
+      id,
+      ("[mdview] %s returned something other than { key = string, label = string } in valid UTF-8; ignored"):format(
+        what
+      )
+    )
   end
   return group
 end

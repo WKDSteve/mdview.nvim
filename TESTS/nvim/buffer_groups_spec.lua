@@ -159,6 +159,30 @@ describe("buffer groups", function()
     assert.equals(1, #warnings)
   end)
 
+  it("cuts a long label by characters, never inside one", function()
+    local label = ("a"):rep(119) .. "ü" .. "tail"
+    groups.register("spec", function(path)
+      return { key = path:match("/(%a+)/[^/]+$") or "x", label = label }
+    end)
+    local a = buf_for("one/a.md")
+    buf_for("two/b.md")
+    local got = entries()[a].group.label
+    assert.equals(120, vim.fn.strchars(got))
+    assert.is_true(vim.endswith(got, "ü"))
+    assert.is_true(pcall(vim.fn.json_encode, got))
+  end)
+
+  it("a label or key that is not valid UTF-8 is no group, with one warning", function()
+    groups.register("spec", function(path)
+      return { key = path:match("/(%a+)/[^/]+$") or "x", label = "bad\255" }
+    end)
+    local a = buf_for("one/a.md")
+    buf_for("two/b.md")
+    assert.is_nil(entries()[a].group)
+    entries()
+    assert.equals(1, #warnings)
+  end)
+
   it("a provider taken back no longer groups", function()
     groups.register("spec", by_folder)
     local a = buf_for("one/a.md")
