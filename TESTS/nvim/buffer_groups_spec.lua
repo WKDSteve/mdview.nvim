@@ -114,6 +114,13 @@ describe("buffer groups", function()
     assert.equals(color_b, third[b].group.color)
     assert.is_not.equals(color_a, third[c].group.color)
     assert.is_not.equals(color_b, third[c].group.color)
+    -- the first group goes altogether and a new one comes: the second keeps its color
+    vim.api.nvim_buf_delete(a2, { force = true })
+    local d = buf_for("four/y.md")
+    local last = entries()
+    assert.equals(color_b, last[b].group.color)
+    assert.is_not.equals(last[b].group.color, last[d].group.color)
+    assert.is_not.equals(last[c].group.color, last[d].group.color)
   end)
 
   it("hands out eight different colors, and repeats them from the ninth group on", function()
