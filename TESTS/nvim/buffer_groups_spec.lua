@@ -224,6 +224,7 @@ describe("buffer groups", function()
     local one, two = root .. "/p1", root .. "/p2"
     vim.fn.mkdir(one .. "/.git", "p")
     vim.fn.mkdir(two .. "/.git", "p")
+    vim.fn.mkdir(one .. "/sub", "p")
     bcfg.defaults.buffer_colors = "project"
     local a = buf_for("p1/sub/a.md")
     local a2 = buf_for("p1/b.md")

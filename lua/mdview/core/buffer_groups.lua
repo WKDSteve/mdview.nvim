@@ -214,7 +214,8 @@ local function by_project(path)
     return nil
   end
   local tail = vim.fs.basename(root)
-  return { key = norm(root), label = tail ~= "" and tail or root }
+  -- The real path as the key: a symlinked tmp or home folder (macOS /var) names one repository one way.
+  return { key = norm(vim.uv.fs_realpath(root) or root), label = tail ~= "" and tail or root }
 end
 
 ---@param path string
