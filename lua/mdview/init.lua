@@ -109,7 +109,7 @@ function M.open(opts)
   if not state.is_attached() or not state.get_server() then
     if opts.render ~= nil and buf == vim.api.nvim_get_current_buf() then
       -- The start path previews the current buffer, which is this view.
-      require("mdview.bindings.usrcmds.start").run({})
+      require("mdview.bindings.usrcmds.start").run({}, { sync = true })
       return state.is_attached()
     end
     notify("[mdview] no mdview session running — start one first with :MDView start", vim.log.levels.WARN)

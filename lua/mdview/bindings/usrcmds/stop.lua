@@ -27,6 +27,9 @@ end
 ---@param close_browser_override boolean?  # when provided, explicitly control whether to close the browser handle; if nil, use browser_cfg.defaults.browser_autoclose
 ---@return nil
 function M.stop(close_browser_override)
+  -- A start that still waits for its relay's first launch does not go on.
+  require("mdview.adapter.prewarm").cancel()
+
   -- teardown() guards itself on its own augroup id, so it is safe to call
   -- unconditionally -- and it must be: an attach() that threw half-way never
   -- reached set_attached(true), yet has registered part of its autocmds.

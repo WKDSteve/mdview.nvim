@@ -138,9 +138,19 @@ end
 --- `ctx.rest` — deliberately left as a free-form tail rather than a fixed
 --- positional schema, since `cwd=` may appear before or after the file arg.)
 ---@param fargs string[]
+---@param opts { sync: boolean }|nil `sync`: the caller needs the session when this returns (no warm-up)
 ---@return nil
-function M.run(fargs)
+function M.run(fargs, opts)
   notify("[mdview] start invoked", vim.log.levels.DEBUG)
+
+  local prewarm = require("mdview.adapter.prewarm")
+  if prewarm.pending() then
+    if not (opts and opts.sync) then
+      notify("[mdview] already starting the preview server", vim.log.levels.INFO)
+      return
+    end
+    prewarm.cancel()
+  end
 
   local file_arg, cwd_arg, port_arg, parse_err = parse_start_args(fargs)
   if parse_err then
@@ -251,41 +261,65 @@ function M.run(fargs)
     end
   end
 
-  if not proc then
-    -- Ensure server proc spawned (cwd_arg, if given, overrides mdview.config.defaults.server_cwd for this spawn)
-    proc, proc_err = state.ensure_proc_started(cwd_arg)
+  -- What follows spawns the relay (when `proc` is still nil) and wires the session to it.
+  local function finish_start()
     if not proc then
-      notify("[mdview] failed to start server process" .. (proc_err and (": " .. proc_err) or ""), vim.log.levels.ERROR)
+      -- Ensure server proc spawned (cwd_arg, if given, overrides mdview.config.defaults.server_cwd for this spawn)
+      proc, proc_err = state.ensure_proc_started(cwd_arg)
+      if not proc then
+        notify(
+          "[mdview] failed to start server process" .. (proc_err and (": " .. proc_err) or ""),
+          vim.log.levels.ERROR
+        )
+        return
+      end
+      if shared.enabled() then
+        shared.mark_spawned()
+      end
+    end
+    -- Wire session + autocmds BEFORE marking the server as "running":
+    -- if autocmds.attach() errors, we don't want state.get_server() left
+    -- truthy (which would make every later :MDView start say "already
+    -- running" against a never-fully-started session).
+    local wired, wire_err = pcall(function()
+      session.init()
+      autocmds.attach()
+    end)
+    if not wired then
+      abort_start(proc)
+      restore_port()
+      error(wire_err, 0)
+    end
+    state.set_server(proc)
+    state.set_attached(true)
+
+    -- perform chosen initial push strategy (non-blocking)
+    initial_push_async(push_strategy, try_push_opts, wait_timeout, browser_opts, initial_target)
+
+    -- The spawn has read server_port by now, so the override has done its job.
+    restore_port()
+
+    notify(port_arg and ("[mdview] started on port %d"):format(port_arg) or "[mdview] started", vim.log.levels.INFO)
+    log.debug("usercmds.start: MDView start completed wiring", nil, "usercmds.start", true)
+  end
+
+  -- A relay of our own is about to be spawned: its first launch can hold the editor for seconds (see
+  -- mdview.adapter.prewarm), so it happens off the editor thread first and the start goes on after it.
+  if proc or (opts and opts.sync) or not prewarm.wanted() or state.proc_is_running() then
+    finish_start()
+    return
+  end
+  notify("[mdview] starting the preview server ...", vim.log.levels.INFO)
+  -- resolve_binary() downloads a missing relay (synchronously, as the spawn path always did); a failure is left to
+  -- that path to report.
+  local binary = require("mdview.adapter.server_args").resolve_binary()
+  prewarm.run(binary, function(go)
+    if not go then
+      restore_port()
       return
     end
-    if shared.enabled() then
-      shared.mark_spawned()
-    end
-  end
-  -- Wire session + autocmds BEFORE marking the server as "running":
-  -- if autocmds.attach() errors, we don't want state.get_server() left
-  -- truthy (which would make every later :MDView start say "already
-  -- running" against a never-fully-started session).
-  local wired, wire_err = pcall(function()
-    session.init()
-    autocmds.attach()
+    finish_start()
   end)
-  if not wired then
-    abort_start(proc)
-    restore_port()
-    error(wire_err, 0)
-  end
-  state.set_server(proc)
-  state.set_attached(true)
-
-  -- perform chosen initial push strategy (non-blocking)
-  initial_push_async(push_strategy, try_push_opts, wait_timeout, browser_opts, initial_target)
-
-  -- The spawn has read server_port by now, so the override has done its job.
-  restore_port()
-
-  notify(port_arg and ("[mdview] started on port %d"):format(port_arg) or "[mdview] started", vim.log.levels.INFO)
-  log.debug("usercmds.start: MDView start completed wiring", nil, "usercmds.start", true)
 end
 
 -- Exposed for tests: pure token-parsing logic, otherwise unreachable except

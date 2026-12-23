@@ -193,6 +193,9 @@ end
 --- same precedence as resolve_binary.
 ---@internal
 ---@return string|nil path, string|nil err, mdview.AssetSource|nil source
+-- For the warm-up before a start (mdview.adapter.prewarm): the binary the spawn is going to use.
+M.resolve_binary = resolve_binary
+
 local function resolve_web_root()
   local path, source = dev_web_root()
   if path then
