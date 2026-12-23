@@ -37,6 +37,37 @@ export interface TabEntry {
   current: boolean;
 }
 
+/** The colors the stylesheet has for groups (`[data-group-color='1'..'8']`). */
+export const GROUP_COLORS = 8;
+export const MAX_GROUP_LABEL = 120;
+
+/** The group a buffer belongs to: open files that belong together share a color. */
+export interface BufGroup {
+  /** What the group is called: in the title and the accessible name, so color is never the only sign. */
+  label: string;
+  /** 1..GROUP_COLORS; the stylesheet turns it into a color. */
+  color: number;
+}
+
+/**
+ * The `group` of a buffer or open file, or undefined when it is missing or
+ * broken (an older Neovim side never sends it). Only a number and a text
+ * pass: both are set as text or as a data attribute, never as markup or CSS.
+ */
+export function parseBufGroup(raw: unknown): BufGroup | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const { label, color } = raw as Record<string, unknown>;
+  if (typeof label !== 'string' || label === '') return undefined;
+  if (typeof color !== 'number' || !Number.isInteger(color)) return undefined;
+  if (color < 1 || color > GROUP_COLORS) return undefined;
+  return { label: label.slice(0, MAX_GROUP_LABEL), color };
+}
+
+/** The sentence a group adds to a title or an accessible name. */
+export function groupText(group: BufGroup): string {
+  return `group: ${group.label}`;
+}
+
 export interface BufEntry {
   /** Neovim's buffer number: what a click sends back. */
   id: number;
@@ -49,6 +80,8 @@ export interface BufEntry {
   stale?: boolean;
   /** In front: of the current window (buffer bar), of the tab's window (group bar). */
   current: boolean;
+  /** Which group it belongs to; only with two groups or more open. */
+  group?: BufGroup;
 }
 
 export interface GroupEntry {
@@ -115,8 +148,9 @@ function parseBufList(raw: unknown[]): BufEntry[] {
   for (const item of raw) {
     if (out.length >= MAX_BUFS) break;
     if (typeof item !== 'object' || item === null) continue;
-    const { id, name, md, modified, stale, current } = item as Record<string, unknown>;
+    const { id, name, md, modified, stale, current, group } = item as Record<string, unknown>;
     if (!isPositiveInt(id) || typeof name !== 'string') continue;
+    const parsed = parseBufGroup(group);
     out.push({
       id,
       name: name.slice(0, MAX_TAB_NAME),
@@ -124,6 +158,7 @@ function parseBufList(raw: unknown[]): BufEntry[] {
       modified: modified === true,
       ...(stale === true ? { stale: true } : {}),
       current: current === true,
+      ...(parsed ? { group: parsed } : {}),
     });
   }
   return out;
@@ -218,7 +253,14 @@ function entryButton(
   doc: Document,
   href: string,
   name: string,
-  opts: { md: boolean; current: boolean; nr?: number; modified?: boolean; stale?: boolean },
+  opts: {
+    md: boolean;
+    current: boolean;
+    nr?: number;
+    modified?: boolean;
+    stale?: boolean;
+    group?: BufGroup;
+  },
 ): HTMLButtonElement {
   const button = doc.createElement('button');
   button.type = 'button';
@@ -227,7 +269,9 @@ function entryButton(
   if (opts.modified) title += ' (modified)';
   if (opts.stale) title += ' (changed on disk, not reloaded because of unsaved changes)';
   if (!opts.md) title += ' (not shown in the preview)';
+  if (opts.group) title += ` (${groupText(opts.group)})`;
   button.title = title;
+  if (opts.group) button.dataset.groupColor = String(opts.group.color);
   if (!opts.md) button.classList.add('mdview-tab-other');
   if (opts.current) button.setAttribute('aria-current', 'true');
   if (opts.nr !== undefined) {
@@ -240,6 +284,13 @@ function entryButton(
   label.className = 'mdview-tab-name';
   label.textContent = name;
   button.append(label);
+  if (opts.group) {
+    // The group's name for a screen reader (the title is only a description).
+    const group = doc.createElement('span');
+    group.className = 'mdview-sr-only';
+    group.textContent = `, ${groupText(opts.group)}`;
+    button.append(group);
+  }
   if (opts.modified) {
     // A dot, as editors mark unsaved changes: a "+" read as a button.
     const dot = doc.createElement('span');
@@ -521,6 +572,7 @@ export function applyGroups(
         modified: buf.modified,
         stale: buf.stale,
         current: group.current && buf.current,
+        group: buf.group,
       });
       button.dataset.buf = String(buf.id);
       if (!group.current && buf.current) button.classList.add('mdview-tab-front');

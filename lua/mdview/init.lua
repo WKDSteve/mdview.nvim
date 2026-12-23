@@ -233,6 +233,33 @@ function M.refresh(bufnr)
   return require("mdview.core.generated").refresh(bufnr or 0)
 end
 
+--- Tell the bars of the preview which open files belong together: the buffers
+--- of one group get the same color strip, and the group's label in their
+--- title. `fn(path)` returns `{ key = string, label = string }` or nil;
+--- the same key is the same group. A function that raises, or answers
+--- something else, leaves the buffer without a group (one warning). Needs a
+--- release with the feature (`install.version`, docs/installation.md).
+---@param name string # a plugin's own name; the same name again replaces it
+---@param fn mdview.BufferGroupFn
+---@return boolean ok
+function M.register_buffer_group(name, fn)
+  return require("mdview.core.buffer_groups").register(name, fn)
+end
+
+--- Take a provider back.
+---@param name string
+---@return boolean removed
+function M.unregister_buffer_group(name)
+  return require("mdview.core.buffer_groups").unregister(name)
+end
+
+--- A provider's answers changed: ask again (the bars are sent anew).
+---@return nil
+function M.refresh_buffer_groups()
+  require("mdview.core.buffer_groups").invalidate()
+  require("mdview.core.tab_bar").schedule()
+end
+
 -- ADD: testfunctions
 -- Expose internals for REPL/testing
 M._session = session

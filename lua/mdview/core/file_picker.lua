@@ -223,7 +223,12 @@ local function open_files(list)
           if #out >= M.MAX_OPEN then
             return out
           end
-          out[#out + 1] = { path = path, id = buf, modified = vim.bo[buf].modified == true }
+          out[#out + 1] = {
+            path = path,
+            id = buf,
+            modified = vim.bo[buf].modified == true,
+            group = require("mdview.core.buffer_groups").entry(buf),
+          }
         end
       end
     end

@@ -60,6 +60,7 @@
 ---@field auto_reload boolean reload the loaded file buffers (hidden ones and other tabs too) when their files change on disk behind Neovim's back (Claude, a formatter, git) and push them to every preview that shows them (default true); a buffer with unsaved changes is never touched, the bars mark it instead
 ---@field auto_reload_ms integer how often all of them are checked as a safety net, in ms (default 5000, at least 200); the changes themselves are seen at once by directory watchers
 ---@field case_dir string|nil a folder the case icon of the group bar opens the file explorer in (e.g. "~/Cases"; `~` and $VARS are expanded); nil (default) leaves the icon out
+---@field buffer_colors false|"off"|"project"|string[]|fun(path: string): { key: string, label: string }|nil open files that belong together get the same color strip in the buffer and group bars and the file dialog, with the group's name in the title. false (default): only a provider (`require("mdview").register_buffer_group`) groups; "project": one group per repository (nearest folder with .git); a list of folders: each direct subfolder of one is a group; a function of a path: `{ key, label }` or nil. "off": no colors at all, providers included. A provider wins over this where it names a group. Nothing is shown with fewer than two groups open. Needs a release from v0.4.21
 ---@field click_sets_cursor boolean a click on the text of the preview puts the Neovim cursor there (default false); switch at runtime with `:MDView clickcursor`, passed to the client as ?clickcursor=1 and pushed live
 ---@field preserve_blank_lines boolean show every blank line between blocks as extra vertical space instead of CommonMark's default (any run of blank lines collapses to one paragraph gap); off by default, toggle at runtime with `:MDView blanklines`, passed to the client as ?blanklines=1 and pushed live
 
@@ -338,6 +339,8 @@ return {
     -- The folder the case icon of the group bar opens the file explorer in
     -- (e.g. "~/Cases"); nil leaves the icon out. No default: it is yours.
     case_dir = nil,
+    -- Off by default: only a provider (register_buffer_group) colors files. See docs/configuration.md.
+    buffer_colors = false,
     -- Off by default, and switched on for as long as you are showing the
     -- document to someone (`:MDView selection`). While editing, every v/V drag
     -- reaching the browser is noise -- the audience would watch you select

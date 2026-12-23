@@ -72,6 +72,7 @@ setup.
 | a click in the file dialog shows the file, Shift+click opens it in the background, Ctrl+click keeps the dialog | v0.4.20 | nothing: Shift+click does what Ctrl+click does, the file is shown |
 | closing an open file from the file dialog (×) | v0.4.20 | nothing: the dialog has no × |
 | the buttons for Neovim's cwd and the folder of the document in the file dialog | v0.4.20 | nothing: the dialog has no such buttons |
+| a color strip for open files that belong together (browser.buffer_colors, register_buffer_group) | v0.4.21 | a warning with `browser.buffer_colors` set; the bars and the dialog look as before |
 | a control sent while a tab opens reaches it once (the relay says which tabs got it) | v0.4.16 | nothing: what was sent while the tab opened is sent again; now and then a toggle sent then (`:MDView source toggle`) is undone |
 | a Neovim colorscheme as preview theme | v0.4.9 | a warning with `browser.theme = "nvim…"`; the GitHub style |
 | :MDView overlay magnifier (focus zoom) | v0.4.9 | a warning; nothing is enlarged |

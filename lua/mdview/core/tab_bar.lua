@@ -91,6 +91,7 @@ M.BARS = { tabs = "tab_bar", buffers = "buffer_bar", groups = "group_bar" }
 ---@field modified boolean has unsaved changes
 ---@field stale boolean|nil unsaved changes and the file changed on disk
 ---@field current boolean the buffer in front: of the current window (buffer bar), of the tab's current window (group bar)
+---@field group mdview.BufferGroupInfo|nil the group it belongs to (core/buffer_groups); only with two groups or more open
 
 ---@class mdview.GroupEntry
 ---@field id integer tabpage handle
@@ -142,6 +143,7 @@ local function buf_entry(buf, current)
     modified = vim.bo[buf].modified == true,
     stale = require("mdview.bindings.autocmds.auto_reload").is_stale(buf) or nil,
     current = current,
+    group = require("mdview.core.buffer_groups").entry(buf),
   }
 end
 
@@ -501,6 +503,8 @@ end
 ---@return table<string, any>
 function M.fields()
   local browser = require("mdview.config.browser").defaults
+  -- One pass over the listed buffers for the colors of both bars.
+  require("mdview.core.buffer_groups").snapshot()
   return {
     tabs = browser.tab_bar == true and M.list() or false,
     buffers = browser.buffer_bar == true and M.buffer_list() or false,

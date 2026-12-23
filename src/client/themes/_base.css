@@ -1212,6 +1212,57 @@ body.mdview-tabbar-on #mdview-root {
   inset: auto 0.5rem 0;
   border-bottom: 2px dashed rgba(147, 197, 253, 0.6);
 }
+/* Open files that belong together (browser.buffer_colors, a provider): the same
+   color strip on top of their buttons, and a bar of the same color before their
+   row in the file dialog. The bars and the dialog are dark in every theme, so one
+   palette serves them all; each color is at least 3:1 against rgb(15, 23, 42)
+   (TESTS/browser/tab_bar.e2e.mjs measures it). Color is never the only sign: the
+   title and the accessible name carry the group's label. The strip is a border,
+   so Forced Colors Mode keeps it, in the system color. */
+:root {
+  --mdview-group-1: #f87171;
+  --mdview-group-2: #fb923c;
+  --mdview-group-3: #facc15;
+  --mdview-group-4: #4ade80;
+  --mdview-group-5: #2dd4bf;
+  --mdview-group-6: #60a5fa;
+  --mdview-group-7: #a78bfa;
+  --mdview-group-8: #f472b6;
+}
+.mdview-tabbar button[data-group-color]::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  border-top: 3px solid var(--mdview-group-color);
+  border-radius: 6px 6px 0 0;
+}
+.mdview-filepicker-list li[data-group-color] {
+  border-inline-start: 4px solid var(--mdview-group-color);
+}
+[data-group-color='1'] {
+  --mdview-group-color: var(--mdview-group-1);
+}
+[data-group-color='2'] {
+  --mdview-group-color: var(--mdview-group-2);
+}
+[data-group-color='3'] {
+  --mdview-group-color: var(--mdview-group-3);
+}
+[data-group-color='4'] {
+  --mdview-group-color: var(--mdview-group-4);
+}
+[data-group-color='5'] {
+  --mdview-group-color: var(--mdview-group-5);
+}
+[data-group-color='6'] {
+  --mdview-group-color: var(--mdview-group-6);
+}
+[data-group-color='7'] {
+  --mdview-group-color: var(--mdview-group-7);
+}
+[data-group-color='8'] {
+  --mdview-group-color: var(--mdview-group-8);
+}
 /* "Open…" at the end of the buffer bar, set apart from the buffers. */
 .mdview-tabbar button.mdview-tab-open {
   margin-left: 6px;

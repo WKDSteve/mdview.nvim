@@ -191,6 +191,16 @@ M.list = {
   -- With an older bundle a picture buffer is left alone, as before (the gate is
   -- in mdview.helper.image_file): that bundle would print the marker.
   { id = "picture_buffers", label = "a picture buffer shown as the picture", since = "v0.4.18", client = true },
+  {
+    id = "buffer_colors",
+    label = "a color strip for open files that belong together (browser.buffer_colors, register_buffer_group)",
+    since = "v0.4.21",
+    client = true,
+    used = function(browser)
+      local c = browser.buffer_colors
+      return c ~= nil and c ~= false and c ~= "off"
+    end,
+  },
   -- The poller falls back to one request per queue.
   { id = "events", label = "one poll request per tick (GET /events)", since = "v0.4.7", relay = true },
 }

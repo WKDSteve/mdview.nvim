@@ -446,6 +446,26 @@ browser.buffer_bar ~
   click runs |:bdelete!|). Default: `false` — |:MDView-bufferbar| toggles
   it. Clicks as in `browser.tab_bar`.
 
+browser.buffer_colors ~
+  Open files that belong together get the same color strip on their buttons
+  in the buffer and group bars and on their row in the file dialog, with the
+  group's name in the title. `false` (default): only a provider
+  (|mdview.register_buffer_group()|) groups. `"project"`: one group per
+  repository (nearest folder with `.git`). A list of folders: each direct
+  subfolder of one is a group. A function `fn(path)` returning
+  `{ key = "...", label = "..." }` or nil. `"off"`: no colors at all,
+  providers included. A provider wins where it names a group. Eight colors,
+  handed out in the order the groups appear; nothing is shown with fewer than
+  two groups open. Needs release v0.4.21.
+
+                                                  *mdview.register_buffer_group()*
+`require("mdview").register_buffer_group(name, fn)` registers a provider
+`fn(path) -> { key = string, label = string } | nil`; the same key is one
+group. `unregister_buffer_group(name)` takes it back and
+`refresh_buffer_groups()` asks again after its answers changed. A function that
+raises an error, or answers something else, leaves the buffer without a group
+(one warning). Answers are remembered per path.
+
 browser.group_bar ~
   A bar of the Neovim tabs, each with its buffers: the ones shown in one of
   its windows, or shown there before during the session. A click on a buffer

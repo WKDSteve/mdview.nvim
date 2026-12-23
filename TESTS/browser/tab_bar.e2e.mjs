@@ -350,6 +350,103 @@ try {
     'the new-tab item is its own entry and asks for a tab',
   );
 
+  // Open files that belong together: a color strip on top of each button (browser.buffer_colors, a provider), the
+  // group's name in the title and for screen readers, and every color of the palette at least 3:1 against the bar
+  // (dark in every theme), measured here in light and in dark.
+  const gbuf = (id, name, current, group) => ({
+    id,
+    name,
+    md: true,
+    modified: false,
+    current,
+    ...(group ? { group } : {}),
+  });
+  const labels = ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta'];
+  const grouped = labels.map((label, i) =>
+    gbuf(20 + i, `${label.toLowerCase()}.md`, i === 0, { label, color: i + 1 }),
+  );
+  grouped.push(
+    gbuf(40, 'plain.md', false),
+    gbuf(41, 'alpha-2.md', false, { label: 'Alpha', color: 1 }),
+  );
+  await control({
+    tabs: false,
+    buffers: grouped,
+    groups: [{ id: 9, nr: 1, current: true, buffers: grouped }],
+  });
+  await page.waitForSelector('#mdview-bufferbar [data-group-color]', { timeout: 5000 });
+  const luminance = rgb => {
+    const [r, g, b] = rgb.map(v => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const rgbOf = css =>
+    css
+      .match(/[\d.]+/g)
+      .slice(0, 3)
+      .map(Number);
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const seen = await page.evaluate(() => {
+      const bar = document.getElementById('mdview-bufferbar');
+      const bg = getComputedStyle(bar).backgroundColor;
+      const strips = [...bar.querySelectorAll('.mdview-bufitem > button[data-group-color]')].map(
+        b => ({
+          color: b.dataset.groupColor,
+          stripe: getComputedStyle(b, '::before').borderTopColor,
+          width: getComputedStyle(b, '::before').borderTopWidth,
+          title: b.title,
+          sr: b.querySelector('.mdview-sr-only')?.textContent ?? '',
+        }),
+      );
+      const plain = bar.querySelector('button[data-buf="40"]');
+      return { bg, strips, plainStripe: getComputedStyle(plain, '::before').content };
+    });
+    const bg = rgbOf(seen.bg);
+    const low = seen.strips.filter(st => ratio(rgbOf(st.stripe), bg) < 3);
+    check(
+      seen.strips.length === 9,
+      `${scheme}: nine grouped buffers carry a strip (${seen.strips.length})`,
+    );
+    check(
+      low.length === 0,
+      `${scheme}: every strip color is at least 3:1 against the bar (lowest ${Math.min(...seen.strips.map(st => ratio(rgbOf(st.stripe), bg))).toFixed(2)})`,
+    );
+    check(
+      new Set(seen.strips.slice(0, 8).map(st => st.stripe)).size === 8,
+      `${scheme}: the eight groups have eight different colors`,
+    );
+    check(
+      seen.strips.every(st => st.width === '3px') &&
+        seen.strips.every(st => st.title.includes('(group: ')),
+      `${scheme}: a strip is 3px and the title names the group`,
+    );
+    check(
+      seen.plainStripe === 'none' || seen.plainStripe === 'normal',
+      `${scheme}: a buffer without a group has no strip`,
+    );
+    await page.screenshot({
+      path: resolve(outDir, `buffer_groups_${scheme}.png`),
+      clip: { x: 0, y: 0, width: 900, height: 140 },
+    });
+    console.log(`screenshot: ${resolve(outDir, `buffer_groups_${scheme}.png`)}`);
+  }
+  await page.emulateMedia({ colorScheme: null });
+  check(
+    (await page.getAttribute('#mdview-bufferbar button[data-buf="20"]', 'title')).includes(
+      '(group: Alpha)',
+    ) &&
+      (await page.textContent('#mdview-bufferbar button[data-buf="20"] .mdview-sr-only')) ===
+        ', group: Alpha',
+    'the group is named in the title and for a screen reader',
+  );
+
   await control({ buffers: false, groups: false });
   await page.waitForFunction(
     () =>

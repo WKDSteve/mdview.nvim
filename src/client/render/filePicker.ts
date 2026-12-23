@@ -36,7 +36,15 @@
 // it, closes it on Esc and gives the focus back to "Open…". `closedby="any"`
 // adds a click on the backdrop, with a fallback where it is missing.
 
-import { FILES_HREF, TAB_HREF_PREFIX, closeButton, closeClick } from './tabBar';
+import {
+  FILES_HREF,
+  TAB_HREF_PREFIX,
+  closeButton,
+  closeClick,
+  groupText,
+  parseBufGroup,
+  type BufGroup,
+} from './tabBar';
 
 export { FILES_HREF } from './tabBar';
 export const OPEN_HREF_PREFIX = `${TAB_HREF_PREFIX}open:`;
@@ -67,6 +75,8 @@ export interface OpenFile {
   id: number;
   /** Unsaved changes. */
   modified: boolean;
+  /** The group it belongs to, as in the bars (same color). */
+  group?: BufGroup;
 }
 
 /** The `openFiles` field: the open files of the list of `cwd`, all of them. */
@@ -126,7 +136,8 @@ function parseOpen(raw: unknown[]): OpenFile[] {
     const { path, id, modified } = item as Record<string, unknown>;
     if (typeof path !== 'string' || typeof id !== 'number') continue;
     if (!Number.isInteger(id) || id <= 0) continue;
-    out.push({ path, id, modified: modified === true });
+    const group = parseBufGroup((item as Record<string, unknown>).group);
+    out.push({ path, id, modified: modified === true, ...(group ? { group } : {}) });
   }
   return out;
 }
@@ -384,6 +395,30 @@ function markOpened(button: Element, where: OpenWhere | undefined, background: b
   dlg.querySelector<HTMLElement>('.mdview-filepicker-status')!.textContent = `${path}: ${how}`;
 }
 
+/** The color strip and the group's name on the row of an open file; none for any other. */
+function markGroup(row: HTMLElement, file: HTMLElement, group: BufGroup | undefined): void {
+  const base = file.dataset.baseTitle ?? file.title;
+  if (!group) {
+    delete row.dataset.groupColor;
+    if (file.dataset.baseTitle !== undefined) {
+      file.title = base;
+      delete file.dataset.baseTitle;
+      file.querySelector('.mdview-filepicker-group')?.remove();
+    }
+    return;
+  }
+  file.dataset.baseTitle = base;
+  row.dataset.groupColor = String(group.color);
+  file.title = `${base} (${groupText(group)})`;
+  let name = file.querySelector<HTMLElement>('.mdview-filepicker-group');
+  if (!name) {
+    name = file.ownerDocument.createElement('span');
+    name.className = 'mdview-sr-only mdview-filepicker-group';
+    file.append(name);
+  }
+  name.textContent = `, ${groupText(group)}`;
+}
+
 /** Give the rows the × of their open buffers, touching only those that changed. */
 function syncClose(dlg: HTMLDialogElement): void {
   const doc = dlg.ownerDocument;
@@ -393,6 +428,7 @@ function syncClose(dlg: HTMLDialogElement): void {
     const file = row.querySelector<HTMLButtonElement>('.mdview-filepicker-file')!;
     const before = places.querySelector('button.mdview-tab-close');
     const entry = open.get(file.dataset.path!);
+    markGroup(row, file, entry?.group);
     if (!entry) {
       if (!before) continue;
       // Keyboard users stay in the row.

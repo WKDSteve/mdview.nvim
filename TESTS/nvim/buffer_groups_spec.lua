@@ -1,0 +1,255 @@
+---@module 'tests.nvim.buffer_groups_spec'
+-- Open files that belong together (core/buffer_groups): who says which group a
+-- file is in, how the colors are handed out, and what the bars send.
+
+---@diagnostic disable: undefined-global, duplicate-set-field
+
+local groups = require("mdview.core.buffer_groups")
+local tab_bar = require("mdview.core.tab_bar")
+local bcfg = require("mdview.config.browser")
+local state = require("mdview.core.state")
+
+describe("buffer groups", function()
+  local saved, bufs_before, warnings
+
+  before_each(function()
+    saved = {
+      notify = vim.notify,
+      get_server = state.get_server,
+      buffer_colors = bcfg.defaults.buffer_colors,
+      buffer_bar = bcfg.defaults.buffer_bar,
+      group_bar = bcfg.defaults.group_bar,
+    }
+    warnings = {}
+    vim.notify = function(msg)
+      warnings[#warnings + 1] = msg
+    end
+    state.get_server = function()
+      return {}
+    end
+    bcfg.defaults.buffer_colors = false
+    bcfg.defaults.buffer_bar, bcfg.defaults.group_bar = true, true
+    groups._reset()
+    tab_bar._reset()
+    bufs_before = {}
+    for _, b in ipairs(vim.api.nvim_list_bufs()) do
+      bufs_before[b] = true
+    end
+  end)
+
+  after_each(function()
+    vim.notify, state.get_server = saved.notify, saved.get_server
+    bcfg.defaults.buffer_colors = saved.buffer_colors
+    bcfg.defaults.buffer_bar, bcfg.defaults.group_bar = saved.buffer_bar, saved.group_bar
+    groups._reset()
+    for _, b in ipairs(vim.api.nvim_list_bufs()) do
+      if not bufs_before[b] then
+        vim.api.nvim_buf_delete(b, { force = true })
+      end
+    end
+  end)
+
+  local root = vim.fs.normalize(vim.fn.tempname())
+
+  --- A listed buffer for the file `rel` under the spec's folder.
+  local function buf_for(rel)
+    local buf = vim.api.nvim_create_buf(true, false)
+    vim.api.nvim_buf_set_name(buf, root .. "/" .. rel)
+    return buf
+  end
+
+  --- Entries of the buffer bar by buffer number.
+  local function entries()
+    local out = {}
+    for _, e in ipairs(tab_bar.fields().buffers) do
+      out[e.id] = e
+    end
+    return out
+  end
+
+  --- The group of a file is its first folder.
+  local function by_folder(path)
+    local dir = path:match("^" .. vim.pesc(root) .. "/([^/]+)/")
+    return dir and { key = dir, label = "Group " .. dir } or nil
+  end
+
+  it("sends nothing new without a provider or a setting", function()
+    local a, b = buf_for("one/a.md"), buf_for("two/b.md")
+    local e = entries()
+    assert.is_nil(e[a].group)
+    assert.is_nil(e[b].group)
+    assert.is_false(vim.tbl_contains(vim.tbl_keys(e[a]), "group"))
+  end)
+
+  it("gives the buffers of two groups different colors and the label", function()
+    groups.register("spec", by_folder)
+    local a1, a2, b = buf_for("one/a.md"), buf_for("one/c.md"), buf_for("two/b.md")
+    local e = entries()
+    assert.equals("Group one", e[a1].group.label)
+    assert.equals(e[a1].group.color, e[a2].group.color)
+    assert.is_not.equals(e[a1].group.color, e[b].group.color)
+  end)
+
+  it("sends no group while only one is open", function()
+    groups.register("spec", by_folder)
+    local a1 = buf_for("one/a.md")
+    buf_for("one/c.md")
+    assert.is_nil(entries()[a1].group)
+  end)
+
+  it("keeps the color of a group while one of its buffers is listed, also when another group goes", function()
+    groups.register("spec", by_folder)
+    local a1, a2 = buf_for("one/a.md"), buf_for("one/c.md")
+    local b = buf_for("two/b.md")
+    local before = entries()
+    local color_a, color_b = before[a1].group.color, before[b].group.color
+    vim.api.nvim_buf_delete(a1, { force = true })
+    local after = entries()
+    assert.equals(color_a, after[a2].group.color)
+    assert.equals(color_b, after[b].group.color)
+    -- a third group comes: neither of the two changes
+    local c = buf_for("three/x.md")
+    local third = entries()
+    assert.equals(color_a, third[a2].group.color)
+    assert.equals(color_b, third[b].group.color)
+    assert.is_not.equals(color_a, third[c].group.color)
+    assert.is_not.equals(color_b, third[c].group.color)
+  end)
+
+  it("hands out eight different colors, and repeats them from the ninth group on", function()
+    groups.register("spec", by_folder)
+    local seen, ids = {}, {}
+    for i = 1, 9 do
+      ids[i] = buf_for(("g%d/f.md"):format(i))
+    end
+    local e = entries()
+    for i = 1, 8 do
+      assert.is_nil(seen[e[ids[i]].group.color])
+      seen[e[ids[i]].group.color] = true
+    end
+    assert.is_true(seen[e[ids[9]].group.color])
+  end)
+
+  it("a provider that raises leaves the buffers without a group, warns once, and the bar stands", function()
+    groups.register("broken", function()
+      error("boom")
+    end)
+    local a = buf_for("one/a.md")
+    buf_for("two/b.md")
+    assert.is_nil(entries()[a].group)
+    entries()
+    assert.equals(1, #warnings)
+    assert.truthy(warnings[1]:find("broken", 1, true))
+  end)
+
+  it("a provider that answers something else is ignored, with one warning", function()
+    groups.register("odd", function()
+      return { key = 5 }
+    end)
+    local a = buf_for("one/a.md")
+    buf_for("two/b.md")
+    assert.is_nil(entries()[a].group)
+    assert.equals(1, #warnings)
+  end)
+
+  it("a provider taken back no longer groups", function()
+    groups.register("spec", by_folder)
+    local a = buf_for("one/a.md")
+    buf_for("two/b.md")
+    assert.is_table(entries()[a].group)
+    assert.is_true(groups.unregister("spec"))
+    assert.is_nil(entries()[a].group)
+  end)
+
+  it("remembers the group of a path, and asks again for a renamed buffer", function()
+    local calls = 0
+    groups.register("spec", function(path)
+      calls = calls + 1
+      return by_folder(path)
+    end)
+    local a = buf_for("one/a.md")
+    buf_for("two/b.md")
+    buf_for("three/c.md")
+    entries()
+    local n = calls
+    entries()
+    entries()
+    assert.equals(n, calls)
+    vim.api.nvim_buf_set_name(a, root .. "/two/renamed.md")
+    local e = entries()
+    assert.is_true(calls > n)
+    assert.equals("Group two", e[a].group.label)
+  end)
+
+  it("browser.buffer_colors = 'off' switches providers off too", function()
+    groups.register("spec", by_folder)
+    local a = buf_for("one/a.md")
+    buf_for("two/b.md")
+    bcfg.defaults.buffer_colors = "off"
+    assert.is_nil(entries()[a].group)
+  end)
+
+  it("browser.buffer_colors = 'project' makes a group of each repository", function()
+    local one, two = root .. "/p1", root .. "/p2"
+    vim.fn.mkdir(one .. "/.git", "p")
+    vim.fn.mkdir(two .. "/.git", "p")
+    bcfg.defaults.buffer_colors = "project"
+    local a = buf_for("p1/sub/a.md")
+    local a2 = buf_for("p1/b.md")
+    local b = buf_for("p2/c.md")
+    local e = entries()
+    assert.equals("p1", e[a].group.label)
+    assert.equals(e[a].group.color, e[a2].group.color)
+    assert.is_not.equals(e[a].group.color, e[b].group.color)
+    vim.fn.delete(root, "rf")
+  end)
+
+  it("browser.buffer_colors as a list of folders makes a group of each direct subfolder", function()
+    bcfg.defaults.buffer_colors = { root }
+    local a = buf_for("one/deep/a.md")
+    local b = buf_for("two/b.md")
+    local loose = buf_for("loose.md")
+    local e = entries()
+    assert.equals("one", e[a].group.label)
+    assert.equals("two", e[b].group.label)
+    assert.is_nil(e[loose].group)
+  end)
+
+  it("browser.buffer_colors as a function is a provider of the setting; a provider wins over it", function()
+    bcfg.defaults.buffer_colors = function()
+      return { key = "all", label = "everything" }
+    end
+    local a, b = buf_for("one/a.md"), buf_for("two/b.md")
+    -- one group only: nothing is sent
+    assert.is_nil(entries()[a].group)
+    groups.register("spec", function(path)
+      if path:find("/two/", 1, true) then
+        return { key = "special" }
+      end
+    end)
+    local e = entries()
+    assert.equals("everything", e[a].group.label)
+    assert.equals("special", e[b].group.label)
+  end)
+
+  it("a function of the setting that raises warns once", function()
+    bcfg.defaults.buffer_colors = function()
+      error("nope")
+    end
+    local a = buf_for("one/a.md")
+    buf_for("two/b.md")
+    assert.is_nil(entries()[a].group)
+    entries()
+    assert.equals(1, #warnings)
+  end)
+
+  it("is in features.lua, needing a client from v0.4.21", function()
+    local feature = require("mdview.core.features").get("buffer_colors")
+    assert.is_table(feature)
+    assert.is_true(feature.client)
+    assert.equals("v0.4.21", feature.since)
+    assert.is_false(feature.used({ buffer_colors = false }))
+    assert.is_false(feature.used({ buffer_colors = "off" }))
+    assert.is_true(feature.used({ buffer_colors = "project" }))
+  end)
+end)

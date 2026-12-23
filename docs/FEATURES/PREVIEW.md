@@ -634,6 +634,38 @@ off by default, the group bar on (`browser.group_bar = false` leaves it out):
   that shows it, or `:buffer N` in the tab's current window); a click on the
   number switches to the tab only.
 
+### Files that belong together: one color
+
+With open files from several places (a few repositories, several folders of
+notes) the bars can show at a glance which belong together: the buttons of one
+group carry the same color strip on top, in the buffer bar, in the group bar,
+and on the row of an open file in the file dialog. The group's name is in the
+button's title and in its accessible name, so color is never the only sign.
+It is off by default; who says what belongs together is not mdview's call:
+
+- **A provider**, for a plugin that knows (it acts at once):
+  `require("mdview").register_buffer_group(name, fn)` with
+  `fn(path) -> { key = string, label = string } | nil`. The same `key` is one
+  group; `label` is its name. With several providers the first that names a
+  group wins. `unregister_buffer_group(name)` takes one back;
+  `refresh_buffer_groups()` asks again after the answers changed. A function
+  that raises an error, or answers something else, leaves the buffer without a
+  group, with one warning, and the bars carry on. Answers are remembered per
+  path (the bars are sent on every window change), so a provider may look at
+  the disk; a renamed buffer is asked again.
+- **`browser.buffer_colors`** for everyone else: `"project"` (one group per
+  repository), a list of folders (each direct subfolder is a group), or your
+  own function of the same shape as a provider. `"off"` switches providers off
+  as well. A provider wins over the setting where it names a group.
+
+Eight colors are handed out in the order the groups appear and a group keeps
+its color for as long as one of its buffers is listed, so two groups never
+share one while there are at most eight; from the ninth on they repeat. With
+fewer than two groups open nothing is colored. The color is chosen in the
+client from a number (1 to 8); group names go to the page as text only. The
+strip's colors are at least 3:1 against the bars, which are dark in every
+theme. Needs a client from release v0.4.21 (`docs/installation.md`).
+
 **Ctrl+←/→** anywhere in the preview switches to the previous / next buffer
 of the current tab's group, as a click on it would; past the last buffer comes
 the first again. Without a group bar it steps through the buffer bar. The keys
