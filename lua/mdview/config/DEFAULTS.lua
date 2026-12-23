@@ -430,7 +430,7 @@ return {
     -- save and every 25 edits). Default false.
     line_diff = false,
 
-    -- Opt in to click-to-navigate: clicking a relative link in the preview
+    -- Click-to-navigate: clicking a relative link in the preview
     -- tells Neovim (via the relay's /nav bridge, polled while a session is
     -- active) to open the linked document, which then flows back into the
     -- preview. Resolved relative to the source document; external links,
