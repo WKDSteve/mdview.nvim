@@ -119,10 +119,13 @@ you set them:
 
 ## lazy.nvim
 
+`version = "*"` loads the newest release tag; without that line lazy.nvim loads the `main` branch.
+
 *Lazy-load on markdown files or the plugin's own commands (recommended):*
 ```lua
 {
   "WKDSteve/mdview.nvim",
+  version = "*",
   dependencies = { "WKDSteve/lib.nvim" },
   ft = { "markdown" },
   cmd = { "MDView" },
@@ -138,6 +141,7 @@ without it the download happens on the first `:MDView start` of a release, which
 ```lua
 {
   "WKDSteve/mdview.nvim",
+  version = "*",
   dependencies = { "WKDSteve/lib.nvim" },
   ft = { "markdown" },
   cmd = { "MDView" },
@@ -162,6 +166,7 @@ in the sense of `vim.g.lib_binaries`: with `"manual"` it downloads, with `"never
 ```lua
 {
   "WKDSteve/mdview.nvim",
+  version = "*",
   dependencies = { "WKDSteve/lib.nvim" },
   lazy = false,
   config = function()
