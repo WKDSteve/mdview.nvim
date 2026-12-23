@@ -664,7 +664,7 @@ share one while there are at most eight; from the ninth on they repeat. With
 fewer than two groups open nothing is colored. The color is chosen in the
 client from a number (1 to 8); group names go to the page as text only. The
 strip's colors are at least 3:1 against the bars, which are dark in every
-theme. Needs a client from release v0.4.21 (`docs/installation.md`).
+theme. Needs a client from release v0.4.21 or newer (`docs/installation.md`).
 
 **Ctrl+←/→** anywhere in the preview switches to the previous / next buffer
 of the current tab's group, as a click on it would; past the last buffer comes

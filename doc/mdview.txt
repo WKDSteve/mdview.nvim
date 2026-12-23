@@ -195,7 +195,7 @@ Defaults: >lua
 
     install = {
       repo    = "WKDSteve/mdview.nvim", -- override to use a fork
-      version = "v0.4.20",                  -- pin a specific release tag
+      version = "v0.4.21",                  -- pin a specific release tag
     },
 
     standalone = {
@@ -217,7 +217,7 @@ Example override: >lua
     server_port = 43219,
     browser = { browser = "firefox", browser_autostart = false },
     start   = { push_strategy = "try_push" },
-    install = { repo = "your-fork/mdview.nvim", version = "v0.4.20" },
+    install = { repo = "your-fork/mdview.nvim", version = "v0.4.21" },
   })
 <
 
@@ -456,7 +456,7 @@ browser.buffer_colors ~
   `{ key = "...", label = "..." }` or nil. `"off"`: no colors at all,
   providers included. A provider wins where it names a group. Eight colors,
   handed out in the order the groups appear; nothing is shown with fewer than
-  two groups open. Needs release v0.4.21.
+  two groups open. Needs release v0.4.21 or newer.
 
                                                   *mdview.register_buffer_group()*
 `require("mdview").register_buffer_group(name, fn)` registers a provider
