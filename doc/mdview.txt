@@ -656,7 +656,8 @@ browser.browser_args ~
 start.push_strategy ~
   `"launcher"` waits for the relay to become healthy, then performs one
   initial full push. `"try_push"` retries the initial push with exponential
-  backoff instead of a single wait.
+  backoff instead of a single wait; the first |:MDView-start| then opens no
+  browser, the tab is yours to open with `:MDView open`.
 
 install.repo / install.version ~
   GitHub `owner/repo` and release tag the relay binary and client bundle are

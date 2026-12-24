@@ -11,6 +11,11 @@ require("mdview").setup({
 })
 ```
 
+With `push_strategy = "try_push"` as in this example, the first `:MDView start`
+opens **no browser**: it starts the server and sends the text, and the tab is
+yours to open with `:MDView open`. Leave the key out (the default is
+`"launcher"`) if `:MDView start` should open the preview.
+
 Partial nested overrides merge recursively — `{ browser = { browser = "firefox" } }` only changes that one key, the rest of `browser`'s defaults stay intact.
 
 ## Key options
