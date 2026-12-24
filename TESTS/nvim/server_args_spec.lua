@@ -246,12 +246,12 @@ describe("server_args.resolve: dev relay with the release client bundle", functi
             { binary_path = "$MDVIEW_SPEC_BASE/" .. vim.fs.basename(relay), web_root = "$MDVIEW_SPEC_BASE/client" }
           local cmd, args = server_args.resolve()
           assert.are.equal(vim.fs.normalize(relay, { expand_env = false }), (cmd:gsub("\\", "/")))
-          assert.are.equal(base .. "/client", (web_root_arg(args):gsub("\\", "/")))
+          assert.are.equal((base:gsub("\\", "/")) .. "/client", (web_root_arg(args):gsub("\\", "/")))
           -- a name without a variable, given as it is
           if not name:find("$", 1, true) then
             config.defaults.dev = { web_root = base .. "/client" }
             local path, _, source = server_args.resolve_web_root()
-            assert.are.equal(base .. "/client", path)
+            assert.are.equal((base:gsub("\\", "/")) .. "/client", (path:gsub("\\", "/")))
             assert.are.equal("dev", source)
           end
         end

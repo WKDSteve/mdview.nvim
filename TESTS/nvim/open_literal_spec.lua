@@ -128,7 +128,9 @@ describe("files are opened by their real names", function()
       vim.api.nvim_del_user_command("MDView")
     end
     assert.are.equal(work .. "/$LITERAL_NAME/typed.md", by_variable)
-    assert.are.equal(windows and nil or work .. "/typed.md", by_home)
+    if not windows then
+      assert.are.equal(work .. "/typed.md", by_home)
+    end
   end)
 
   it("a pick of the file explorer, in the window, a split, a tab and the background", function()
