@@ -160,10 +160,31 @@ local REQUESTS = {
   { "POST", "/detach?client=c", "", 200, body = '{"clients":0}' },
 }
 
----Send REQUESTS to a relay started as `cmd` and compare the status codes (and the JSON, where one is named).
+-- The same for a relay started with --shared: who owns a room, and who gets its write-backs.
+local STATUS = '{"protocol":1,"shared":true,"clients":%d,"owners":%s,"tabs":[],"tabSeq":{},"pictures":true}'
+local SHARED_REQUESTS = {
+  { "GET", "/attach", nil, 200, body = STATUS:format(0, "{}") },
+  { "GET", "/attach?client=one", nil, 403, token = "wrong" },
+  { "GET", "/attach?client=one", nil, 200, body = STATUS:format(1, "{}") },
+  { "POST", "/update?key=a&client=one", "text", 204 },
+  { "GET", "/attach?client=two", nil, 200, body = STATUS:format(2, '{"a":"one"}') },
+  { "POST", "/nav?key=a", "b.md", 204 },
+  { "POST", "/scrollback?key=a", "0.5", 204 },
+  { "GET", "/nav?client=two", nil, 200, body = "null" },
+  { "GET", "/scrollback?client=two", nil, 200, body = "null" },
+  { "GET", "/scrollback?client=one", nil, 200, body = '{"key":"a","ratio":0.5}' },
+  { "GET", "/nav?client=one", nil, 200, body = '[{"key":"a","href":"b.md"}]' },
+  { "POST", "/doc?key=a&client=two", "/tmp/a.md", 204 },
+  { "GET", "/attach", nil, 200, body = STATUS:format(2, '{"a":"two"}') },
+  { "POST", "/detach?client=two", "", 200, body = '{"clients":1}' },
+  { "GET", "/attach", nil, 200, body = STATUS:format(1, "{}") },
+}
+
+---Send `requests` to a relay started as `cmd` and compare the status codes (and the JSON, where one is named).
 ---@param cmd string[]
+---@param requests table[]
 ---@return nil
-local function check_requests(cmd)
+local function check_requests(cmd, requests)
   local web = vim.fn.tempname()
   vim.fn.mkdir(web, "p")
   vim.fn.writefile({ "<!doctype html>" }, web .. "/index.html")
@@ -183,7 +204,7 @@ local function check_requests(cmd)
     end, 10)
     assert(port, "the relay printed no port: " .. out)
     local uri = require("mdview.helper.uri")
-    for _, r in ipairs(REQUESTS) do
+    for _, r in ipairs(requests) do
       local url = ("http://127.0.0.1:%s%s"):format(port, r[2])
       if r.token ~= false then
         url = url .. (url:find("?", 1, true) and "&" or "?") .. "token=" .. uri.encode(r.token or TOKEN, "rfc2396")
@@ -238,7 +259,10 @@ describe("the stand-in relay of the test sheets", function()
       print("n/a  node is not installed")
       return
     end
-    check_requests({ vim.fn.exepath("node"), root .. "/TESTS/sheets/relay_standin.mjs" })
+    local cmd = { vim.fn.exepath("node"), root .. "/TESTS/sheets/relay_standin.mjs" }
+    check_requests(cmd, REQUESTS)
+    cmd[#cmd + 1] = "--shared"
+    check_requests(cmd, SHARED_REQUESTS)
   end)
 
   it("answers as the real relay does @spawn", function()
@@ -247,6 +271,7 @@ describe("the stand-in relay of the test sheets", function()
       print("n/a  no built relay (node scripts/build-go.mjs): the sheets that take either relay ran with the stand-in")
       return
     end
-    check_requests({ binary })
+    check_requests({ binary }, REQUESTS)
+    check_requests({ binary, "--shared" }, SHARED_REQUESTS)
   end)
 end)
