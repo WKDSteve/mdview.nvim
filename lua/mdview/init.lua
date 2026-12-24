@@ -163,13 +163,9 @@ function open_tab(buf, key, opts)
     focus = browser_defaults.focus,
     browser_cmd = opts.browser_cmd or browser_defaults.resolved_browser_cmd,
     browser_args = opts.browser_args or browser_defaults.browser_args,
-    on_exit = function(_, code)
+    on_exit = function(job_id, code)
       require("mdview.helper.log").debug(("browser exited with code %s"):format(tostring(code)), nil, "open", true)
-      if browser_defaults.open_mode == "isolated" and browser_defaults.stop_on_browser_exit then
-        vim.schedule(function()
-          require("mdview.bindings.usrcmds.stop").stop()
-        end)
-      end
+      require("mdview.bindings.usrcmds.stop").browser_exited(job_id)
     end,
   }
 

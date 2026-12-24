@@ -107,4 +107,24 @@ function M.stop(close_browser_override)
   notify("[mdview] stopped", vim.log.levels.INFO)
 end
 
+--- The isolated browser process `job_id` ended: with
+--- `browser.stop_on_browser_exit` the session ends with it. Only the browser of
+--- the running session counts: the one `:MDView stop` closed exits a moment later,
+--- when the next session may already run, and an older window (`:MDView open`
+--- opened another one since) is not the preview any more.
+---@param job_id integer
+---@return nil
+function M.browser_exited(job_id)
+  local defaults = browser_cfg.defaults
+  if defaults.open_mode ~= "isolated" or not defaults.stop_on_browser_exit then
+    return
+  end
+  vim.schedule(function()
+    local current = state.get_browser()
+    if type(current) == "table" and current.job_id == job_id then
+      M.stop()
+    end
+  end)
+end
+
 return M

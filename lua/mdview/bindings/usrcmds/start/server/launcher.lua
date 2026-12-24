@@ -366,13 +366,9 @@ function M.start(opts)
             -- "default" mode the OS opener returns no process handle,
             -- so on_exit never fires (the tab lives in the user's
             -- own browser, which mdview doesn't own).
-            on_exit = function(_, code)
+            on_exit = function(job_id, code)
               log.debug(("browser exited with code %s"):format(tostring(code)), nil, "launcher", true)
-              if browser_defaults.open_mode == "isolated" and browser_defaults.stop_on_browser_exit then
-                schedule(function()
-                  require("mdview.bindings.usrcmds.stop").stop()
-                end)
-              end
+              require("mdview.bindings.usrcmds.stop").browser_exited(job_id)
             end,
           }
           local ok2, handle_or_err = pcall(browser_adapter.open, browser_url, opts_table)
