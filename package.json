@@ -36,6 +36,7 @@
     "test:browser": "node TESTS/browser/cursor_band.e2e.mjs && node TESTS/browser/cursor_band_cases.e2e.mjs && node TESTS/browser/anchor_jump.e2e.mjs && node TESTS/browser/spotlight_mirror.e2e.mjs && node TESTS/browser/keycast.e2e.mjs && node TESTS/browser/mermaid.e2e.mjs && node TESTS/browser/tab_bar.e2e.mjs",
     "check:types": "tsc -p tsconfig.json --noEmit",
     "lint:css": "biome lint && node --test TESTS/lint/baseline.lint.mjs",
+    "lint:legacy": "node lint/legacy-gate.mjs && node --test lint/legacy-gate.check.mjs",
     "prepare": "husky install"
   },
   "devDependencies": {
@@ -51,6 +52,7 @@
     "globals": "^16.5.0",
     "husky": "^8.0.3",
     "jsdom": "^29.1.1",
+    "modern-web-guidance": "1.0.4",
     "playwright-core": "1.64.1",
     "prettier": "^3.0.0",
     "typescript": "^5.6.2",

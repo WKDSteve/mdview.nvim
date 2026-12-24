@@ -1,0 +1,36 @@
+{
+  "scanner": "1.0.4",
+  "scan": ["src/client"],
+  "kept": [
+    {
+      "rule": "dark-mode",
+      "file": "src/client/themes/catppuccin.css",
+      "line": ":root {",
+      "reason": "color-scheme stands in _base.css, which every theme imports: light dark on :root, and light or dark with data-theme (held by TESTS/client/colorScheme.test.ts); the scan reads one file at a time"
+    },
+    {
+      "rule": "dark-mode",
+      "file": "src/client/themes/github.css",
+      "line": ":root {",
+      "reason": "color-scheme stands in _base.css, which every theme imports: light dark on :root, and light or dark with data-theme (held by TESTS/client/colorScheme.test.ts); the scan reads one file at a time"
+    },
+    {
+      "rule": "dark-mode",
+      "file": "src/client/themes/plain.css",
+      "line": ":root {",
+      "reason": "color-scheme stands in _base.css, which every theme imports: light dark on :root, and light or dark with data-theme (held by TESTS/client/colorScheme.test.ts); the scan reads one file at a time"
+    },
+    {
+      "rule": "dialog",
+      "file": "src/client/render/images.ts",
+      "line": "dialog.addEventListener('click', ev => {",
+      "reason": "closedby=any is set, but the lightbox fills the window: a click beside the picture lands inside the dialog, where light dismiss never closes it"
+    },
+    {
+      "rule": "form-fields-automatically-fit-contents",
+      "file": "src/client/render/blockEdit.ts",
+      "line": "if (field.scrollHeight > 0) field.style.height = `${field.scrollHeight + border}px`;",
+      "reason": "field-sizing: content is not widely available (.mwgrc): this code would have to stay as its fallback, and it works in every browser of the target"
+    }
+  ]
+}
