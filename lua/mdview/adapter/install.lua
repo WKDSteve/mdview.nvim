@@ -105,8 +105,7 @@ local DOWNLOAD_MAX_BYTES = 100 * 1024 * 1024
 ---One download through lib.nvim.net.curl (`download_blocking`: timeout and size bounded, a failed or
 ---oversize transfer removes its partial file). GitHub release assets answer with a redirect, so `-L`
 ---is passed on; curl exits 0 for an HTTP 404 and writes the error page to `dest`, so the status is
----checked here and the file removed -- ensure_asset()'s caller treats any filereadable(dest) as
----"already installed, trusted" on its next call, and must never find a truncated or foreign file.
+---checked here and the file removed.
 ---@param url string
 ---@param dest string
 ---@return boolean ok, string|nil err
@@ -128,6 +127,29 @@ local function curl_download(url, dest)
     return false, ("download failed for %s: HTTP %d"):format(url, resp.status)
   end
   return true, nil
+end
+
+-- Where a download goes until it is complete (and, for an asset, verified). A
+-- readable dir/name counts as installed and trusted from the next call on, so it
+-- only ever appears by a rename: a Neovim that ends mid-transfer leaves this file.
+---@internal
+---@param path string
+---@return string
+local function part_path(path)
+  return ("%s.part%d"):format(path, fn.getpid())
+end
+
+---@internal
+---@param part string
+---@param path string
+---@return boolean ok, string|nil err
+local function put_in_place(part, path)
+  local ok, err = (vim.uv or vim.loop).fs_rename(part, path)
+  if ok then
+    return true, nil
+  end
+  pcall(os.remove, part)
+  return false, ("could not write %s: %s"):format(path, tostring(err))
 end
 
 -- Download `name` from the configured release into dir/name (skipped if it
@@ -161,19 +183,25 @@ local function ensure_asset(dir, name)
   local base_url = ("https://github.com/%s/releases/download/%s"):format(repo, version)
   local checksums_path = dir .. "/checksums.txt"
   if fn.filereadable(checksums_path) == 0 then
-    local ok, err = curl_download(base_url .. "/checksums.txt", checksums_path)
+    local checksums_part = part_path(checksums_path)
+    local ok, err = curl_download(base_url .. "/checksums.txt", checksums_part)
+    if ok then
+      ok, err = put_in_place(checksums_part, checksums_path)
+    end
     if not ok then
       return nil, err
     end
   end
 
-  local dl_ok, dl_err = curl_download(base_url .. "/" .. name, path)
+  local part = part_path(path)
+  local dl_ok, dl_err = curl_download(base_url .. "/" .. name, part)
   if not dl_ok then
     return nil, dl_err
   end
 
   local cf = io.open(checksums_path, "r")
   if not cf then
+    pcall(os.remove, part)
     return nil, "failed to read downloaded checksums.txt"
   end
   local checksums_text = cf:read("*a")
@@ -181,14 +209,19 @@ local function ensure_asset(dir, name)
 
   local expected = expected_checksum(checksums_text, name)
   if not expected then
-    pcall(os.remove, path)
+    pcall(os.remove, part)
     return nil, "no checksum entry found for " .. name .. " in checksums.txt"
   end
 
-  local actual = file_sha256(path)
+  local actual = file_sha256(part)
   if not actual or actual:lower() ~= expected then
-    pcall(os.remove, path)
+    pcall(os.remove, part)
     return nil, ("checksum mismatch for %s: expected %s, got %s"):format(name, expected, tostring(actual))
+  end
+
+  local placed, place_err = put_in_place(part, path)
+  if not placed then
+    return nil, place_err
   end
 
   log.debug("verified and installed " .. name, nil, "install", true)
