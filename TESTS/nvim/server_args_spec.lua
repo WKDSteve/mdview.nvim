@@ -326,6 +326,23 @@ describe("server_args.resolve: dev relay with the release client bundle", functi
     end)
   end)
 
+  it("@spawn a relative dev.web_root is the folder that was checked, whatever folder the relay gets", function()
+    if windows then
+      print("n/a  the relay is a shell script here")
+      return
+    end
+    with_two_folders(function(root, start)
+      config.defaults.dev = { binary_path = root .. "/here/relay", web_root = "client" }
+      local got = { plain = start()[2], cwd_argument = start(root .. "/there")[2] }
+      config.defaults.server_cwd = root .. "/there"
+      got.server_cwd = start()[2]
+      config.defaults.dev = { binary_path = root .. "/here/relay" }
+      vim.env.MDVIEW_DEV_WEB_ROOT = "client"
+      got.environment = start()[2]
+      assert.are.same({ plain = "here", cwd_argument = "here", server_cwd = "here", environment = "here" }, got)
+    end)
+  end)
+
   -- `:MDView standalone` picks its bundle with the same two functions (resolve_web_root, warn_mismatch_once)
   it("standalone: the checkout's dist/client belongs to a local relay, a release bundle is warned about", function()
     with_checkout(function(root, notes)

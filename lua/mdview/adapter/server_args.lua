@@ -168,7 +168,8 @@ local function dev_web_root()
   if type(override) == "string" and override ~= "" then
     local path = expand_path(override)
     if vim.fn.isdirectory(path) == 1 then
-      return path, "dev"
+      -- absolute for the same reason as the binary; `:p` ends a folder in a separator
+      return (vim.fn.fnamemodify(path, ":p"):gsub("([^/\\:])[/\\]+$", "%1")), "dev"
     end
     notify(("[mdview] dev.web_root is not a directory, ignoring it: %q"):format(path), vim.log.levels.WARN)
   end
