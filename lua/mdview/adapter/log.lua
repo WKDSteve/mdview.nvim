@@ -84,7 +84,9 @@ local function file_path()
     return file_path_override
   end
   if cfg.defaults.file_log_path then
-    return cfg.defaults.file_log_path
+    -- Unexpanded, "~/x.log" is a folder called "~" in the cwd. (vim.fs.normalize
+    -- calls no vim.fn: see the fast event context above.)
+    return vim.fs.normalize(cfg.defaults.file_log_path)
   end
   return default_file_path
 end
