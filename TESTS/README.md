@@ -44,7 +44,9 @@ per-case timeout).
 in a child Neovim with a UI attached, one case `sheet:<id>` each.
 The sheets with a real page (`engine = "multi"`: the editor child and a Chromium)
 run in `sheets_page_spec.lua`, and the ones that take the stand-in relay too
-(below) in `sheets_standin_spec.lua`, so each of the three files has the file
+(below) in `sheets_standin_spec.lua`, `sheets_standin_relay_spec.lua` and
+`sheets_standin_editor_spec.lua` (`TESTS/nvim/helpers/standin_sheet.lua` says
+which runs where, a new sheet goes to the first), so each file has the file
 time limit to itself; the page sheets need the client bundle (`npm run build`, which needs Rust with
 the `wasm32-unknown-unknown` target and `wasm-pack` for the renderer; on the
 private machine `wasm-pack` comes from the nvim config's `scripts/install-tools`;
