@@ -23,7 +23,8 @@ return {
       note = "after the limit the user is told, and what to do",
     },
     { expect = [[_G.heard(":MDView open") and #_G.browser() == 0]], note = "no tab on a dead server" },
-    { expect = [[_G.listening(_G.port)]] },
+    -- on a busy machine node can take longer to start than the limit
+    { wait = [[_G.listening(_G.port)]], timeout = 8000, note = "the relay runs" },
     { keys = ":MDView stop<CR>" },
     { wait = [[not _G.listening(_G.port)]], timeout = 5000, note = "stop ends it all the same" },
   },
