@@ -73,7 +73,8 @@ without it. `testing perf` measures the processes of the plugin through them.
 
 The sheets about Neovim's side of the preview (`_relay.lua`, `either = true`:
 `mdview-behavior`, `-from-page`, `-any-file`, `-spotlight-commands`,
-`-keycast-secrets`, `-relay-trouble`, `-quit`, ...) take that relay too, and
+`-keycast-secrets`, `-generated-view`, `-tab-takeover`, `-shared-relay-crash`,
+`-relay-trouble`, `-quit`, ...) take that relay too, and
 where it is not built a stand-in in node, `TESTS/sheets/relay_standin.mjs`,
 which speaks the same HTTP and WebSocket protocol in memory. Their measure
 `real relay (1) or stand-in (0)` says which it was. `relay_standin_spec.lua`

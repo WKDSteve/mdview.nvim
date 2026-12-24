@@ -17,6 +17,7 @@ reason.
 | `experimental.webtransport` with a browser that has it | the preview works, over HTTP/3 or on the WebSocket | HTTP/3 needs a real browser and the real relay |
 | `:MDView standalone` on a saved file | a tab in the default browser; it follows saves and stays after `:qa` | the relay itself opens the browser |
 | Two Neovim instances with `shared_relay.enabled` | the second start opens no tab; the focused instance is the one shown; the tab closes after both quit | focus events of two real terminals |
+| Ten and more buffers in the buffer bar and the group bar | they wrap or scroll and stay readable | a judgement; the lists and the clicks are `mdview.ten-buffers` |
 | First start without a local build (`mdview.install`) | relay and client are downloaded and verified | needs the network; a sheet must never fetch a release |
 
 The sheets with a picture carry their own judgement lines (`judge` in
@@ -40,6 +41,12 @@ mirror); `testing sheets step <id>` shows them one by one.
 | Spotlight 6: reload of the tab | - | `TESTS/browser/spotlight_mirror.e2e.mjs` |
 | Spotlight 9: without spotlight.nvim | `mdview.without-spotlight` | - |
 | Keycast: password question, secret prompt, terminal | `mdview.keycast-secrets` | `mdview.keycast-page` |
+| Keycast: the default scope shows nothing typed, `off` ends it at once | `mdview.keycast-scope` | `TESTS/client/keycastOverlay.dom.test.ts` |
+| Generated view: `refresh()` arrives fast, `on_click`, file and view in turn with Back, "was closed" after `:bwipeout` | `mdview.generated-view` | `TESTS/browser/generated_view.e2e.mjs`, `TESTS/client/history.test.ts` |
+| Ctrl and middle click open exactly one second tab | `mdview.link-new-tab` | `TESTS/client/clickNav.dom.test.ts`, `mdview.tabs-page` |
+| The open tab is used again after stop and start | `mdview.tab-takeover` (Linux) | `TESTS/client/orphan.test.ts`, `mdview.tabs-page` |
+| Two instances on a shared relay, one of them killed | `mdview.shared-relay-crash` | `mdview.shared-relay-page` |
+| Ten buffers in both bars | `mdview.ten-buffers` | `TESTS/client/bufferBar.dom.test.ts`, `mdview.bars-page` (a few buffers) |
 | A taken port, stop and start, a killed relay | `mdview.relay-trouble` | - |
 | Quitting Neovim: relay gone, tab told to close | `mdview.quit` | - |
 | A relay that never answers, or ends at once | `mdview.relay-silent`, `mdview.relay-exit` | - |
@@ -56,7 +63,17 @@ mirror); `testing sheets step <id>` shows them one by one.
   "answers as the real relay does" is `n/a` where there was none. A run with
   the stand-in proves nothing about the relay.
 - `TESTS/nvim/relay_standin_spec.lua` keeps the stand-in to the Go sources:
-  routes, methods, token check, status codes.
+  routes, methods, token check, status codes. Who owns a room of a shared
+  relay is compared by requests, so only where the real relay is built.
+
+### Not covered by a sheet that runs without the real relay
+
+Nothing here counts as checked by a run with the stand-in.
+
+| What | Test that covers it |
+|---|---|
+| `:MDView standalone` follows a save | the relay's watcher: `native/server/internal/source/watch_test.go` (`TestWatch_BroadcastsOnChange`); start and pid: `mdview.standalone` (real relay). No test saves a file under a running standalone preview |
+| An SVG and a PNG shown as a picture | the page: `mdview.picture-page`, `TESTS/client/imageView.dom.test.ts`; the file from the relay: `native/server/main_test.go` (`TestHandleAsset_*`); Neovim's side: `TESTS/nvim/image_buffer_spec.lua` |
 
 ## Earlier hand runs
 
