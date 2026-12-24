@@ -7,9 +7,13 @@
 -- the caller opts in AND mdview.config.defaults.debug_preview is on. Keeping
 -- the (msg, level, tag, debug) signature means existing call sites are
 -- unchanged.
+--
+-- Session tokens are taken out here, before the ring: it is shown, exported and
+-- put into reports, and nothing reads a URL back out of it.
 
 local cfg = require("mdview.config")
 local mlog = require("mdview.log")
+local redact = require("mdview.helper.redact")
 
 local M = {}
 
@@ -22,7 +26,7 @@ function M.debug(msg, level, tag, debug)
   tag = tag or ""
 
   local want_notify = (debug == true) and (cfg.defaults.debug_preview == true)
-  mlog.instance.log(level, ("[%s] %s"):format(tag, msg), { tag = tag }, { notify = want_notify })
+  mlog.instance.log(level, redact.text(("[%s] %s"):format(tag, msg)), { tag = tag }, { notify = want_notify })
 end
 
 return M

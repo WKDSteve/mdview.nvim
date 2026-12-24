@@ -61,6 +61,12 @@ and from `:MDView breadcrumbs` (a human-facing session outline, see
 [PREVIEW.md](PREVIEW.md#breadcrumbs-session-outline)) — three different
 logs for three different halves of the system.
 
+Session tokens are replaced by `<redacted>` in all of it (view, export, debug
+messages), as they are in the relay log below, on screen and in its file. The
+`[mdview] preview: <url>` message keeps the whole URL: it is
+[the way in](../WORKFLOW.md#the-url-is-always-printed--use-it-before-assuming-the-preview-is-broken)
+when no browser window comes up, so leave it out of what you hand on.
+
 - **Module:** `lua/mdview/bindings/usrcmds/log.lua`, `lua/mdview/log.lua`
 - **Usercmds:** `:MDView log [level]` (level filters to that level and above: trace/debug/info/warn/error), `:MDView log export [path]`
 
