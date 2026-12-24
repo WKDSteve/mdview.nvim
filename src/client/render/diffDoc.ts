@@ -79,7 +79,7 @@ export class DiffDoc {
       // deletion has no replacement lines, and some JSON encoders (Neovim's
       // vim.json.encode) serialize an empty Lua table as {} rather than [], so
       // guard against a non-array here instead of spreading a bare object.
-      const edits = [...(env.edits ?? [])].sort((a, b) => b.start - a.start);
+      const edits = (env.edits ?? []).toSorted((a, b) => b.start - a.start);
       for (const e of edits) {
         const add = Array.isArray(e.lines) ? e.lines : [];
         this.lines.splice(e.start, e.count, ...add);

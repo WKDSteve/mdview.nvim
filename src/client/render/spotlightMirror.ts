@@ -452,7 +452,7 @@ function computePaints(
 /** Non-overlapping stretches, each painted by exactly one winner. */
 function resolveSegments(paints: Paint[]): Paint[] {
   if (paints.length === 0) return [];
-  const sorted = [...paints].sort((a, b) => a.start - b.start || a.end - b.end);
+  const sorted = paints.toSorted((a, b) => a.start - b.start || a.end - b.end);
   const points = new Set<number>();
   for (const p of sorted) {
     points.add(p.start);

@@ -284,7 +284,7 @@ function caretViewportBox(
   if (run) {
     byteInRun = byteCol - run.sc;
   } else {
-    const before = [...runs].reverse().find(r => r.sc <= byteCol);
+    const before = runs.findLast(r => r.sc <= byteCol);
     if (before) {
       run = before;
       byteInRun = before.ec + 1 - before.sc; // end of that run

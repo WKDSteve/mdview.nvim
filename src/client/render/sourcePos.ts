@@ -192,7 +192,7 @@ export function positionAt(
   if (runs.length > 0) {
     let run = runs.find(r => col >= r.sc && col <= r.ec + 1);
     if (!run) {
-      const before = [...runs].reverse().find(r => r.sc <= col);
+      const before = runs.findLast(r => r.sc <= col);
       // Past the last run -> its end; before the first -> its start.
       run = before ?? runs[0];
       const text = run.el.textContent ?? '';

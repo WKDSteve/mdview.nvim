@@ -102,7 +102,7 @@ function paintRow(row: string, spans: WireSpan[]): DocumentFragment {
   const frag = document.createDocumentFragment();
   let cursor = 0; // UTF-16 offset already emitted
 
-  const ordered = [...spans].sort((a, b) => a.c - b.c);
+  const ordered = spans.toSorted((a, b) => a.c - b.c);
   for (const span of ordered) {
     const start = byteOffsetToUtf16(row, span.c - 1);
     const end = byteOffsetToUtf16(row, span.c - 1 + span.n);
