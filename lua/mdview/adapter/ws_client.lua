@@ -91,13 +91,6 @@ M._is_waiting = false
 -- the server process is (re)spawned or stopped (launcher.start / stop.stop).
 M._ready = false
 
---- Forget that the server was seen healthy, so the next M.wait_ready call
---- performs a real /health round trip instead of short-circuiting.
----@return nil
-function M.reset_ready()
-  M._ready = false
-end
-
 -- simple helper to construct /health URL
 ---@internal
 ---@param port integer
@@ -125,6 +118,21 @@ end
 ---@type { cb: fun(ok: boolean), deadline: integer, timeout: integer }[]
 local waiters = {}
 local polling = false
+-- Counts the relays waited for; a poll of an earlier one stops by it.
+local relay_gen = 0
+
+--- Forget that the server was seen healthy, so the next M.wait_ready call
+--- performs a real /health round trip instead of short-circuiting. Whoever still
+--- waits did so for that relay and is dropped without an answer: a `true` from
+--- the next relay would open a second tab, a `false` would report a relay that
+--- was stopped on purpose as one that does not respond.
+---@return nil
+function M.reset_ready()
+  M._ready = false
+  waiters = {}
+  polling = false
+  relay_gen = relay_gen + 1
+end
 
 --- Hand `ok` to every waiter, exactly once; the list is emptied first, so a
 --- waiter that calls wait_ready again starts a fresh poll, and one that throws
@@ -168,6 +176,7 @@ local function run_poll()
   local tcfg = transport()
   local start_time = uv.now()
   local attempt = 0
+  local gen = relay_gen
   local poll
 
   ---@param delay_ms integer
@@ -182,6 +191,9 @@ local function run_poll()
   end
 
   poll = function()
+    if gen ~= relay_gen then
+      return
+    end
     -- Until the relay printed its port (runner.lua) there is nothing to ask: a
     -- guess at the default port reaches a closed port -- a refused connect
     -- costs ~2 s on Windows -- or the relay of another instance.
@@ -193,6 +205,9 @@ local function run_poll()
     attempt = attempt + 1
 
     http_get(health_url(port), function(code)
+      if gen ~= relay_gen then
+        return
+      end
       if code == 0 then
         M._ready = true
         log.debug(
@@ -216,7 +231,8 @@ end
 
 --- Wait until server responds on /health or timeout, then call cb(true) /
 --- cb(false). Once the server has been seen healthy, later calls short-circuit
---- to cb(true) without another /health round trip (see M.reset_ready). Callers
+--- to cb(true) without another /health round trip. M.reset_ready drops who still
+--- waits, unanswered. Callers
 --- waiting at the same time share one poll; each keeps its own timeout.
 ---@param cb fun(ok:boolean)
 ---@param timeout_ms integer|nil # explicit override; nil = `transport.health_timeout_ms`
