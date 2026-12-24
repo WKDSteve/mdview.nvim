@@ -253,12 +253,13 @@ end
 ---`line()` the line of the last scroll ping, `count()` how many contents came, `last(kind)` the last message of a kind
 ---(the prefix byte of the relay's protocol, or "content").
 ---@param key string
+---@param at? { port: integer, token: string } another session than the running one (see M.join_tab)
 ---@return table
-function _G.tab(key)
+function _G.tab(key, at)
   local tab = { got = {} }
   tab.job = M.join_tab(key, function(msg)
     tab.got[#tab.got + 1] = msg
-  end)
+  end, at)
   function tab.last(kind)
     for i = #tab.got, 1, -1 do
       if tab.got[i].kind == kind then
@@ -503,15 +504,26 @@ function M.split_lines(rest, data)
 end
 
 ---A stand-in for a preview tab (TESTS/sheets/tab_standin.mjs) joined to the room `key` of the running session: every
----message it gets is handed to `sink` as `{ kind, bytes, tail }`.
+---message it gets is handed to `sink` as `{ kind, bytes, tail }`. `at`: the session of another instance.
 ---@param key string
 ---@param sink fun(msg: table)
+---@param at? { port: integer, token: string }
 ---@return vim.SystemObj
-function M.join_tab(key, sink)
-  local token = require("mdview.core.state").get_token() or ""
-  local port = vim.g.mdview_server_port or _G.port
+function M.join_tab(key, sink, at)
+  local token = at and at.token or require("mdview.core.state").get_token() or ""
+  local port = at and at.port or vim.g.mdview_server_port or _G.port
+  return M.json_lines({ "tab_standin.mjs", tostring(port), token, key }, sink)
+end
+
+---Run a node script of this folder; `sink` gets every JSON line it prints.
+---@param args string[] the script's file name, then its arguments
+---@param sink fun(msg: table)
+---@return vim.SystemObj
+function M.json_lines(args, sink)
+  local cmd = { "node", vim.fn.getcwd() .. "/TESTS/sheets/" .. args[1] }
+  vim.list_extend(cmd, args, 2)
   local rest = ""
-  return vim.system({ "node", vim.fn.getcwd() .. "/TESTS/sheets/tab_standin.mjs", tostring(port), token, key }, {
+  return vim.system(cmd, {
     text = true,
     stdout = function(_, data)
       local lines
@@ -524,6 +536,50 @@ function M.join_tab(key, sink)
       end
     end,
   })
+end
+
+---The tab the session `token` on `port` left open: it waits for the next session (TESTS/sheets/waiting_tab.mjs).
+---`waiting` once it runs, `query` once a session took it.
+---@param port integer
+---@param token string
+---@return table
+function _G.left_tab(port, token)
+  local tab = {}
+  tab.job = M.json_lines({ "waiting_tab.mjs", tostring(port), token }, function(msg)
+    tab.waiting = tab.waiting or msg.waiting
+    tab.query = msg.query or tab.query
+  end)
+  return tab
+end
+
+---A second Neovim (`--embed`, headless) with this one's runtimepath, set up by the same M.setup: `lua(code)` runs in
+---it and returns what it returns, `kill()` ends it as a crash does (SIGKILL: no VimLeavePre, nothing detached).
+---@param opts mdview.sheet.RelayOpts
+---@return table
+function _G.second_nvim(opts)
+  local child = {}
+  local chan = vim.fn.jobstart({ vim.v.progpath, "--embed", "--headless", "-u", "NONE", "-i", "NONE" }, {
+    rpc = true,
+    on_exit = function()
+      child.gone = true
+    end,
+  })
+  assert(chan > 0, "no second Neovim")
+  local pid = vim.fn.jobpid(chan)
+  function child.lua(code, ...)
+    return vim.rpcrequest(chan, "nvim_exec_lua", code, { ... })
+  end
+  function child.kill()
+    return vim.uv.kill(pid, "sigkill")
+  end
+  child.lua(
+    [[vim.o.runtimepath = ...
+    vim.cmd("runtime plugin/mdview.lua | filetype on") -- `-u NONE` leaves both out
+    dofile(vim.fn.getcwd() .. "/TESTS/sheets/_relay.lua").setup(select(2, ...))]],
+    vim.o.runtimepath,
+    opts
+  )
+  return child
 end
 
 return M
