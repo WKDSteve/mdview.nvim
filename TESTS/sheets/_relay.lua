@@ -15,6 +15,11 @@
 --   recording stand-in `mdview-sheet-browser` (`fakes`) in "isolated" mode, as in _bindings.lua.
 -- * A browser click is played by `_G.browser_tick(line)`: the request the client sends for a ticked checkbox
 --   (POST /toggle), made with curl from the sheet (the sheet's preparation in `testing perf`).
+-- * Sheets about Neovim's side alone (`either = true`) also run where the relay is not built: with the stand-in
+--   TESTS/sheets/relay_standin.mjs, which speaks the same protocol (TESTS/nvim/relay_standin_spec.lua keeps it to the
+--   Go sources). With the real relay when there is one; the sheet's `measure` "real relay" says which it was (1: the
+--   real one, 0: the stand-in). `standin = "silent"|"exit"` always takes the stand-in, for a failure the real relay
+--   does not have on demand.
 --
 -- Messages: vim.notify is a recorder (`_G.msgs`); `_G.heard(text)` says whether any message so far contains `text`.
 
@@ -48,6 +53,32 @@ function M.relay_binary()
   return require("mdview.adapter.server_args").local_built_binary()
 end
 
+---The relay an `either` sheet runs with here: "relay" (built in this checkout), "stand-in" (node) or nil (neither).
+---@return "relay"|"stand-in"|nil
+function M.relay_kind()
+  if M.relay_binary() then
+    return "relay"
+  end
+  return vim.fn.executable("node") == 1 and "stand-in" or nil
+end
+
+---Start the stand-in relay wherever mdview would start the real one: `resolve()` still builds the arguments, only the
+---program is node with the script in front of them.
+---@param mode string "" or a mode of relay_standin.mjs
+---@return nil
+local function use_standin(mode)
+  local server_args = require("mdview.adapter.server_args")
+  local real = server_args.resolve
+  server_args.resolve = function(...)
+    local cmd, args, cwd, err = real(...)
+    if cmd then
+      table.insert(args, 1, vim.fn.getcwd() .. "/TESTS/sheets/relay_standin.mjs")
+      table.insert(args, 2, "--standin=" .. mode)
+    end
+    return cmd, args, cwd, err
+  end
+end
+
 ---A port of 127.0.0.1 nobody listens on right now, between 20000 and 39999. Not one the system hands out for port 0:
 ---that comes from the ephemeral range (on Windows up to 65535), and `:MDView standalone` listens on
 ---`server_port + 100`, which must still be a port.
@@ -66,7 +97,18 @@ function M.free_port()
   error("no free port of 127.0.0.1 between 20000 and 39999")
 end
 
----@param opts? { experimental?: table, shared?: boolean, idle_timeout_s?: integer, browser?: table, web_root?: string }
+---@class mdview.sheet.RelayOpts
+---@field experimental? table
+---@field shared? boolean
+---@field idle_timeout_s? integer
+---@field browser? table
+---@field web_root? string
+---@field either? boolean without a built relay take the stand-in (relay_standin.mjs)
+---@field standin? "silent"|"exit" always the stand-in, failing this way
+---@field files? table<string, string[]> more files of the fixture folder: name -> lines
+---@field config? table further keys of `mdview.setup`
+
+---@param opts? mdview.sheet.RelayOpts
 ---@return boolean
 function M.setup(opts)
   opts = opts or {}
@@ -90,17 +132,27 @@ function M.setup(opts)
     tmp .. "/doc.md"
   )
 
+  for name, lines in pairs(opts.files or {}) do
+    vim.fn.mkdir(vim.fs.dirname(tmp .. "/" .. name), "p")
+    vim.fn.writefile(lines, tmp .. "/" .. name)
+  end
+
   local web = tmp .. "/web"
   vim.fn.mkdir(web, "p")
   vim.fn.writefile({ "<!doctype html><title>mdview sheet</title>" }, web .. "/index.html")
 
   _G.port = M.free_port()
+  _G.relay_is_real = not opts.standin and M.relay_binary() ~= nil
+  local standin = opts.standin or (opts.either and not _G.relay_is_real and "") or nil
+  if standin then
+    use_standin(standin)
+  end
 
-  require("mdview").setup({
+  require("mdview").setup(vim.tbl_extend("error", {
     deps_popup = false,
     server_port = _G.port,
     -- `web_root`: the client bundle of this checkout, for a sheet with a real page (mdview-cursor-band-page)
-    dev = { web_root = opts.web_root or web },
+    dev = { web_root = opts.web_root or web, binary_path = standin and vim.fn.exepath("node") or nil },
     browser = vim.tbl_extend("force", {
       highlighter = "hljs",
       focus = "nvim",
@@ -114,7 +166,7 @@ function M.setup(opts)
     }, opts.browser or {}),
     experimental = opts.experimental or {},
     shared_relay = { enabled = opts.shared == true, idle_timeout_s = opts.idle_timeout_s },
-  })
+  }, opts.config or {}))
   return true
 end
 
@@ -176,6 +228,124 @@ function _G.browser_tick(line)
     end
   )
   return true
+end
+
+---A request the page of the room `key` sends (default: the room of the open tab), made with curl: `route` with `body`,
+---`query` already encoded. `_G.page_status` is the status code once it is answered.
+---@param route string
+---@param body string
+---@param query? string
+---@param key? string
+---@return boolean
+function _G.page(route, body, query, key)
+  key = key or require("mdview.core.state").get_preview_key() or ""
+  _G.page_status = nil
+  local url = _G.relay_url(route, "&key=" .. uri.encode(key, "rfc2396") .. (query or ""))
+  local cmd = { "curl", "-sS", "--max-time", "5", "-w", "%{http_code}", "-X", "POST", "--data-binary", body, url }
+  vim.system(cmd, { text = true }, function(res)
+    _G.page_status = vim.trim(res.stdout or "")
+  end)
+  return true
+end
+
+---A stand-in tab joined to the room `key` (M.join_tab), reading what a page would show: `doc()` the path of the last
+---"document changed" message, `shows(text)` whether the last content ends with `text` (its last 40 characters),
+---`line()` the line of the last scroll ping, `count()` how many contents came, `last(kind)` the last message of a kind
+---(the prefix byte of the relay's protocol, or "content").
+---@param key string
+---@return table
+function _G.tab(key)
+  local tab = { got = {} }
+  tab.job = M.join_tab(key, function(msg)
+    tab.got[#tab.got + 1] = msg
+  end)
+  function tab.last(kind)
+    for i = #tab.got, 1, -1 do
+      if tab.got[i].kind == kind then
+        return tab.got[i]
+      end
+    end
+  end
+  function tab.doc()
+    local m = tab.last(4)
+    return m and m.text
+  end
+  function tab.shows(text)
+    local m = tab.last("content")
+    return m ~= nil and vim.endswith(vim.trim(m.tail), text)
+  end
+  function tab.line()
+    local m = tab.last(1)
+    return m and tonumber(m.text:match("^(%d+)/"))
+  end
+  function tab.count()
+    local n = 0
+    for _, m in ipairs(tab.got) do
+      n = n + (m.kind == "content" and 1 or 0)
+    end
+    return n
+  end
+  -- What says something about a document: its text, a scroll ping or its path (not the list of Neovim's tabs).
+  function tab.heard()
+    local n = 0
+    for _, m in ipairs(tab.got) do
+      n = n + ((m.kind == "content" or m.kind == 1 or m.kind == 4) and 1 or 0)
+    end
+    return n
+  end
+  return tab
+end
+
+---Whether the expression `expr` stays true for `ms` milliseconds (for "nothing happens"); it runs the event loop.
+---@param ms integer
+---@param expr string
+---@return boolean
+function _G.holds(ms, expr)
+  local check = assert(loadstring("return " .. expr))
+  return not vim.wait(ms, function()
+    return not check()
+  end, 20)
+end
+
+---Wait until the tab `tab` got nothing for 300 ms (at most 5 s): pushes are debounced, and the poll of a session keeps
+---a `settle` step from ever being idle.
+---@param tab table
+---@return boolean
+function _G.quiet(tab)
+  local n, since = #tab.got, vim.uv.now()
+  return (
+    vim.wait(5000, function()
+      if #tab.got ~= n then
+        n, since = #tab.got, vim.uv.now()
+      end
+      return vim.uv.now() - since > 300
+    end, 20)
+  )
+end
+
+---The path of a fixture file, as mdview keys it.
+---@param name string
+---@return string
+function _G.at(name)
+  return _G.fixture .. "/" .. name
+end
+
+---Open a fixture file in the current window.
+---@param name string
+---@return boolean
+function _G.edit(name)
+  vim.cmd.edit(vim.fn.fnameescape(_G.at(name)))
+  return true
+end
+
+---The document in the URL of the n-th browser call (default: the last one).
+---@param n? integer
+---@return string|nil
+function _G.opened(n)
+  local calls = _G.browser()
+  local call = calls[n or #calls]
+  local key = call and table.concat(call.argv, " "):match("[?&]key=([^&%s]+)")
+  return key and vim.uri_decode(key)
 end
 
 ---Whether the current buffer contains `text` (plain).
