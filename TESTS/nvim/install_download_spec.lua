@@ -117,4 +117,45 @@ describe("release download (lib.nvim.net.curl.download_blocking)", function()
     assert.is_nil(err)
     assert.equals(1, fn.filereadable(path))
   end)
+
+  --- A release whose files are `body`; `interrupt` names the transfer that Neovim does not survive.
+  ---@param body string
+  ---@param interrupt string|nil # "checksums" or "asset"
+  local function release(body, interrupt)
+    return stub(function(url, dest)
+      local sums = url:match("checksums%.txt$") ~= nil
+      local text = body
+      if sums then
+        text = fn.sha256(body) .. "  " .. install.status().binary_path:match("[^/\\]+$") .. "\n"
+      end
+      if interrupt == (sums and "checksums" or "asset") then
+        put(dest, text:sub(1, 5))
+        error("spec: Neovim ended here", 0)
+      end
+      put(dest, text)
+      return true, { status = 200, status_text = "OK", headers = {}, body = "" }
+    end)
+  end
+
+  for _, which in ipairs({ "asset", "checksums" }) do
+    it("does not take a transfer that was cut off for the finished file (" .. which .. ")", function()
+      release("mdview-server stand-in", which)
+      assert.is_false((pcall(install.ensure_binary)))
+      assert.is_false(install.status().binary_installed)
+      release("mdview-server stand-in")
+      local path, err = install.ensure_binary()
+      assert.is_nil(err)
+      assert.same({ "mdview-server stand-in" }, fn.readfile(path))
+    end)
+  end
+
+  it("leaves nothing beside the installed files", function()
+    release("mdview-server stand-in")
+    local path = assert(install.ensure_binary())
+    local names = fn.readdir(dir)
+    table.sort(names)
+    local want = { "checksums.txt", path:match("[^/\\]+$") }
+    table.sort(want)
+    assert.same(want, names)
+  end)
 end)
