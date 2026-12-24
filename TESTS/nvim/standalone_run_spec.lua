@@ -192,6 +192,99 @@ describe("standalone.run", function()
     assert.is_true(messages_matching(vim.log.levels.ERROR, "standalone.binary_path is not spawnable"))
   end)
 
+  describe("standalone.binary_path on disk", function()
+    local windows = vim.fn.has("win32") == 1
+    local exe = windows and "relay.exe" or "relay"
+    local root, cwd, env
+
+    ---@param dir string
+    ---@return string # an executable file in `dir`
+    local function relay_in(dir)
+      vim.fn.mkdir(dir, "p")
+      local path = dir .. "/" .. exe
+      assert(io.open(path, "w")):close()
+      vim.uv.fs_chmod(path, 493) -- 0755
+      return path
+    end
+
+    ---@param binary_path string
+    ---@return string|nil # what is started, with forward slashes
+    local function started(binary_path)
+      spawned, messages = {}, {}
+      config.defaults.standalone = { binary_path = binary_path }
+      run(nil, false)
+      return spawned[1] and (spawned[1].bin:gsub("\\", "/")) or nil
+    end
+
+    before_each(function()
+      cwd = vim.fn.getcwd()
+      env = { HOME = vim.env.HOME, PATH = vim.env.PATH }
+      root = vim.fn.tempname()
+      vim.fn.mkdir(root, "p")
+      root = vim.fs.normalize(assert(vim.uv.fs_realpath(root)))
+      vim.api.nvim_set_current_dir(root)
+    end)
+
+    after_each(function()
+      vim.env.HOME, vim.env.PATH = env.HOME, env.PATH
+      vim.env.MDVIEW_SPEC_DIR, vim.env.MDVIEW_SPEC_BASE = nil, nil
+      vim.api.nvim_set_current_dir(cwd)
+      vim.fn.delete(root, "rf")
+    end)
+
+    it("`~` and variables are resolved once, the rest is a name", function()
+      vim.env.MDVIEW_SPEC_DIR = "elsewhere"
+      relay_in(root .. "/1/a1") -- what `a[1]` would be as a pattern
+      for i, name in ipairs({ "a[1]", "with space", "ü", "$MDVIEW_SPEC_DIR", "`mkdir marker`", "50%", "#1" }) do
+        local base = root .. "/" .. i .. "/" .. name
+        local relay = relay_in(base)
+        -- the variable holds the name: what comes out of it is not expanded again
+        vim.env.MDVIEW_SPEC_BASE = base
+        assert.are.equal(relay, started("$MDVIEW_SPEC_BASE/" .. exe))
+        if not name:find("$", 1, true) then
+          assert.are.equal(relay, started(relay))
+        end
+      end
+      if not windows then -- the home folder is no matter of $HOME there
+        vim.env.HOME = root
+        local relay = relay_in(root .. "/at-home")
+        assert.are.equal(relay, started("~/at-home/" .. exe))
+      end
+      assert.is_nil(vim.uv.fs_stat(root .. "/marker"), "nothing of a name is run")
+    end)
+
+    it("a relative path is the file below the working directory, also for the relay started elsewhere", function()
+      local relay = relay_in(root .. "/bin")
+      assert.are.equal(relay, started("bin/" .. exe))
+      assert.are.equal(relay, (vim.fs.normalize(started("./bin/" .. exe)):gsub("/%./", "/")))
+    end)
+
+    it("a bare name is the program found in $PATH", function()
+      if windows then
+        pending("n/a on Windows: only files are looked at there, not $PATH")
+        return
+      end
+      local relay = relay_in(root .. "/in-path")
+      vim.env.PATH = root .. "/in-path:" .. env.PATH
+      assert.are.equal(relay, started(exe))
+    end)
+
+    it("an empty path is no override, a missing file or a folder is an error without a fallback", function()
+      local built = server_args.local_built_binary()
+      assert.are.equal(built, started(""))
+      vim.fn.mkdir(root .. "/folder.d", "p")
+      for _, path in ipairs({
+        root .. "/missing/" .. exe,
+        "missing/" .. exe,
+        "$MDVIEW_SPEC_BASE/" .. exe,
+        root .. "/folder.d",
+      }) do
+        assert.is_nil(started(path))
+        assert.is_true(messages_matching(vim.log.levels.ERROR, "standalone.binary_path is not spawnable: " .. path))
+      end
+    end)
+  end)
+
   it("a spawn failure is reported", function()
     detached.spawn = function()
       return nil, "ENOENT"
