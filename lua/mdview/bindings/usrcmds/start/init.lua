@@ -62,7 +62,8 @@ local function parse_start_args(fargs)
 end
 
 -- initial_push_async: the first content of the preview, by the configured strategy. `arg_path` and `arg_buf`
--- are the file of `:MDView start file.md` and its buffer; without them it is the current buffer.
+-- are the file of `:MDView start file.md` and its buffer; without a file `arg_buf` is the buffer the command was
+-- given in (the start takes its time, another one may be current by now).
 ---@internal
 ---@param push_strategy "launcher"|"try_push"
 ---@param try_push_opts table|nil
@@ -86,13 +87,17 @@ local function initial_push_async(push_strategy, try_push_opts, wait_timeout, br
     -- a buffer that is known but not loaded counts as on disk, never as empty.
     local lines = require("mdview.core.mirror").lines_for_path(norm)
 
-    trypush.try_push(norm, lines, try_push_opts)
+    trypush.try_push(norm, lines, vim.tbl_extend("force", try_push_opts or {}, { bufnr = arg_buf }))
     return
   end
 
   if push_strategy == "try_push" then
     local trypush = require(trypush_mod_name)
-    local bufnr = api.nvim_get_current_buf()
+    local bufnr = arg_buf or api.nvim_get_current_buf()
+    if not api.nvim_buf_is_loaded(bufnr) then
+      notify("[mdview] the file to preview was closed while the server started", vim.log.levels.WARN)
+      return
+    end
     local raw_path = api.nvim_buf_get_name(bufnr)
     local path = normalize.path(raw_path)
     if not path or path == "" then
@@ -100,7 +105,7 @@ local function initial_push_async(push_strategy, try_push_opts, wait_timeout, br
       return
     end
     local lines = require("mdview.core.mirror").lines(bufnr)
-    trypush.try_push(path, lines, try_push_opts)
+    trypush.try_push(path, lines, vim.tbl_extend("force", try_push_opts or {}, { bufnr = bufnr }))
     return
   end
 
@@ -264,6 +269,8 @@ function M.run(fargs, opts)
     end
   end
 
+  local shown_buf = target_buf or api.nvim_get_current_buf()
+
   -- What follows spawns the relay (when `proc` is still nil) and wires the session to it.
   local function finish_start()
     if not proc then
@@ -298,7 +305,7 @@ function M.run(fargs, opts)
     state.set_attached(true)
 
     -- perform chosen initial push strategy (non-blocking)
-    initial_push_async(push_strategy, try_push_opts, wait_timeout, browser_opts, target_path, target_buf)
+    initial_push_async(push_strategy, try_push_opts, wait_timeout, browser_opts, target_path, shown_buf)
 
     -- The spawn has read server_port by now, so the override has done its job.
     restore_port()

@@ -49,8 +49,8 @@ describe("usrcmds.start initial push of an explicit file", function()
     original = package.loaded[TRYPUSH]
     pushed = nil
     package.loaded[TRYPUSH] = {
-      try_push = function(path, lines)
-        pushed = { path = path, lines = lines }
+      try_push = function(path, lines, opts)
+        pushed = { path = path, lines = lines, opts = opts }
       end,
     }
   end)
@@ -115,5 +115,26 @@ describe("usrcmds.start initial push of an explicit file", function()
     start._initial_push_async("try_push", nil, nil, {}, path)
     assert(pushed, "try_push was not called")
     assert.are.same({}, pushed.lines)
+  end)
+
+  it("pushes the buffer the command was given in, whatever buffer is current by then", function()
+    with_file({ "# asked" }, function(path)
+      local buf = vim.fn.bufadd(path)
+      vim.fn.bufload(buf)
+      assert.are_not.equal(buf, vim.api.nvim_get_current_buf())
+      start._initial_push_async("try_push", { max_attempts = 1 }, nil, {}, nil, buf)
+      assert(pushed, "try_push was not called")
+      assert.are.same({ "# asked" }, pushed.lines)
+      assert.are.same({ max_attempts = 1, bufnr = buf }, pushed.opts)
+    end)
+  end)
+
+  it("pushes nothing and says so when that buffer was closed", function()
+    with_file({ "# asked" }, function(path)
+      local buf = vim.fn.bufadd(path)
+      vim.api.nvim_buf_delete(buf, { force = true })
+      start._initial_push_async("try_push", nil, nil, {}, nil, buf)
+      assert.is_nil(pushed)
+    end)
   end)
 end)

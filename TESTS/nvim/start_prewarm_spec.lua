@@ -22,7 +22,7 @@ local LAUNCHER = "mdview.bindings.usrcmds.start.server.launcher"
 
 describe(":MDView start and the first launch of the relay", function()
   local orig = {}
-  local spawns, launched
+  local spawns, launched, shown
 
   before_each(function()
     orig = {
@@ -52,8 +52,8 @@ describe(":MDView start and the first launch of the relay", function()
       return false
     end
     package.loaded[LAUNCHER] = {
-      start = function()
-        launched = launched + 1
+      start = function(opts)
+        launched, shown = launched + 1, opts.bufnr
       end,
     }
     prewarm._wanted = true
@@ -92,6 +92,16 @@ describe(":MDView start and the first launch of the relay", function()
     assert.are.equal(1, #spawns)
     assert.is_not_nil(state.get_server())
     assert.is_true(state.is_attached())
+  end)
+
+  it("previews the buffer it was given in, not the one entered during the warm-up", function()
+    local asked, other = vim.api.nvim_get_current_buf(), vim.api.nvim_create_buf(true, false)
+    start.run({})
+    vim.api.nvim_win_set_buf(0, other)
+    settled()
+    vim.api.nvim_win_set_buf(0, asked)
+    vim.api.nvim_buf_delete(other, { force = true })
+    assert.are.equal(asked, shown)
   end)
 
   it("keeps a one-run port= for the spawn that comes later", function()

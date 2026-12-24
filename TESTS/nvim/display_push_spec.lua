@@ -245,6 +245,28 @@ describe("try_push with a display language", function()
     end))
     assert.are.same({ "Hello" }, sent[#sent].lines)
   end)
+
+  it("takes the colours of the fences from the pushed buffer, not from the current one", function()
+    install()
+    local spans = require("mdview.core.fence_spans")
+    local push, from = spans.push, nil
+    spans.push = function(bufnr)
+      from = bufnr
+    end
+    local buf = vim.api.nvim_create_buf(true, false)
+    require("mdview.bindings.usrcmds.start.server.try_push").try_push(
+      "/x/doc.md",
+      { "Hallo" },
+      { max_attempts = 1, initial_delay_ms = 0, jitter = false, bufnr = buf }
+    )
+    local seeded = settle(function()
+      return from ~= nil
+    end)
+    spans.push = push
+    vim.api.nvim_buf_delete(buf, { force = true })
+    assert.is_true(seeded)
+    assert.are.equal(buf, from)
+  end)
 end)
 
 describe(":MDView lang", function()

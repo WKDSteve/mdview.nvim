@@ -35,7 +35,7 @@ end
 --- Try to push markdown with retry loop. Non-blocking: returns immediately and schedules attempts.
 --- @param path string normalized absolute path
 --- @param lines string[] buffer content lines
---- @param opts table|nil { max_attempts?:integer, initial_delay_ms?:integer, backoff_factor?:number, jitter?:boolean, wait_timeout_per_attempt_ms?:integer }
+--- @param opts table|nil { max_attempts?:integer, initial_delay_ms?:integer, backoff_factor?:number, jitter?:boolean, wait_timeout_per_attempt_ms?:integer, bufnr?:integer } bufnr: the buffer of `path` (default: the current one)
 function M.try_push(path, lines, opts)
   if type(path) ~= "string" or type(lines) ~= "table" then
     error("try_push: invalid arguments", 2)
@@ -50,6 +50,8 @@ function M.try_push(path, lines, opts)
     wait_timeout_per_attempt_ms = opts.wait_timeout_per_attempt_ms or DEFAULTS.wait_timeout_per_attempt_ms,
   }
 
+  -- the buffer of `path`: another one may be current once the server answers
+  local shown_buf = opts.bufnr or vim.api.nvim_get_current_buf()
   local attempt = 0
 
   ---@internal
@@ -76,7 +78,7 @@ function M.try_push(path, lines, opts)
         require("mdview.core.display").stream({ path = path, target = path, reason = "initial" }, lines, function(out)
           ws_client.send_content(path, out, { full = first or nil })
           first = false
-          require("mdview.core.fence_spans").push(vim.api.nvim_get_current_buf(), path)
+          require("mdview.core.fence_spans").push(shown_buf, path)
         end)
         -- A picture is loaded from the folder of the document the relay was told
         -- about, so it has to be named.
