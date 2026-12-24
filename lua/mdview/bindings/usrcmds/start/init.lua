@@ -267,6 +267,7 @@ function M.run(fargs, opts)
       -- Ensure server proc spawned (cwd_arg, if given, overrides mdview.config.defaults.server_cwd for this spawn)
       proc, proc_err = state.ensure_proc_started(cwd_arg)
       if not proc then
+        restore_port()
         notify(
           "[mdview] failed to start server process" .. (proc_err and (": " .. proc_err) or ""),
           vim.log.levels.ERROR

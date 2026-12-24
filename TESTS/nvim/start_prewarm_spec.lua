@@ -121,6 +121,16 @@ describe(":MDView start and the first launch of the relay", function()
     assert.are.equal(43219, config.defaults.server_port)
   end)
 
+  it("gives the port back when the relay cannot be spawned", function()
+    config.defaults.server_port = 43219
+    state.ensure_proc_started = function()
+      return nil, "no such file"
+    end
+    start.run({ "port=8080" }, { sync = true })
+    assert.is_nil(state.get_server())
+    assert.are.equal(43219, config.defaults.server_port)
+  end)
+
   it("spawns at once for a caller that needs the session when the call returns", function()
     start.run({}, { sync = true })
     assert.are.equal(1, #spawns)
