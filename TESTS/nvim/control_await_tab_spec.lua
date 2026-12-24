@@ -59,6 +59,22 @@ describe("control and a tab that is still connecting (a relay that does not answ
     return vim.json.decode(sent[i]:match("^%S+ (.*)$"))
   end
 
+  it("carries a file name that is not UTF-8 as valid UTF-8, at once and in the replay", function()
+    local files = { { name = "caf\233.md" }, { name = "\195\164.md" } }
+    control.await_tab("/a.md")
+    control.send({ files = files, tabs = {} }, "/a.md")
+    control.send({ tabs = {} }, "/a.md") -- the first is cut down to its files in the replay
+    rooms = { "/a.md" }
+    wait(1000, function()
+      return #sent >= 4
+    end)
+    for _, i in ipairs({ 1, 3 }) do
+      assert.is_true((pcall(vim.fn.json_encode, sent[i])), "not UTF-8: " .. sent[i])
+      assert.are.same({ { name = "caf\195\169.md" }, { name = "\195\164.md" } }, decoded(i).files)
+    end
+    assert.is_nil(decoded(3).tabs)
+  end)
+
   it("sends the commands again, in order, once the relay reports the tab", function()
     control.await_tab("/a.md")
     control.send({ editBlocks = true }, "/a.md")
