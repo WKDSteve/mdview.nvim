@@ -23,6 +23,7 @@ The [repository README](../README.md) is the short version; this is the index.
 | [standalone.md](standalone.md) | How do I get a preview that outlives `:qa`, or runs with no Neovim at all? |
 | [companion-plugins.md](companion-plugins.md) | Which optional plugins pair with the live preview, and what does each add? |
 | [health.md](health.md) | What does `:checkhealth mdview` report, section by section? |
+| [GLOSSARY.md](GLOSSARY.md) | What do the terms used here mean? |
 
 ## Under the hood
 
