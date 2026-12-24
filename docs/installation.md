@@ -19,11 +19,12 @@ required: see [companion-plugins.md](companion-plugins.md).
 Declared tools (currently just `curl`) live in [install.json](install.json)
 and are read by lib.nvim's
 [deps module](https://github.com/WKDSteve/lib.nvim/blob/main/lua/lib/nvim/deps/README.md),
-which shows a one-time popup listing them and why they're needed, on the
-first `setup()` call after installing. Repeat it any time with
-`:Lib deps show mdview.nvim`; turn it off for this plugin with
-`deps_popup = false` in `setup()` (see [configuration.md](configuration.md)),
-or globally with `vim.g.lib_nvim_deps_disable_first_run = true`.
+which can show a one-time popup listing them and why they're needed, on the
+first `setup()` call after installing. The popup is opt-in: set
+`vim.g.lib_nvim_deps_first_run = true` to get it. `:Lib deps show mdview.nvim`
+shows the same report at any time. With the popup switched on, turn it off for
+this plugin with `deps_popup = false` in `setup()` (see
+[configuration.md](configuration.md)).
 
 ## How the runtime pieces get there
 
