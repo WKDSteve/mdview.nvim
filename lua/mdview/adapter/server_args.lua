@@ -4,6 +4,7 @@
 -- installed, generates a fresh per-session token, and stores it in state so
 -- ws_client can attach it to /update and the browser tab can attach it to /ws.
 
+local expand_path = require("lib.nvim.cross.fs.expand_path")
 local install = require("mdview.adapter.install")
 local gen_token = require("mdview.helper.gen_token")
 local notify = require("lib.nvim.notify").create("").notify
@@ -134,7 +135,7 @@ local function dev_binary()
     override = vim.env.MDVIEW_DEV_BINARY
   end
   if type(override) == "string" and override ~= "" then
-    local path = vim.fn.expand(override)
+    local path = expand_path(override)
     local usable = spawnable(path)
     if usable then
       return usable, "dev"
@@ -163,7 +164,7 @@ local function dev_web_root()
     override = vim.env.MDVIEW_DEV_WEB_ROOT
   end
   if type(override) == "string" and override ~= "" then
-    local path = vim.fn.expand(override)
+    local path = expand_path(override)
     if vim.fn.isdirectory(path) == 1 then
       return path, "dev"
     end

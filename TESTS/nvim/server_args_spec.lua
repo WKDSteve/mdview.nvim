@@ -37,7 +37,7 @@ local function touch_executable(path)
   f:write("")
   f:close()
   if not windows then
-    os.execute(("chmod +x %q"):format(path))
+    vim.uv.fs_chmod(path, 493) -- 0755; not through a shell, which reads a `$NAME` in the path
   end
   return path
 end
@@ -221,10 +221,51 @@ describe("server_args.resolve: dev relay with the release client bundle", functi
       local relay = touch_executable(root .. "/elsewhere" .. (windows and ".exe" or ""))
       config.defaults.dev = { binary_path = relay }
       local cmd = server_args.resolve()
-      -- expand() turns the separators native; compare the paths, not spellings.
+      -- compare the paths, not spellings
       assert.are.equal(vim.fs.normalize(relay), vim.fs.normalize(cmd))
       assert.are.equal(1, #notes)
       assert.is_truthy(notes[1]:find("npm run build:client", 1, true))
+    end)
+  end)
+
+  it("dev.binary_path and dev.web_root: `~` and variables are resolved once, the rest is a name", function()
+    with_checkout(function(root)
+      local cwd, home, dir = vim.fn.getcwd(), vim.env.HOME, vim.env.MDVIEW_SPEC_DIR
+      vim.api.nvim_set_current_dir(root)
+      vim.env.MDVIEW_SPEC_DIR = "elsewhere"
+      local names = { "a[1]", "with space", "$MDVIEW_SPEC_DIR", "`mkdir marker`", "50%", "#1" }
+      local ok, err = pcall(function()
+        vim.fn.mkdir(root .. "/1/a1/client", "p") -- what `a[1]` would be as a pattern
+        for i, name in ipairs(names) do
+          local base = root .. "/" .. i .. "/" .. name
+          vim.fn.mkdir(base .. "/client", "p")
+          local relay = touch_executable(base .. "/relay" .. (windows and ".exe" or ""))
+          -- the variable holds the name: what comes out of it is not expanded again
+          vim.env.MDVIEW_SPEC_BASE = base
+          config.defaults.dev =
+            { binary_path = "$MDVIEW_SPEC_BASE/" .. vim.fs.basename(relay), web_root = "$MDVIEW_SPEC_BASE/client" }
+          local cmd, args = server_args.resolve()
+          assert.are.equal(vim.fs.normalize(relay, { expand_env = false }), (cmd:gsub("\\", "/")))
+          assert.are.equal(base .. "/client", (web_root_arg(args):gsub("\\", "/")))
+          -- a name without a variable, given as it is
+          if not name:find("$", 1, true) then
+            config.defaults.dev = { web_root = base .. "/client" }
+            local path, _, source = server_args.resolve_web_root()
+            assert.are.equal(base .. "/client", path)
+            assert.are.equal("dev", source)
+          end
+        end
+        if not windows then -- the home folder is no matter of $HOME there
+          vim.env.HOME = root
+          vim.fn.mkdir(root .. "/at-home", "p")
+          config.defaults.dev = { web_root = "~/at-home" }
+          assert.are.equal(root .. "/at-home", (server_args.resolve_web_root()))
+        end
+      end)
+      vim.env.HOME, vim.env.MDVIEW_SPEC_DIR, vim.env.MDVIEW_SPEC_BASE = home, dir, nil
+      vim.api.nvim_set_current_dir(cwd)
+      assert(ok, err)
+      assert.is_nil(vim.uv.fs_stat(root .. "/marker"), "nothing of a name is run")
     end)
   end)
 
