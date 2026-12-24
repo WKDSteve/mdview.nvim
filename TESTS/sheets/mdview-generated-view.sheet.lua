@@ -2,8 +2,9 @@
 -- how long `refresh()` takes, a click for `on_click`, the way between a file and the view (the page's Back and Forward
 -- send the name they want to /nav), and what the tab says after the view's buffer is wiped.
 -- With the relay of this checkout, or without one with its stand-in (TESTS/sheets/_relay.lua, `either`).
--- The measured time ends when the text is at the tab, not when it is drawn. Its limit is far above the 0.2 s it takes
--- on an idle machine: a busy one must not turn the sheet red.
+-- The measured time is that of one refresh() after a pause, until the text is at the tab (not drawn): a few
+-- milliseconds on an idle machine, 0.2 s is what a user should never notice. The limit is far above both: a busy
+-- machine must not turn the sheet red.
 -- Not here: that the page draws it, and that the browser's Back button sends that name (TESTS/client/history.test.ts,
 -- TESTS/browser/generated_view.e2e.mjs).
 return {
