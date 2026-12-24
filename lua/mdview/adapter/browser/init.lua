@@ -61,6 +61,30 @@ local function windows_focus_restore_ps()
   }, "")
 end
 
+local refusal_reported = false
+
+-- Say once that PowerShell refused the focus script (execution policy of the
+-- machine). PowerShell translates the message; the category and the error id it
+-- does not (a script's own `UnauthorizedAccessException,...` is something else).
+---@internal
+---@param lines string[]|nil stderr of the focus script
+---@return nil
+local function report_refusal(lines)
+  local text = table.concat(lines or {}, "\n")
+  local refused = text:find("PSSecurityException", 1, true)
+    or text:find("FullyQualifiedErrorId%s*:%s*UnauthorizedAccess%f[^%a,]")
+  if not refused or refusal_reported then
+    return
+  end
+  refusal_reported = true
+  require("lib.nvim.notify").create("").notify(
+    '[mdview] browser.focus = "nvim": PowerShell refused the focus script, the execution policy of '
+      .. "this machine does not allow it (Restricted and AllSigned refuse local, unsigned scripts). "
+      .. "The tab is open; the focus stays on the browser. mdview does not bypass the policy.",
+    vim.log.levels.WARN
+  )
+end
+
 -- Open `url` in the user's default browser via the OS opener, as a new tab.
 -- Returns a handle with no job_id (nothing to close/track).
 --
@@ -90,7 +114,8 @@ local function open_default(url, focus)
     -- locked-down PowerShell open silently opened nothing); it only fires an
     -- extra, best-effort PowerShell that returns focus to Neovim afterwards.
     -- If that PowerShell can't run, the tab is already open — focus just
-    -- stays on the browser.
+    -- stays on the browser. No execution policy switch is passed; a refusal of
+    -- the script by the policy is said once.
     if keep_nvim then
       local tmp = fn.tempname() .. ".ps1"
       local f = io.open(tmp, "w")
@@ -112,13 +137,21 @@ local function open_default(url, focus)
         pcall(fn.jobstart, {
           "powershell",
           "-NoProfile",
-          "-ExecutionPolicy",
-          "Bypass",
           "-WindowStyle",
           "Hidden",
           "-File",
           tmp,
-        }, { detach = true })
+        }, {
+          detach = true,
+          stderr_buffered = true,
+          on_stderr = function(_, data)
+            report_refusal(data)
+          end,
+          -- A script that was refused never reaches its own Remove-Item.
+          on_exit = function()
+            fn.delete(tmp)
+          end,
+        })
       end
     end
     cmd = { "rundll32.exe", "url.dll,FileProtocolHandler", url }

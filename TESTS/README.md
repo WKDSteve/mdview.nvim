@@ -174,6 +174,9 @@ coverage), the entire `bindings/usrcmds/start/*` tree, `core/{events,session}.lu
   (Chrome/Firefox/generic arg shapes, persistent profile dir) and
   `adapter/browser/resolve_command.lua`'s `explicit_cmd`/config precedence
   (against real temp executables, same pattern as `server_args_spec.lua`).
+- `browser_focus_policy_spec.lua` — `adapter/browser/init.lua`'s Windows focus
+  script (`jobstart` stubbed): no execution policy switch, a refusal by the
+  policy is said once and the temp script is removed.
 - `detached_spec.lua` — `adapter/detached.lua`'s `build_env` (env-list
   merging/override) and `resolve_target` (explicit arg vs. current-buffer
   fallback, both success and error paths).
