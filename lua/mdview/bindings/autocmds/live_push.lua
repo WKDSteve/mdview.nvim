@@ -34,6 +34,19 @@ function M.shown_document(room)
   return M._last_doc[room]
 end
 
+--- Whether the tab of `room` holds another document than `bufnr`, which is in
+--- front: `:MDView start other.md` shows a file no window has. Its lines and
+--- columns are not those of `bufnr`, so a position in `bufnr` is no news for it.
+--- A buffer switch whose text is still on its way does not count.
+---@param bufnr integer
+---@param room string|nil
+---@return boolean
+function M.shows_other(bufnr, room)
+  local shown = room and M.shown_document(room)
+  local path = shown and normalize.path(api.nvim_buf_get_name(bufnr))
+  return path ~= nil and shown ~= path and require("mdview.bindings.autocmds.buffer_switch")._last ~= path
+end
+
 --- Every room Neovim pushed a document into this session, sorted: the rooms
 --- open preview tabs watch (one per document with `browser.behavior =
 --- "new_tab"`/`"manual"`).

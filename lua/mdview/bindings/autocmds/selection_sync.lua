@@ -139,6 +139,10 @@ function M.send_current_selection(bufnr)
   if pin.blocks(bufnr) then
     return
   end
+  local room = require("mdview.helper.target_key").resolve(bufnr)
+  if require("mdview.bindings.autocmds.live_push").shows_other(bufnr, room) then
+    return
+  end
 
   local sel = M.current()
   local payload = sel and vim.json.encode(sel) or "none"

@@ -10,6 +10,7 @@ local state = require("mdview.core.state")
 local session = require("mdview.core.session")
 local autocmds = require("mdview.bindings.autocmds")
 local normalize = require("mdview.helper.normalize")
+local target = require("mdview.bindings.usrcmds.start.target")
 local browser_defaults = require("mdview.config.browser").defaults
 local start_defaults = require("mdview.config.usrcmd_start").defaults
 
@@ -35,8 +36,10 @@ local M = {}
 ---@internal
 ---@param fargs string[]
 ---@return string|nil file, string|nil cwd, integer|nil port, string|nil err
+---@return string[]|nil words # every token that is no override: a file name with blanks is several
 local function parse_start_args(fargs)
   local file, cwd, port
+  local words = {}
   for _, token in ipairs(fargs or {}) do
     local cwd_val = token:match("^cwd=(.+)$")
     local port_val = token:match("^port=(%d+)$")
@@ -50,27 +53,28 @@ local function parse_start_args(fargs)
       return nil, nil, nil, "cwd= needs a directory, got '" .. token .. "'"
     elseif token:match("^port=") then
       return nil, nil, nil, "port= needs a number, got '" .. token .. "'"
-    elseif not file then
-      file = token
+    else
+      file = file or token
+      words[#words + 1] = token
     end
   end
-  return file, cwd, port, nil
+  return file, cwd, port, nil, words
 end
 
--- initial_push_async: if an explicit path is provided (arg_path), prefer immediate try_push.
--- This allows `:MDView start /path/to/file.md` to immediately render that file into the preview.
+-- initial_push_async: the first content of the preview, by the configured strategy. `arg_path` and `arg_buf`
+-- are the file of `:MDView start file.md` and its buffer; without them it is the current buffer.
 ---@internal
 ---@param push_strategy "launcher"|"try_push"
 ---@param try_push_opts table|nil
 ---@param wait_timeout integer|nil
 ---@param browser_opts table # { browser_autostart?: boolean, browser_cmd?: string, browser_args?: table, browser_url?: string }
 ---@param arg_path string|nil
+---@param arg_buf integer|nil
 ---@return any|nil
-local function initial_push_async(push_strategy, try_push_opts, wait_timeout, browser_opts, arg_path)
+local function initial_push_async(push_strategy, try_push_opts, wait_timeout, browser_opts, arg_path, arg_buf)
   -- perform push depending on chosen strategy; non-blocking
 
-  -- if caller provided an explicit path, try immediate trypush (best-effort)
-  if arg_path and arg_path ~= "" then
+  if push_strategy == "try_push" and arg_path and arg_path ~= "" then
     local trypush = require(trypush_mod_name)
     local norm = normalize.path(arg_path)
     if not norm or norm == "" then
@@ -109,6 +113,7 @@ local function initial_push_async(push_strategy, try_push_opts, wait_timeout, br
     browser_args = browser_opts.browser_args,
     -- forward explicit browser_url if present (launcher.resolve_browser_url will prefer it)
     browser_url = browser_opts.browser_url,
+    bufnr = arg_buf,
   })
   return ok_browser
 end
@@ -131,7 +136,7 @@ end
 --- Run the start action. Accepts an optional file path and an optional
 --- `cwd=...` override, in either order, e.g.:
 ---   :MDView start
----   :MDView start file.md
+---   :MDView start file.md        (that file, whatever buffer is current)
 ---   :MDView start file.md cwd=C:/Users/bartl/
 ---   :MDView start cwd="c:/Users/bartl/"
 --- (`fargs` is the token list after the "start" subcommand — composer's
@@ -152,7 +157,7 @@ function M.run(fargs, opts)
     prewarm.cancel()
   end
 
-  local file_arg, cwd_arg, port_arg, parse_err = parse_start_args(fargs)
+  local file_arg, cwd_arg, port_arg, parse_err, words = parse_start_args(fargs)
   if parse_err then
     notify("[mdview] " .. parse_err, vim.log.levels.WARN)
     return
@@ -179,6 +184,21 @@ function M.run(fargs, opts)
       notify(("[mdview] port=%d is out of range (1-65535)"):format(port_arg), vim.log.levels.WARN)
       return
     end
+  end
+
+  -- Before anything is started or changed: a typo starts no server.
+  local target_buf, target_path
+  if file_arg and file_arg ~= "" then
+    local target_err
+    target_buf, target_err = target.buffer(words or {})
+    if not target_buf then
+      notify("[mdview] start: " .. tostring(target_err), vim.log.levels.ERROR)
+      return
+    end
+    target_path = normalize.path(api.nvim_buf_get_name(target_buf))
+  end
+
+  if port_arg then
     config.defaults.server_port = port_arg
   end
 
@@ -197,28 +217,18 @@ function M.run(fargs, opts)
     end
     restore_port()
 
-    -- optional explicit file arg: push that file's content first
-    local arg_path = file_arg and file_arg ~= "" and file_arg or nil
-    if arg_path then
-      initial_push_async(start_defaults.push_strategy, start_defaults.try_push_opts, start_defaults.wait_timeout_ms, {
-        browser_autostart = false, -- browser is (re)opened explicitly below
-        browser_cmd = browser_defaults.browser_cmd or browser_defaults.resolved_browser_cmd,
-        browser_args = browser_defaults.browser_args,
-      }, arg_path)
-    end
-
     -- On a shared relay with a tab already open, take that tab over instead of
     -- opening a second one.
     local shared = require("mdview.adapter.shared_relay")
-    if shared.is_attached() and shared.tab_room() and shared.takeover() then
+    if shared.is_attached() and shared.tab_room() and shared.takeover(target_buf) then
       return
     end
 
-    -- re-open the preview surface for the current buffer
+    -- re-open the preview surface for the given file or the current buffer
     if require("mdview.config").defaults.open_preview_tab then
-      require("mdview.adapter.preview_tab").open(vim.api.nvim_get_current_buf())
+      require("mdview.adapter.preview_tab").open(target_buf or api.nvim_get_current_buf())
     else
-      require("mdview").open()
+      require("mdview").open({ bufnr = target_buf })
     end
     return
   end
@@ -235,13 +245,6 @@ function M.run(fargs, opts)
     browser_cmd = browser_defaults.browser_cmd or browser_defaults.resolved_browser_cmd,
     browser_args = browser_defaults.browser_args,
   }
-
-  -- allow optional file argument: prefer the parsed file_arg when provided
-  local initial_target = nil
-  if file_arg and file_arg ~= "" then
-    local norm = normalize.path(file_arg)
-    initial_target = (norm and norm ~= "") and norm or file_arg
-  end
 
   -- Shared relay (opt-in): attach to the relay another instance already runs
   -- instead of spawning a second one (and opening a second tab).
@@ -295,7 +298,7 @@ function M.run(fargs, opts)
     state.set_attached(true)
 
     -- perform chosen initial push strategy (non-blocking)
-    initial_push_async(push_strategy, try_push_opts, wait_timeout, browser_opts, initial_target)
+    initial_push_async(push_strategy, try_push_opts, wait_timeout, browser_opts, target_path, target_buf)
 
     -- The spawn has read server_port by now, so the override has done its job.
     restore_port()

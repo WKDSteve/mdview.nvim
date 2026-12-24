@@ -154,6 +154,7 @@ local function loaded_buffer_of(abs)
   end
   return nil
 end
+M.loaded_buffer_of = loaded_buffer_of
 
 --- Text of the document at `path` as the preview should show it: the buffer
 --- that has exactly this file open (unsaved edits included) when there is one,

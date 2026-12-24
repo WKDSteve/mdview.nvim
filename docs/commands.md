@@ -6,7 +6,7 @@ mdview.nvim registers a single `:MDView <subcommand>` command (built via
 
 | Command | Description |
 | --- | --- |
-| `:MDView start [file] [cwd=…] [port=N]` | Start the relay and open the preview for the current buffer (or the given file: a relative path is relative to the current directory, and the unsaved text of the buffer that has exactly that file open wins over the file on disk). `cwd=`/`port=` override `server_cwd`/`server_port` for that spawn only. |
+| `:MDView start [file] [cwd=…] [port=N]` | Start the relay and open the preview for the current buffer (or the given file: a relative path is relative to the current directory, and the unsaved text of the buffer that has exactly that file open wins over the file on disk; blanks in the name need no quotes). The file is loaded without a window, the current buffer stays; as with any preview, `browser.behavior = "reuse"` then follows the buffer you edit or switch to (`:MDView pin` holds a document, once its buffer is the current one). A file that does not exist, or is not one mdview previews, is reported and no relay is started. `cwd=`/`port=` override `server_cwd`/`server_port` for that spawn only. |
 | `:MDView stop` | Stop the relay, detach autocommands, and (in isolated mode) close the browser. |
 | `:MDView toggle [file] [cwd=…]` | Start if stopped, stop if running. |
 | `:MDView open` | Re-open a browser tab against the already-running session (does not start a new relay). Its Lua function `require("mdview").open()` also takes a `render` callback that turns a scratch buffer into a [generated view](generated-views.md). |

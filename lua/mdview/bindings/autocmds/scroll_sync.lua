@@ -85,6 +85,9 @@ function M.send_current_position(bufnr)
   if not target or target == "" then
     return
   end
+  if require("mdview.bindings.autocmds.live_push").shows_other(bufnr, target) then
+    return
+  end
 
   local pos = api.nvim_win_get_cursor(0)
   local line = pos[1]
