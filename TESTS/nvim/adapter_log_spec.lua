@@ -218,3 +218,38 @@ describe("adapter.log.show scratch buffer", function()
     end)
   end)
 end)
+
+describe("adapter.log with a file_log_path under ~", function()
+  it("writes below the home directory, from a fast event too", function()
+    local cfg = require("mdview.config").defaults
+    local path0, cwd0 = cfg.file_log_path, vim.fn.getcwd()
+    local home0, profile0 = vim.env.HOME, vim.env.USERPROFILE
+    local home = vim.fn.tempname()
+    vim.fn.mkdir(home .. "/cwd", "p")
+    local ran, written, stray
+    with_clean_overrides(function()
+      log.set_file_log_path(nil)
+      log.set_file_log(true)
+      cfg.file_log_path = "~/logs/relay.log"
+      vim.env.HOME, vim.env.USERPROFILE = home, home
+      vim.api.nvim_set_current_dir(home .. "/cwd")
+      local timer = assert(vim.uv.new_timer())
+      timer:start(1, 0, function()
+        timer:close()
+        ran = { pcall(log.append, "relay line") }
+      end)
+      vim.wait(1000, function()
+        return ran ~= nil
+      end, 5)
+      written = vim.fn.filereadable(home .. "/logs/relay.log") == 1 and vim.fn.readfile(home .. "/logs/relay.log")
+      stray = vim.fn.readdir(home .. "/cwd")
+    end)
+    vim.api.nvim_set_current_dir(cwd0)
+    vim.env.HOME, vim.env.USERPROFILE = home0, profile0
+    cfg.file_log_path = path0
+    vim.fn.delete(home, "rf")
+    assert.same({ true }, ran)
+    assert.same({}, stray)
+    assert.same({ "relay line" }, written)
+  end)
+end)
