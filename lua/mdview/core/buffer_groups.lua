@@ -61,8 +61,6 @@ local colors = {}
 --- buffer -> info, from the last `snapshot`.
 ---@type table<integer, mdview.BufferGroupInfo>
 local snap = {}
---- two or more groups are listed (the last `snapshot`).
-local multi = false
 
 local function warn_once(id, message)
   if warned[id] then
@@ -295,7 +293,7 @@ end
 --- Call it once before a list is built.
 ---@return nil
 function M.snapshot()
-  snap, multi = {}, false
+  snap = {}
   if not active() then
     colors = {}
     return
@@ -335,7 +333,6 @@ function M.snapshot()
   if #order < 2 then
     return
   end
-  multi = true
   for buf, group in pairs(of) do
     snap[buf] = { label = group.label, color = colors[group.key] }
   end
@@ -349,25 +346,9 @@ function M.entry(buf)
   return snap[buf]
 end
 
---- The same for a file by its path (the file dialog): the group of the
---- listed buffer that has it, so the color is the bar's.
----@param path string
----@return mdview.BufferGroupInfo|nil
-function M.entry_of_path(path)
-  local group = M.of(path)
-  if not group then
-    return nil
-  end
-  local color = multi and colors[group.key]
-  if not color then
-    return nil
-  end
-  return { label = group.label, color = color }
-end
-
 ---@private For tests.
 function M._reset()
-  providers, warned, colors, snap, multi = {}, {}, {}, {}, false
+  providers, warned, colors, snap = {}, {}, {}, {}
   M.invalidate()
   cache_cfg = nil
 end
