@@ -173,6 +173,8 @@ function open_tab(buf, key, opts)
   local ok, handle_or_err = pcall(browser_adapter.open, browser_url, browser_opts)
   if ok and handle_or_err then
     state.set_browser(handle_or_err)
+    -- "new_tab" must not open another tab when this buffer is entered later.
+    require("mdview.bindings.autocmds.buffer_switch")._opened[key] = true
     notify("[mdview] opened preview: " .. browser_url, vim.log.levels.INFO)
     return true
   end
