@@ -3,6 +3,8 @@
 -- Provides explicit getter/setter functions and simple validation so other
 -- modules do not mutate the internal table directly.
 
+local redact = require("mdview.helper.redact")
+
 local M = {}
 
 ---@type mdview.core.state.web
@@ -270,6 +272,7 @@ end
 function M.set_token(token)
   local prev = M.runner.token
   M.runner.token = token
+  redact.know(token)
   return prev
 end
 

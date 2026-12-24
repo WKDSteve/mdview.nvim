@@ -7,9 +7,13 @@
 --
 -- Read-only except for probing /health and writing the report; never starts,
 -- stops, or mutates a session.
+--
+-- The report leaves the machine, so no session token is in it: collect() takes
+-- them out of everything it gathered, wherever they stood.
 
 local fn = vim.fn
 local is_windows = require("lib.nvim.cross.platform.is_windows")
+local redact = require("mdview.helper.redact")
 
 local M = {}
 
@@ -183,7 +187,8 @@ function M.collect()
     lines[#lines + 1] = "  (no records)"
   end
 
-  return lines
+  -- As one text: a record can hold line breaks.
+  return vim.split(redact.text(table.concat(lines, "\n")), "\n", { plain = true })
 end
 
 --- Run diagnostics, write the report to `path` (or a timestamped default in
