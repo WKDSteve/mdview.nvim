@@ -93,6 +93,20 @@ local function is_absolute(p)
   return p:match("^/") ~= nil or p:match("^%a:[/\\]") ~= nil
 end
 
+--- The file name a link means: the renderer percent-encodes a link's target
+--- (`[x](<my file.md>)` -> "my%20file.md", "ü.md" -> "%C3%BC.md").
+---@internal
+---@param href string
+---@return string
+local function unescape_href(href)
+  return (
+    href:gsub("%%(%x%x)", function(hex)
+      local byte = tonumber(hex, 16)
+      return byte > 0 and string.char(byte) or nil
+    end)
+  )
+end
+
 ---@internal
 ---@param key string
 ---@param href string
@@ -137,7 +151,12 @@ local function handle_nav(key, href, intent)
     -- session under "reuse".
     local base = require("mdview.bindings.autocmds.live_push").shown_document(key) or key
     local dir = vim.fn.fnamemodify(base, ":h")
-    target = vim.fn.simplify(dir .. "/" .. href)
+    target = vim.fn.simplify(dir .. "/" .. unescape_href(href))
+    if vim.fn.filereadable(target) ~= 1 then
+      -- a name that is meant with its "%20"
+      local literal = vim.fn.simplify(dir .. "/" .. href)
+      target = vim.fn.filereadable(literal) == 1 and literal or target
+    end
   end
   local norm = require("mdview.helper.normalize").path(target)
   if norm then
