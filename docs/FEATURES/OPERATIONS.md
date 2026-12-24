@@ -92,7 +92,8 @@ Writes a single report file capturing the state of every component (config,
 install status, session state, and the rest of what `:checkhealth` reports
 piecemeal) and opens it immediately in a new tab — meant to be copy/pasted
 whole when handing off a bug report, rather than reconstructing the picture
-from several separate commands.
+from several separate commands. Session tokens are replaced by `<redacted>`
+everywhere in it, those of ended sessions in the log extract included.
 
 - **Module:** `lua/mdview/bindings/usrcmds/diagnose.lua`, `lua/mdview/diagnostics.lua`
 - **Usercmds:** `:MDView diagnose [path]`
