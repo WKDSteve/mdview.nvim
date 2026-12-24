@@ -188,8 +188,6 @@ return {
   },
   manual = {
     "The page in the real default browser: :MDView start opens one tab and the focus goes back to Neovim; the tokyonight-dark page, the dimmed sections and the blank lines read well",
-    "With language.nvim installed: :MDView lang de translates the preview, :MDView lang off shows it as written",
-    ":MDView standalone on a saved file: the preview stays open after :qa and follows saves of the file",
-    ":MDView write without a session starts the preview; in the browser a click on a block opens its editor and the caret follows the Neovim cursor",
+    ":MDView write (mdview-open-default: without a session it starts the preview): in the browser a click on a block opens its editor and the caret follows the Neovim cursor",
   },
 }

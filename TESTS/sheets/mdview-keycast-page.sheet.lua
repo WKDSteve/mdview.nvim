@@ -101,8 +101,7 @@ return {
     },
   },
   manual = {
-    "browser.keycast.scope = 'insert_protected' (restart the session): Insert and command-line text show; a typed password of :lua vim.fn.inputsecret('pw: '), a ui.kit secret prompt and keys typed in a :terminal do not",
-    "In a real terminal: :confirm bdelete of a modified buffer does not show the answer",
+    "In a real terminal, browser.keycast.scope = 'insert_protected' (mdview-keycast-secrets checks the other secrets): :confirm bdelete of a modified buffer does not show the answer",
     "The pill reads well on a projector or in a screen recording (size, contrast, position)",
   },
 }
