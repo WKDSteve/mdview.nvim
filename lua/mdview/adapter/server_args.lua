@@ -381,7 +381,10 @@ function M.resolve(cwd_override)
   warn_mismatch_once(chosen.binary, chosen.web_root)
   require("mdview.core.features").warn_configured(chosen)
 
-  local token = gen_token()
+  local token, token_err = gen_token()
+  if not token then
+    return nil, nil, nil, token_err
+  end
   state.set_token(token)
 
   local args = {

@@ -275,11 +275,8 @@ trivial edit:
   shared BufEnter dispatcher: pattern filter, previewable gate, order, shared
   path, reset/re-attach) and `autocmds_lifecycle_spec.lua` (attach/teardown as
   one unit, including lib's records and a restart).
-- `helper/{gen_token,is_windows,safe_buf_get_option}.lua` — one-line
-  re-exports of `lib.nvim`/`vim.fn.sha256`+`vim.uv.hrtime` helpers, or (for
-  `gen_token`) a thin wrapper with no branch of its own to assert against
-  beyond "returns a string" (its actual entropy/uniqueness is `lib.nvim`'s or
-  Neovim's concern, not this plugin's).
+- `helper/{is_windows,safe_buf_get_option}.lua` — one-line re-exports of
+  `lib.nvim` helpers.
 - `test/apply.lua`, `test/diff_harness.lua`, `test/runner.lua` — developer
   tooling for the (dormant) line-diff transport and for manually driving a
   real relay process from a REPL, not code any `:MDView` command path

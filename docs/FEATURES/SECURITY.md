@@ -12,7 +12,8 @@ machine, and a renderer that never emits unsanitized HTML (covered in
 
 The relay binds only to `127.0.0.1`/`localhost` — never a routable interface
 — and every write endpoint additionally requires a per-session token
-generated at `:MDView start` time, compared with a constant-time comparison
+generated at `:MDView start` time (256 bits from the system's random source;
+without one the start is refused), compared with a constant-time comparison
 (`crypto/subtle`) so response timing can't be used to brute-force it. An
 empty expected token never validates, so a misconfigured session fails
 closed rather than open. WebSocket upgrades are further restricted to an

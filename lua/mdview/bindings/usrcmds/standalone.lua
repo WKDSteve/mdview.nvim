@@ -201,7 +201,11 @@ function M.run(file_arg, no_browser, theme_arg)
     -- detached process's stdout goes nowhere, so if the relay chose the token we
     -- could never tell the user the preview URL. That matters for --no-browser,
     -- whose whole point is opening the preview yourself (or from another device).
-    local token = require("mdview.helper.gen_token")()
+    local token, token_err = require("mdview.helper.gen_token")()
+    if not token then
+      notify("[mdview] standalone: " .. tostring(token_err), vim.log.levels.ERROR)
+      return
+    end
     local port = (defaults.server_port or 43219) + 100
     local theme = require("mdview.core.nvim_theme").url_value(tostring(theme_arg or browser_defaults.theme or "github"))
     local highlighter = tostring(browser_defaults.highlighter or "hljs")
