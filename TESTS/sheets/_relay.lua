@@ -24,6 +24,9 @@
 local uri = require("mdview.helper.uri")
 local M = {}
 
+-- LuaJIT starts every process with the same seed: sheets that run at once would try the same ports in the same order.
+math.randomseed(vim.uv.hrtime())
+
 ---@type { msg: string, level: integer? }[]
 _G.msgs = {}
 
