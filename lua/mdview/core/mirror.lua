@@ -47,6 +47,7 @@
 --- preview; they are what the push paths use.
 
 local normkey = require("lib.nvim.fs.normkey")
+local utf8_text = require("mdview.helper.utf8_text")
 
 local api = vim.api
 
@@ -64,6 +65,12 @@ local function read_disk(path)
   end
   local ok, content = pcall(vim.fn.readfile, path)
   if ok and type(content) == "table" then
+    -- Not UTF-8: latin1, as 'fileencodings' has it once the file is loaded.
+    if not utf8_text.is_valid(table.concat(content, "\n")) then
+      return vim.tbl_map(function(line)
+        return vim.iconv(line, "latin1", "utf-8")
+      end, content)
+    end
     return content
   end
   return {}

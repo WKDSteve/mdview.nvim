@@ -58,6 +58,19 @@ describe("mdview.core.mirror with a buffer that is not loaded", function()
     end)
   end)
 
+  it("lines() answers a latin1 file as Neovim shows it once it is loaded", function()
+    with_file({ "# caf\233", "\195\164 stays latin1 too" }, function(path)
+      local buf = vim.fn.bufadd(path)
+      local unloaded = mirror.lines(buf)
+      local encodings = vim.o.fileencodings
+      vim.o.fileencodings = "ucs-bom,utf-8,default,latin1"
+      vim.fn.bufload(buf)
+      vim.o.fileencodings = encodings
+      assert.are.equal("# caf\195\169", unloaded[1])
+      assert.are.same(mirror.lines(buf), unloaded)
+    end)
+  end)
+
   it("lines() is {} for an unloaded buffer whose file does not exist (a :badd of a new name)", function()
     local path = vim.fn.tempname() .. "-not-there.md"
     local buf = vim.fn.bufadd(path)
