@@ -16,7 +16,6 @@ import (
 	"io"
 	"io/fs"
 	"log"
-	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -157,8 +156,7 @@ func main() {
 	if standalone {
 		watchKey = filepath.ToSlash(watchPath)
 	}
-	mime.AddExtensionType(".wasm", "application/wasm")
-	fileServer := http.FileServer(http.Dir(*webRoot))
+	fileServer := withContentTypes(http.FileServer(http.Dir(*webRoot)))
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", handleHealth)
@@ -545,6 +543,7 @@ func handleAsset(registry *relay.Registry, token string) http.HandlerFunc {
 
 		w.Header().Set("Content-Security-Policy", assetCSP)
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		setContentType(w, resolved)
 		http.ServeFile(w, r, resolved)
 	}
 }
