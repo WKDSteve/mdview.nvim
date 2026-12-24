@@ -66,7 +66,7 @@ return {
       timeout = 30000,
       note = "mdview opens a tab for doc.md (the stand-in browser)",
     },
-    { wait = [[#_G.browser() == 1]], timeout = 15000, note = "one browser call" },
+    { wait = [[_G.browser_calls(1, 14000)]], timeout = 15000, note = "one browser call" },
     {
       lua = [[_G.doc_key = require("mdview.core.state").get_preview_key()
       assert(_G.doc_key, "no preview key after open")
@@ -87,15 +87,21 @@ return {
     { expect = [[#_G.browser() == _G.calls0]], note = "no browser was started for it" },
     { lua = [[assert(_G.again("reuse"))]], timeout = 30000, note = "open it a second time" },
     { wait = [[_G.saw("doc", "VIEW-MARKER-reuse") >= 2]], timeout = 15000, note = "it is sent into that tab again" },
+    -- Said once per `open`: the relay's answer to the second one must be in before the behavior changes below, or
+    -- that one is decided as "new_tab" and starts a tab of its own.
     {
-      expect = [[#_G.browser() == _G.calls0 and _G.heard("the view is already open in a tab")]],
-      note = "still no browser; it says the view is already open",
+      wait = [[#vim.tbl_filter(function(m)
+        return m.msg:find("the view is already open in a tab", 1, true) ~= nil
+      end, _G.msgs) == 2]],
+      timeout = 15000,
+      note = "it says both times that the view is already open",
     },
+    { expect = [[_G.browser_calls(_G.calls0)]], note = "still no browser" },
 
     -- new_tab
     { lua = [[_G.behavior("new_tab"); _G.calls1 = #_G.browser()]] },
     { lua = [[assert(_G.view("newtab"))]], timeout = 30000, note = "open another view under new_tab" },
-    { wait = [[#_G.browser() == _G.calls1 + 1]], timeout = 15000, note = "a tab is started for it" },
+    { wait = [[_G.browser_calls(_G.calls1 + 1, 14000)]], timeout = 15000, note = "a tab is started for it" },
     {
       lua = [[_G.join("view", require("mdview.helper.target_key").resolve(_G.views.newtab))]],
       timeout = 30000,
@@ -104,7 +110,7 @@ return {
     { wait = [[_G.saw("view", "VIEW-MARKER-newtab") >= 1]], timeout = 15000, note = "and shows the view" },
     { lua = [[assert(_G.again("newtab"))]], timeout = 30000, note = "open it a second time" },
     { wait = [[_G.saw("view", "VIEW-MARKER-newtab") >= 2]], timeout = 15000, note = "the tab gets it again" },
-    { expect = [[#_G.browser() == _G.calls1 + 1]], note = "and no second tab is started" },
+    { expect = [[_G.browser_calls(_G.calls1 + 1)]], note = "and no second tab is started" },
 
     {
       lua = [[for _, t in pairs(_G.tabs) do t.job:kill(9) end]],

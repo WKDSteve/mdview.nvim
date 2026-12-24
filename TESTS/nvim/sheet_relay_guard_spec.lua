@@ -1,7 +1,8 @@
 -- @cache-inputs TESTS/sheets/
 ---@module 'tests.nvim.sheet_relay_guard_spec'
 -- What the helpers of the relay sheets (TESTS/sheets/_relay.lua) do when a sheet goes wrong: the detached relay of
--- `:MDView standalone` ends with the sheet's editor however that one ends. The "relay" is a Neovim that waits; no relay and no browser is started.
+-- `:MDView standalone` ends with the sheet's editor however that one ends, and a wrong number of browser calls is
+-- reported with the calls. The "relay" is a Neovim that waits; no relay and no browser is started.
 
 ---@diagnostic disable: undefined-global
 
@@ -110,5 +111,32 @@ describe("a relay sheet that goes wrong", function()
     vim.fn.delete(vim.g.mdview_sheet_fixture, "rf")
     vim.g.mdview_sheet_fixture = nil
     assert.are.same({ 4242 }, pids)
+  end)
+
+  it("a wrong number of browser calls names the calls and hides the token", function()
+    dofile(root .. "/TESTS/sheets/_relay.lua")
+    local calls = { { argv = { "--new-window", "http://localhost:1/?key=/a.md&token=secret&theme=github" } } }
+    _G.browser = function()
+      return calls
+    end
+    _G.msgs = { { msg = "[mdview] failed to open browser: no such\nprogram" } }
+    assert(_G.browser_calls(1))
+    assert.are.equal(false, _G.browser_calls(2, 60000))
+
+    local ok, err = pcall(_G.browser_calls, 2)
+    assert(not ok, "one call passed for two")
+    for _, part in ipairs({
+      "started 1 times, not 2 |",
+      "call 1: --new-window http://localhost:1/?key=/a.md&token=...&theme=github",
+      "session attached: false",
+      "message: [mdview] failed to open browser: no such program",
+    }) do
+      assert(err:find(part, 1, true), part .. " is missing in: " .. err)
+    end
+    assert(not err:find("secret", 1, true), err)
+
+    calls[2], calls[3] = calls[1], calls[1]
+    ok, err = pcall(_G.browser_calls, 2, 60000)
+    assert(not ok and err:find("started 3 times, not 2", 1, true), "too many calls passed: " .. tostring(err))
   end)
 end)

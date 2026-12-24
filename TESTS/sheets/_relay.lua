@@ -209,6 +209,37 @@ function _G.browser()
   return require("testing.fake_programs").read(vim.env.TESTING_FAKES, "mdview-sheet-browser")
 end
 
+---Whether the browser stand-in was called `n` times in all. Any other number is an error that says what there is to
+---know: every call with its arguments (without the session token), the session and the last messages. With `ms`, for a
+---`wait` step: too few calls are `false` until `ms` after the first question, below the timeout of the step, whose own
+---message knows nothing of this. It does not wait itself: a tab is started after a `vim.wait` of mdview, and a wait
+---that runs inside that one keeps it, and the tab, until it is over.
+---@param n integer
+---@param ms? integer
+---@return boolean
+function _G.browser_calls(n, ms)
+  local calls = _G.browser()
+  if #calls == n then
+    return true
+  end
+  _G.browser_asked = _G.browser_asked or {}
+  _G.browser_asked[n] = _G.browser_asked[n] or vim.uv.hrtime()
+  if #calls < n and (vim.uv.hrtime() - _G.browser_asked[n]) / 1e6 < (ms or 0) then
+    return false
+  end
+  local said = {}
+  for i, call in ipairs(calls) do
+    said[#said + 1] = ("call %d: %s"):format(i, table.concat(call.argv, " "))
+  end
+  local state = require("mdview.core.state")
+  said[#said + 1] = ("session attached: %s, relay: %s"):format(state.is_attached(), state.get_server() ~= nil)
+  for i = math.max(1, #_G.msgs - 4), #_G.msgs do
+    said[#said + 1] = "message: " .. _G.msgs[i].msg
+  end
+  local text = table.concat(said, " | "):gsub("token=[^&%s]+", "token=..."):gsub("%s*\n%s*", " ")
+  error(("the browser was started %d times, not %d | %s"):format(#calls, n, text), 0)
+end
+
 ---`http://127.0.0.1:<port>/<route>?token=<token>` of the running session, plus `query` (already encoded).
 ---@param route string
 ---@param query? string
