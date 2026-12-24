@@ -869,7 +869,14 @@ local function handle_field(key, name, value, doc)
       if tag_has_name(text:sub(pos[1], pos[2]), #"<textarea", name) then
         local close_start = text:find("</textarea>", pos[2] + 1, true)
         if close_start then
-          local new_text = text:sub(1, pos[2]) .. escape_text(value) .. text:sub(close_start)
+          -- A CRLF file loaded with 'fileformat' unix carries its "\r" in the
+          -- lines; the browser sends none, and the new lines get what the old had.
+          local body = text:sub(pos[2] + 1, close_start - 1)
+          local new_body = escape_text(value):gsub("\r\n", "\n")
+          if (body:find("\n", 1, true) and body or text):find("\r\n", 1, true) then
+            new_body = new_body:gsub("\n", "\r\n")
+          end
+          local new_text = text:sub(1, pos[2]) .. new_body .. text:sub(close_start)
           apply_buffer_text(buf, new_text, old_lines, key)
           return
         end
