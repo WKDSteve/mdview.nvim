@@ -360,6 +360,10 @@ function M.start(opts)
         -- Record which room the visible tab watches so the "reuse"
         -- browser_behavior can route later buffers' content here.
         state.set_preview_key(key)
+        -- "new_tab" must not open another tab when this buffer is entered again
+        -- (the claim below may still be out by then).
+        local tab_opened = require("mdview.bindings.autocmds.buffer_switch")._opened
+        tab_opened[key] = true
         require("mdview.adapter.control").await_tab(key)
 
         local function open_tab()
@@ -382,6 +386,7 @@ function M.start(opts)
             state.set_browser(handle_or_err)
             log.debug("launcher: browser autostart successful", nil, "launcher", true)
           else
+            tab_opened[key] = nil
             notify(
               ("[mdview.bindings.usrcmds] browser adapter failed: %s"):format(tostring(handle_or_err)),
               vim.log.levels.WARN
