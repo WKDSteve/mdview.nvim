@@ -57,7 +57,7 @@ describe("one tab per document under new_tab", function()
   local function tabs()
     return table.concat(
       vim.tbl_map(function(url)
-        return vim.fs.basename(vim.uri_decode(url:match("[?&]key=([^&]*)")))
+        return vim.fs.basename(require("lib.nvim.uri").decode(url:match("[?&]key=([^&]*)")))
       end, opened),
       " "
     )

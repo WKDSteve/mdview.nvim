@@ -346,7 +346,7 @@ function _G.opened(n)
   local calls = _G.browser()
   local call = calls[n or #calls]
   local key = call and table.concat(call.argv, " "):match("[?&]key=([^&%s]+)")
-  return key and vim.uri_decode(key)
+  return key and require("lib.nvim.uri").decode(key)
 end
 
 ---Whether the current buffer contains `text` (plain).

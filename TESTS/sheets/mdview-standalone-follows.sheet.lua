@@ -36,8 +36,8 @@ return {
           local pid = m.msg:match("standalone preview started %(pid (%d+)%)")
           local port, key, token = m.msg:match("http://localhost:(%d+)/%?key=([^&%s]+)&token=([^&%s]+)")
           if pid and port then
-            _G.pid, _G.key = tonumber(pid), vim.uri_decode(key)
-            _G.session = { port = tonumber(port), token = vim.uri_decode(token) }
+            _G.pid, _G.key = tonumber(pid), require("lib.nvim.uri").decode(key)
+            _G.session = { port = tonumber(port), token = require("lib.nvim.uri").decode(token) }
             return true
           end
         end
