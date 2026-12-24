@@ -111,6 +111,37 @@ local push_throttle = nil
 ---@type integer|nil
 local push_throttle_ms = nil
 
+--- Push an edit or a save of `bufnr`, without taking a tab away from the document
+--- in front. `:wa`, an autosave and an edit that waited for the throttle all reach
+--- buffers the person is not in (any more): with `browser.behavior = "reuse"` the
+--- one tab would jump to them. Such a buffer only updates the tabs that show it.
+---@param bufnr integer
+---@param opts { full?: boolean, reason?: string }|nil
+---@return nil
+local function push_in_place(bufnr, opts)
+  if not api.nvim_buf_is_valid(bufnr) then
+    return
+  end
+  local path = normalize.path(api.nvim_buf_get_name(bufnr))
+  local shown = path and M.shown_document(target_key.resolve(bufnr) or path)
+  if not shown or shown == path then
+    M.push_buffer_changes(bufnr, opts)
+    return
+  end
+  -- During the autocmd of a `:wa` the written buffer is the current one, so who
+  -- is in front is only known once it is over.
+  vim.schedule(function()
+    if not api.nvim_buf_is_valid(bufnr) then
+      return
+    end
+    if bufnr == api.nvim_get_current_buf() then
+      M.push_buffer_changes(bufnr, opts)
+    else
+      M.refresh_shown(bufnr)
+    end
+  end)
+end
+
 ---@internal
 ---@return nil
 local function cancel_pending()
@@ -254,7 +285,7 @@ function M.attach(group)
         return
       end
       log.debug("TextChanged fired, buf: " .. bufnr, nil, "livepush", true)
-      M.push_buffer_changes(bufnr)
+      push_in_place(bufnr)
     end)
   end
 
@@ -295,7 +326,7 @@ function M.attach(group)
       log.debug("BufWritePost fired, full push, buf: " .. args.buf, nil, "livepush", true)
       -- Force a full snapshot on save: cheap resync point that reseeds
       -- the relay's LastPayload and heals any diff desync.
-      M.push_buffer_changes(args.buf, { full = true, reason = "save" })
+      push_in_place(args.buf, { full = true, reason = "save" })
     end)
   end
 
