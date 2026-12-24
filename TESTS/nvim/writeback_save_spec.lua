@@ -193,6 +193,29 @@ describe("mdview.adapter.writeback_save", function()
     assert.equals("- [x] one", on_disk()[1])
   end)
 
+  it("saves what is waiting when Neovim ends", function()
+    config.defaults.browser.write_back_save_debounce_ms = 60000
+    local state = require("mdview.core.state")
+    local runner = require("mdview.adapter.runner")
+    local proc0, close0, stop0 = state.get_proc(), ws.send_close, runner.stop_server
+    local saved_at_stop
+    ws.send_close = function() end
+    runner.stop_server = function()
+      saved_at_stop = on_disk()[1]
+    end
+    state.set_proc({ handle = {}, pid = 0 })
+    local group = vim.api.nvim_create_augroup("mdview_spec_writeback_leave", { clear = true })
+    require("mdview.bindings.autocmds.vim_leave").attach(group)
+    tick(true)
+    local before = on_disk()[1]
+    vim.api.nvim_exec_autocmds("VimLeavePre", { group = group })
+    vim.api.nvim_del_augroup_by_id(group)
+    state.set_proc(proc0)
+    ws.send_close, runner.stop_server = close0, stop0
+    assert.equals("- [ ] one", before)
+    assert.equals("- [x] one", saved_at_stop)
+  end)
+
   it("pushes nothing for the debounced save, and does for a normal write", function()
     local group = vim.api.nvim_create_augroup("mdview_spec_writeback_push", { clear = true })
     live.attach(group)
