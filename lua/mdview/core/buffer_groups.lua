@@ -23,6 +23,7 @@
 
 local api = vim.api
 
+local expand_path = require("lib.nvim.cross.fs.expand_path")
 local notify = require("lib.nvim.notify").create("").notify
 
 local M = {}
@@ -172,10 +173,11 @@ local function ask(id, what, fn, path)
   return group
 end
 
+--- `path` is a real name here: a `$NAME` in it is not a variable.
 ---@param path string
 ---@return string
 local function norm(path)
-  local p = vim.fs.normalize(path)
+  local p = vim.fs.normalize(path, { expand_env = false })
   if vim.fn.has("win32") == 1 then
     p = p:lower()
   end
@@ -190,11 +192,11 @@ local function by_folders(folders, path)
   local p = norm(path)
   for _, folder in ipairs(folders) do
     if type(folder) == "string" and folder ~= "" then
-      local base = norm(vim.fn.expand(folder))
+      local base = norm(expand_path(folder))
       if p:sub(1, #base + 1) == base .. "/" then
         local sub = p:sub(#base + 2):match("^([^/]+)/")
         if sub then
-          local real = vim.fs.normalize(path):sub(#base + 2):match("^([^/]+)/")
+          local real = vim.fs.normalize(path, { expand_env = false }):sub(#base + 2):match("^([^/]+)/")
           return { key = base .. "/" .. sub, label = real or sub }
         end
       end

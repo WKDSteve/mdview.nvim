@@ -247,6 +247,40 @@ describe("buffer groups", function()
     assert.is_nil(e[loose].group)
   end)
 
+  it("a listed folder: a variable is resolved once, the rest is a name", function()
+    vim.env.MDVIEW_SPEC_DIR = "elsewhere"
+    local seen = {}
+    vim.fn.mkdir(root .. "/3/a1", "p") -- what `a[1]` would be as a pattern
+    for i, name in ipairs({ "with space", "$MDVIEW_SPEC_DIR", "a[1]", "50%", "#1", "`mkdir marker`" }) do
+      vim.env.MDVIEW_SPEC_BASE = root .. "/" .. i .. "/" .. name
+      bcfg.defaults.buffer_colors = { "$MDVIEW_SPEC_BASE" }
+      groups._reset()
+      local a, b = buf_for(i .. "/" .. name .. "/one/a.md"), buf_for(i .. "/" .. name .. "/two/b.md")
+      local e = entries()
+      seen[#seen + 1] = { name, e[a].group and e[a].group.label, e[b].group and e[b].group.label }
+    end
+    vim.env.MDVIEW_SPEC_DIR, vim.env.MDVIEW_SPEC_BASE = nil, nil
+    assert.same({
+      { "with space", "one", "two" },
+      { "$MDVIEW_SPEC_DIR", "one", "two" },
+      { "a[1]", "one", "two" },
+      { "50%", "one", "two" },
+      { "#1", "one", "two" },
+      { "`mkdir marker`", "one", "two" },
+    }, seen)
+    assert.is_nil(vim.uv.fs_stat(vim.fn.getcwd() .. "/marker"), "nothing of a name is run")
+  end)
+
+  it("subfolders of a listed folder are told apart by their real names", function()
+    vim.env.MDVIEW_SPEC_DIR = "elsewhere"
+    bcfg.defaults.buffer_colors = { root }
+    local a, b = buf_for("$MDVIEW_SPEC_DIR/a.md"), buf_for("elsewhere/b.md")
+    local e = entries()
+    vim.env.MDVIEW_SPEC_DIR = nil
+    assert.same("$MDVIEW_SPEC_DIR", e[a].group and e[a].group.label)
+    assert.same("elsewhere", e[b].group and e[b].group.label)
+  end)
+
   it("browser.buffer_colors as a function is a provider of the setting; a provider wins over it", function()
     bcfg.defaults.buffer_colors = function()
       return { key = "all", label = "everything" }
