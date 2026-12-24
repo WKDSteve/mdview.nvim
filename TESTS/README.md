@@ -43,8 +43,9 @@ per-case timeout).
 [testing.nvim docs/SHEETS.md](https://github.com/WKDSteve/testing.nvim/blob/main/docs/SHEETS.md))
 in a child Neovim with a UI attached, one case `sheet:<id>` each.
 The sheets with a real page (`engine = "multi"`: the editor child and a Chromium)
-run in `sheets_page_spec.lua`, so each of the two files has the file time limit
-to itself; they need the client bundle (`npm run build`, which needs Rust with
+run in `sheets_page_spec.lua`, and the ones that take the stand-in relay too
+(below) in `sheets_standin_spec.lua`, so each of the three files has the file
+time limit to itself; the page sheets need the client bundle (`npm run build`, which needs Rust with
 the `wasm32-unknown-unknown` target and `wasm-pack` for the renderer; on the
 private machine `wasm-pack` comes from the nvim config's `scripts/install-tools`;
 CI builds it on its ubuntu leg) and Playwright at the version of `.testing.lua`
@@ -69,6 +70,17 @@ the shared relay, `:MDView standalone`, `:checkhealth`, `:MDView diagnose` and
 `:MDView paragraph` with a tab per document. They need the relay built
 (`npm run build:go`; CI builds it before the suite) and are a reported skip
 without it. `testing perf` measures the processes of the plugin through them.
+
+The sheets about Neovim's side of the preview (`_relay.lua`, `either = true`:
+`mdview-behavior`, `-from-page`, `-any-file`, `-spotlight-commands`,
+`-keycast-secrets`, `-relay-trouble`, `-quit`, ...) take that relay too, and
+where it is not built a stand-in in node, `TESTS/sheets/relay_standin.mjs`,
+which speaks the same HTTP and WebSocket protocol in memory. Their measure
+`real relay (1) or stand-in (0)` says which it was. `relay_standin_spec.lua`
+holds the stand-in to the Go sources (`TESTS/sheets/relay_routes.json`: routes,
+methods, token check) and sends one list of requests to both, expecting the same
+status codes. A route added to `native/server/main.go` needs a line in that JSON
+file and a handler in the stand-in.
 
 The state guard is strict (`state = "error"` in `.testing.lua`): a case that
 leaves a buffer, window, tab page, autocmd, keymap or user command behind
@@ -101,9 +113,9 @@ files:
   against a relay that is really there. Not run by CI. Run with
   `nvim --headless -u NONE -i NONE -c "luafile TESTS/e2e_session.lua" -c "qa!"`;
   it prints `MDVIEW_E2E_OK` and exits non-zero on the first failed check.
-- `TESTS/CHECK.md` — a hand-run manual release checklist (things that need a
-  real browser/eyes, e.g. the `browser.behavior` matrix, opt-in experimental
-  features "feeling" right). Not automated by design.
+- `TESTS/CHECK.md` — what stays with a person at a release (looks, feel, a real
+  browser and window manager), one line each with its reason, and which sheet
+  covers what used to be checked by hand.
 - `testfile.md`, `linkfile.md`, `any_file/`, `resources/` — fixture documents
   and binary/script samples the manual checklist and the client tests point a
   real preview at (links, images, non-Markdown files for `any_file`). Not
