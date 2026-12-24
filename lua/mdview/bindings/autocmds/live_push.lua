@@ -355,15 +355,22 @@ function M.attach(group)
   -- :file / :saveas gives the shown buffer another name. The room remembers the
   -- old path as the document on screen, which no buffer carries any more, so a
   -- write-back would find none. Pushing the (current) buffer announces the new
-  -- path, as any push of a document does.
+  -- path, as any push of a document does. Not from inside the event: `:terminal`
+  -- (and many a plugin's scratch buffer) names its buffer first and sets
+  -- 'buftype' after that, so only then it is known not to be a document.
   local function on_rename(args)
     if args.buf ~= api.nvim_get_current_buf() then
       return
     end
     ws_client.wait_ready(function(ok)
-      if ok and api.nvim_buf_is_valid(args.buf) then
-        M.push_buffer_changes(args.buf, { full = true, reason = "refresh" })
+      if not ok then
+        return
       end
+      vim.schedule(function()
+        if api.nvim_buf_is_valid(args.buf) and args.buf == api.nvim_get_current_buf() then
+          M.push_buffer_changes(args.buf, { full = true, reason = "refresh" })
+        end
+      end)
     end)
   end
   local opts_c = {
