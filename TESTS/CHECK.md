@@ -1,201 +1,65 @@
-# Manual test tasks (in a real Neovim)
+# Checks that stay with a person
 
-1. `browser.behavior`: test with two MD files — `reuse` (one tab follows), `new_tab`, `manual`.
-    **Enable the opt-in features one by one** (`setup({ experimental = { … = true } })`)
-1. `click_navigate = true` → click a relative link `[x](other.md)` → nvim opens `other.md`, the preview follows.
-2. `reverse_scroll = true` → scroll in the browser → the nvim cursor follows (with ~250 ms lag, now `transport.inbound_poll_ms` — **please judge here whether it "feels ok"**, that could not be assessed headless; if it does not, that key is the dial).
-3. `webtransport = true` → should fall back to WebSocket transparently (no HTTP/3 backend), the preview works normally.
-    **Cross-platform (if possible)**
-1. Test `:MDView start` once on Linux — the shim should catch the lib.nvim bug; once lib.nvim itself is fixed, the shim can go.
+Most of what stood here is run by test sheets now (second table). This list is
+only what a machine cannot say: how something looks or feels, and what a real
+browser, window manager or operating system does. One line each, with the
+reason.
 
----
+| What to do | What to see | Why by hand |
+|---|---|---|
+| `:MDView start` with the default browser, on each OS you release for | one tab comes up with the document and follows typing; the focus goes back to Neovim (`browser.focus = "nvim"`); on Linux the shim for lib.nvim holds | the browser and the window manager decide this; the opener of Windows and macOS cannot be replaced by a stand-in |
+| `:MDView stop`, and quitting Neovim | the tab closes | a browser may refuse to close a tab; the sheets see only the request |
+| `experimental.reverse_scroll`: scroll in the browser | the lag feels right; if not, `transport.inbound_poll_ms` is the dial | a judgement |
+| `any_file` with `TESTS/any_file/sample.lua`: scroll through the buffer | the page follows in proportion, and the lag feels right | a judgement |
+| `:Spotlight toggle` on a token that is in a paragraph, in `inline code`, in a fenced block and in a table | the colors look as in Neovim and are readable; the switch does not flicker | a judgement on a real screen |
+| The keycast pill on a projector or in a recording | size, contrast and position are right | a judgement |
+| `browser.keycast.scope = "insert_protected"` in a terminal: `:confirm bdelete` of a modified buffer | the answer is not shown | a headless editor never hands those keys to `vim.on_key`, so a sheet would always pass |
+| `experimental.webtransport` with a browser that has it | the preview works, over HTTP/3 or on the WebSocket | HTTP/3 needs a real browser and the real relay |
+| `:MDView standalone` on a saved file | a tab in the default browser; it follows saves and stays after `:qa` | the relay itself opens the browser |
+| Two Neovim instances with `shared_relay.enabled` | the second start opens no tab; the focused instance is the one shown; the tab closes after both quit | focus events of two real terminals |
+| First start without a local build (`mdview.install`) | relay and client are downloaded and verified | needs the network; a sheet must never fetch a release |
 
-## `any_file` — release check · PASSED 2026-08-30
+The sheets with a picture carry their own judgement lines (`judge` in
+`TESTS/sheets/*.sheet.lua`: preview, cursor band, nvim highlighter, spotlight
+mirror); `testing sheets step <id>` shows them one by one.
 
-**Result: all five cases pass.** Per the verdict at the bottom of this section
-the key left `experimental` on 2026-08-30 and is documented as supported;
-`experimental.any_file` remains as a deprecated alias. Keep this section: it is
-the regression checklist for the feature, and the per-case notes below record
-what "correct" actually looked like when it was signed off.
+## What the sheets took over
 
-The run went through a real Neovim (`nvim --headless --listen`, driven over
-`--remote-expr`, so every autocmd fired in the normal event loop) with only
-mdview.nvim + lib.nvim on the runtimepath, against a locally built relay and
-`dist/client`, with the preview tab opened by hand against the URL the
-production launcher built. What that setup does *not* cover is the one thing
-noted per case below: the human judgement on whether the lag "feels ok".
+"Page" is the half the browser draws, with the test that covers it.
 
-Built 2026-08-24, and until this run verified only through the Lua harness (55
-tests), the client vitest (95 tests) and a browser check over the relay in
-standalone `--watch`. None of those go through Neovim's autocmd chain — and
-that chain is exactly what this flag changes, which is why it was not shippable
-until the cases below passed in a real editor.
+| Was checked by hand | Sheet | Page |
+|---|---|---|
+| `browser.behavior`: `reuse`, `new_tab`, `manual` with two files | `mdview.behavior` | - |
+| `click_navigate`: a relative link opens the file, the preview follows; a missing file | `mdview.from-page` | `TESTS/client/clickNav*.test.ts` |
+| `reverse_scroll`: the cursor follows the page; a click sets the cursor; a saved block | `mdview.from-page` | `TESTS/client/` (scrollSync, clickCursor, blockEdit) |
+| `webtransport`: relay flag, URL, the preview on the WebSocket | `mdview.webtransport` | `TESTS/client/transportFactory.test.ts` |
+| `:MDView start` on Linux up to `xdg-open`; `:MDView write` without a session | `mdview.open-default` | - |
+| `any_file` 1 to 4: open, scroll, breadcrumbs and export, terminal/help/quickfix/log left out | `mdview.any-file` | `TESTS/client/` (languageForPath, fileKind) |
+| `any_file` 5: the flag off | `mdview.any-file-off` | `mdview.cursor-band-page` |
+| Spotlight 1 to 5, 7, 8: toggle on a word and on a part of one, edit, `clear`, `sets switch`, colorscheme, off/on, `spotlight_sync = false`, the cap | `mdview.spotlight-commands`, `mdview.spotlight-mirror` | `TESTS/browser/spotlight_mirror.e2e.mjs` |
+| Spotlight 6: reload of the tab | - | `TESTS/browser/spotlight_mirror.e2e.mjs` |
+| Spotlight 9: without spotlight.nvim | `mdview.without-spotlight` | - |
+| Keycast: password question, secret prompt, terminal | `mdview.keycast-secrets` | `mdview.keycast-page` |
+| A taken port, stop and start, a killed relay | `mdview.relay-trouble` | - |
+| Quitting Neovim: relay gone, tab told to close | `mdview.quit` | - |
+| A relay that never answers, or ends at once | `mdview.relay-silent`, `mdview.relay-exit` | - |
 
-**What the flag does**, so the expectations below have a reason:
+### Which relay a sheet ran with
 
-1. `mdview.config.merge` sets `ft_pattern = { "*" }`, so every preview-driving
-   autocmd now fires for *every* named buffer, not just `*.md`.
-2. `mdview.helper.previewable.is()` becomes the gate that keeps the rest out —
-   `buftype ~= ""` (terminal, help, quickfix, nofile/scratch, prompt),
-   nameless buffers, `log_buffer_name` (`mdview://logs`), binary buffers.
-   Before this flag that exclusion was an accidental side effect of the
-   Markdown-only `ft_pattern`; now it is explicit logic, and therefore
-   something that can have a hole in it.
-3. The client renders non-Markdown as a syntax-highlighted read-only code view
-   (extension -> language, `src/client/highlight/languageForPath.ts`) instead
-   of through the Markdown WASM renderer. Scroll-sync falls back to
-   proportional — no per-line sourcepos, so no cursor line bar.
+- `mdview.relay-silent` and `mdview.relay-exit` **always** use the stand-in
+  (`TESTS/sheets/relay_standin.mjs`): the real relay does not fail that way on
+  demand. They show Neovim's side only.
+- `mdview.spotlight-mirror` needs the real relay.
+- Every other sheet of the table takes the real relay when this checkout has
+  built one (`node scripts/build-go.mjs`) and the stand-in when not. Its
+  measure `real relay (1) or stand-in (0)` says which it was, and the spec case
+  "answers as the real relay does" is `n/a` where there was none. A run with
+  the stand-in proves nothing about the relay.
+- `TESTS/nvim/relay_standin_spec.lua` keeps the stand-in to the Go sources:
+  routes, methods, token check, status codes.
 
-Config for the whole run:
+## Earlier hand runs
 
-```lua
-require("mdview").setup({ any_file = true })
-```
-
-Fixtures: `TESTS/any_file/` — `sample.lua`, `sample.py`, `sample.sh`,
-`control.md`. All four are taller than one screen so scrolling has room.
-
-### 1. Open and render
-
-`:e TESTS/any_file/sample.lua` -> `:MDView start`. Repeat with `sample.py`.
-
-- **Expected**: a browser tab opens and shows the file as highlighted code —
-  Lua keywords coloured, comments dimmed, no Markdown structure imposed.
-- **Fails as**: no highlighting at all (extension missing from
-  `languageForPath.ts`), or the Markdown renderer ran anyway — `#` comments
-  turn into H1 headings, indented lines into code blocks, the file reads as
-  scrambled prose.
-- **Note down**: which of the two, and for which extension.
-- **2026-08-30**: pass. `.lua`, `.py` and `.sh` all render as highlighted code,
-  no Markdown structure imposed — in `sample.py` and `sample.sh` the
-  heading-shaped `#` lines stay comments. Shell highlighting is thinner than
-  Lua's (`for`/`in`/`do` coloured, `echo`/`printf` not); that is hljs's bash
-  grammar, not the preview path.
-
-### 2. Scroll sync
-
-With `sample.lua` previewed, scroll to the middle of the buffer, then to the
-end.
-
-- **Expected**: the browser follows *proportionally* — halfway down the buffer
-  puts the page roughly halfway down. No exact line match, and **no cursor
-  line bar** (there is no per-line sourcepos for code).
-- **Fails as**: the page does not move at all, or it jumps to the top / a
-  wrong offset because something still expects sourcepos.
-- **Note down**: whether the proportional lag "feels ok" — same judgement call
-  as `reverse_scroll` above, it cannot be assessed headless.
-- **2026-08-30**: pass, measured rather than judged. Cursor on line 35 of 70 put
-  the scroller at ratio 0.486, line 70 at 0.985 — proportional, as designed. No
-  `.mdview-cursor-bar` in the DOM and zero `[data-sourcepos]` nodes on the code
-  path, versus a visible bar and 20 sourcepos nodes on `control.md`. **Open:**
-  whether the lag feels right is still unjudged — that needs a person scrolling,
-  not a driven session.
-
-### 3. Breadcrumbs on `#`-comment languages
-
-`:e TESTS/any_file/sample.py`, move the cursor through the file (the
-heading-shaped comments around `# Setup` / `# ## Helper functions` are the
-trap), then `:MDView breadcrumbs`. Repeat with `sample.sh`.
-
-- **Expected**: every entry for these files reads `(top)`. `core/breadcrumbs.lua`
-  only scans for ATX headings when the filetype is `markdown`/`md`; in Python
-  and Shell `#` is a comment marker.
-- **Fails as**: the comment lines appear as outline entries — the filetype gate
-  did not hold (e.g. `filetype` was still empty when the autocmd fired).
-- **2026-08-30**: pass. Cursor walked over every heading-shaped comment in
-  `sample.py` and `sample.sh`; both files produced exactly one entry each, both
-  `(top)`. The same walk over `control.md` in the same session collected its
-  four real headings — so the gate is a gate, not a dead code path.
-- **Then also**: `:MDView breadcrumbs export` and check the written file shows
-  the same thing.
-
-### 4. The exclusions
-
-With the preview running on `sample.lua`, open each of these and watch whether
-the preview switches to it:
-
-- `:terminal`
-- `:help autocmd`
-- `:copen` (fill it first, e.g. `:vimgrep /line/ TESTS/any_file/sample.lua`)
-- `:MDView log` (mdview's own log buffer, `mdview://logs`)
-
-- **Expected**: none of them triggers a push; the preview keeps showing
-  `sample.lua`.
-- **Fails as**: the preview switches to the terminal or the quickfix contents.
-  The log buffer is the worst case — previewing it writes to the log, which
-  pushes again, which writes again.
-- **Why this case exists at all**: with `ft_pattern = { "*" }` the autocmds now
-  *do* fire for these buffers. Only `previewable.is()` stops them.
-- **2026-08-30**: pass. `previewable.is()` returned false for all four
-  (`buftype` = `terminal` / `help` / `quickfix` / `nofile`), the preview kept
-  showing `sample.lua` throughout, and the log ring stayed at 7 lines — no sign
-  of the log-buffer feedback loop.
-
-### 5. Regression with the flag off
-
-Restart Neovim with `experimental = { any_file = false }` (or the key omitted).
-
-- **Expected**: `control.md` previews exactly as it did before this feature —
-  Markdown renderer, exact scroll sync, cursor line bar. On `sample.lua` the
-  *live* path stays silent: `ft_pattern` is back to `*.md`/`*.markdown`/`*.mdx`,
-  so edits in it never reach the browser and switching to it does not change
-  what the preview shows. (`:MDView start` itself does not gate on filetype —
-  it pushes whatever buffer is current — so the interesting observation is what
-  happens *after* that first push, not the push itself. Note down what you see
-  either way; this is the one expectation here that was reasoned from the code
-  rather than measured.)
-- **Fails as**: anything at all differs on the Markdown path. `previewable.is()`
-  sits in the *shared* path, so a bug there breaks the default too — an
-  experimental flag that misbehaves while switched off.
-- **2026-08-30**: pass. `control.md` rendered through the Markdown renderer with
-  20 `[data-sourcepos]` nodes and a visible `.mdview-cursor-bar`. On
-  `sample.lua` `previewable.is()` was false, and an unsaved probe edit plus a
-  cursor move never reached the browser — the tab kept showing `control.md`.
-  The reasoned-not-measured expectation in the paragraph above therefore holds
-  as written.
-
-### Verdict
-
-**2026-08-30: all five passed; `experimental` dropped from the key.** The
-original decision table, kept for re-runs:
-
-- All five pass -> drop `experimental` from the key, document it as supported.
-- Case 1 or 2 fails -> client-side, `languageForPath.ts` / the scroll bridge.
-- Case 3 or 4 fails -> `helper/previewable.lua` or `core/breadcrumbs.lua`.
-- Case 5 fails -> `config/init.lua`'s `ft_pattern` override leaked.
-
----
-
-## Spotlight mirror (`browser.spotlight_sync`) — manual check
-
-What the specs cannot see: real colors on a real screen, and the latency.
-Needs spotlight.nvim and a relay built from this tree (`dev.binary_path`,
-`dev.web_root`). Open a Markdown file whose text contains a token several times
-(in a paragraph, in `inline code`, in a fenced block, in a table cell).
-
-The relay -> tab half of points 1 and 3 to 6 and point 8 (marked in the sent
-color, survives a re-render, a changed or empty state, a new color, replay to a
-reloaded tab, the cap and its web-log line) runs automatically in
-`TESTS/browser/spotlight_mirror.e2e.mjs` (tier 3, POST /spotlight instead of
-spotlight.nvim). Point 7 is covered in two halves: `:MDView spotlight off`
-sends an empty state (`TESTS/nvim/spotlight_sync_spec.lua`), and an empty state
-clears the tab (the e2e script). What stays manual: the real spotlight.nvim
-commands, the feel of the latency and point 9.
-
-1. `:MDView start`, then put the cursor on the token and run `:Spotlight toggle`
-   → every occurrence is marked in the browser within about a second, in the
-   same color as in Neovim; a different-case spelling of the token is **not**.
-2. Visual-select part of a word and toggle it → substrings inside longer words
-   are marked too (no word boundaries). Toggle a plain word → only whole words.
-3. Edit the buffer so the preview re-renders → the marks are still there.
-4. Remove the spotlight, `:Spotlight clear`, `:Spotlight sets switch` → the
-   preview follows each; the last one in a single update, without flicker.
-5. `:colorscheme <other>` and `:set background=light` → the colors in the
-   browser change with Neovim's.
-6. Reload the browser tab → the marks are there again at once.
-7. `:MDView spotlight off` → the marks disappear from the open tab; `on` brings
-   them back. With `browser.spotlight_sync = false` nothing is ever marked.
-8. A token that occurs more than `browser.spotlight_max_matches` times → only
-   that many are marked, and `:MDView weblogs` says one was capped.
-9. Without spotlight.nvim installed: `:MDView start` and everything else work,
-   no error anywhere, `:checkhealth mdview` notes it as an optional companion.
+- 2026-08-30, `any_file`: all five cases passed in a real Neovim with a real
+  tab, and the key left `experimental`. Not judged then: whether the lag of the
+  scroll feels right.
