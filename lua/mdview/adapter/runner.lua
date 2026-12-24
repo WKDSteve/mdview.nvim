@@ -86,6 +86,8 @@ function M.start_server(cmd, args, cwd)
   -- over a not-yet-declared `handle`, and its `handle:close()` on exit
   -- silently no-ops on the wrong variable instead of closing the real handle.
   local handle, pid, err
+  ---@type SpawnedProcess|nil
+  local proc
   -- The port of an earlier relay means nothing for this one: it is the relay's
   -- to announce (stdout, below). Until then the health poll and the inbound
   -- poll wait instead of asking a port that may be closed or another relay's.
@@ -121,6 +123,14 @@ function M.start_server(cmd, args, cwd)
         return
       end
       notify(desc_tag .. "server exited (code=" .. tostring(code) .. ")", vim.log.levels.WARN, {})
+      -- Nobody stopped it (that forgets the server first): the session has no
+      -- relay any more. Left standing, every push would fail and `:MDView start`
+      -- would only open a tab on the dead port.
+      if proc and state.get_server() == proc then
+        require("mdview.core.orphan_tab").remember(state.get_token(), vim.g.mdview_server_port)
+        state.set_server(nil)
+        pcall(require("mdview.bindings.usrcmds.stop").stop, false)
+      end
     end)
   end)
 
@@ -202,8 +212,9 @@ function M.start_server(cmd, args, cwd)
   end)
 
   ---@cast pid integer
-  state.set_proc({ handle = handle, pid = pid, stdout = stdout, stderr = stderr, cwd = spawn_cwd })
-  return state.get_proc()
+  proc = { handle = handle, pid = pid, stdout = stdout, stderr = stderr, cwd = spawn_cwd }
+  state.set_proc(proc)
+  return proc
 end
 
 --- Stop the server process; fallback to force kill
