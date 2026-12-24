@@ -227,7 +227,7 @@ M.resolve_browser_url = resolve_browser_url
 
 --- Start server and perform a single wait_ready -> initial push.
 --- Returns browser handle if launched, otherwise nil.
---- @param opts table|nil  # { wait_timeout_ms?: integer, browser_autostart?: boolean, browser_args?: table }
+--- @param opts table|nil  # { wait_timeout_ms?: integer, browser_autostart?: boolean, browser_args?: table, bufnr?: integer } bufnr: the document to show (default: the current buffer)
 --- @return any|nil
 function M.start(opts)
   opts = opts or {}
@@ -299,7 +299,13 @@ function M.start(opts)
     opened = true
     schedule(function()
       log.debug("launcher: performing initial full push", nil, "launcher", true)
-      local buf = api.nvim_get_current_buf()
+      local buf = opts.bufnr
+      if not buf then
+        buf = api.nvim_get_current_buf()
+      elseif not api.nvim_buf_is_loaded(buf) then
+        notify("[mdview] the file to preview was closed while the server started", vim.log.levels.WARN)
+        return
+      end
       local key = normalize.path(api.nvim_buf_get_name(buf))
 
       -- Shared relay with a tab already open (another instance's): follow
