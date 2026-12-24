@@ -97,6 +97,22 @@ function M.free_port()
   error("no free port of 127.0.0.1 between 20000 and 39999")
 end
 
+---Have the detached relay `pid` ended when the editor of the sheet is gone (TESTS/sheets/_relay_guard.lua): a red
+---sheet does not reach the step that ends it. The editor of the sheet, not the one that started the relay: in
+---mdview-standalone-follows that is a second Neovim, which quits on purpose.
+---@param pid integer
+---@return nil
+function M.guard(pid)
+  local owner = vim.g.mdview_sheet_editor or vim.uv.os_getpid()
+  local script = vim.fn.getcwd() .. "/TESTS/sheets/_relay_guard.lua"
+  local cmd =
+    { vim.v.progpath, "-n", "-i", "NONE", "-u", "NONE", "-l", script, "start", tostring(pid), tostring(owner) }
+  -- Waited for: a kill of this editor right after must find the guard outside its tree. No output pipes: on Windows
+  -- the guard inherits them, and `wait()` returns only once they are closed.
+  local res = vim.system(cmd, { stdout = false, stderr = false }):wait(10000)
+  assert(res.code == 0, "no guard for the relay, exit code " .. res.code)
+end
+
 ---@class mdview.sheet.RelayOpts
 ---@field experimental? table
 ---@field shared? boolean
@@ -118,6 +134,10 @@ function M.setup(opts)
   _G.msgs = {}
   vim.notify = function(msg, level)
     _G.msgs[#_G.msgs + 1] = { msg = tostring(msg), level = level }
+    local relay = tostring(msg):match("standalone preview started %(pid (%d+)%)")
+    if relay then
+      M.guard(tonumber(relay) --[[@as integer]])
+    end
   end
 
   -- The fixture: a Markdown file with two task-list items (realpath: on macOS tempname() is below /var, a link to
@@ -572,6 +592,7 @@ function _G.second_nvim(opts)
   function child.kill()
     return vim.uv.kill(pid, "sigkill")
   end
+  child.lua([[vim.g.mdview_sheet_editor = ...]], vim.uv.os_getpid())
   child.lua(
     [[vim.o.runtimepath = ...
     vim.cmd("runtime plugin/mdview.lua | filetype on") -- `-u NONE` leaves both out
