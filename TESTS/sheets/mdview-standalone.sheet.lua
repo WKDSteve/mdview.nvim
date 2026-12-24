@@ -44,8 +44,5 @@ return {
     { lua = [[vim.uv.kill(_G.standalone_pid, "sigterm")]], note = "kill the pid, as the message says" },
     { wait = [[not _G.listening(_G.standalone_port)]], timeout = 5000, note = "the relay is gone" },
   },
-  manual = {
-    ":MDView standalone on a saved file opens a tab in the default browser; the tab follows saves of the file and "
-      .. "stays open after :qa",
-  },
+  manual = { ":MDView standalone on a saved file opens a tab in the default browser" },
 }

@@ -15,7 +15,7 @@ reason.
 | The keycast pill on a projector or in a recording | size, contrast and position are right | a judgement |
 | `browser.keycast.scope = "insert_protected"` in a terminal: `:confirm bdelete` of a modified buffer | the answer is not shown | a headless editor never hands those keys to `vim.on_key`, so a sheet would always pass |
 | `experimental.webtransport` with a browser that has it | the preview works, over HTTP/3 or on the WebSocket | HTTP/3 needs a real browser and the real relay |
-| `:MDView standalone` on a saved file | a tab in the default browser; it follows saves and stays after `:qa` | the relay itself opens the browser |
+| `:MDView standalone` on a saved file | a tab in the default browser | the relay itself opens the browser; following saves is `mdview.standalone-follows` |
 | Two Neovim instances with `shared_relay.enabled` | the second start opens no tab; the focused instance is the one shown; the tab closes after both quit | focus events of two real terminals |
 | Ten and more buffers in the buffer bar and the group bar | they wrap or scroll and stay readable | a judgement; the lists and the clicks are `mdview.ten-buffers` |
 | First start without a local build (`mdview.install`) | relay and client are downloaded and verified | needs the network; a sheet must never fetch a release |
@@ -72,7 +72,7 @@ Nothing here counts as checked by a run with the stand-in.
 
 | What | Test that covers it |
 |---|---|
-| `:MDView standalone` follows a save | the relay's watcher: `native/server/internal/source/watch_test.go` (`TestWatch_BroadcastsOnChange`); start and pid: `mdview.standalone` (real relay). No test saves a file under a running standalone preview |
+| `:MDView standalone` follows a save, also after its Neovim has quit | `mdview.standalone-follows` (real relay); the relay's watcher alone: `native/server/internal/source/watch_test.go`; start and pid: `mdview.standalone` (real relay) |
 | An SVG and a PNG shown as a picture | the page: `mdview.picture-page`, `TESTS/client/imageView.dom.test.ts`; the file from the relay: `native/server/main_test.go` (`TestHandleAsset_*`); Neovim's side: `TESTS/nvim/image_buffer_spec.lua` |
 
 ## Earlier hand runs
