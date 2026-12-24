@@ -20,6 +20,7 @@
 
 local detached = require("mdview.adapter.detached")
 local install = require("mdview.adapter.install")
+local expand_path = require("lib.nvim.cross.fs.expand_path")
 local log = require("mdview.helper.log")
 local uri = require("mdview.helper.uri")
 
@@ -96,7 +97,7 @@ local function resolve_binary()
   local server_args = require("mdview.adapter.server_args")
   local override = cfg.binary_path
   if type(override) == "string" and override ~= "" then
-    local path = vim.fn.expand(override)
+    local path = expand_path(override)
     -- spawnable(), not executable(): on Windows an extension-less file passes
     -- the latter and still spawns as ENOENT (see server_args).
     local usable = server_args.spawnable(path)
@@ -104,7 +105,10 @@ local function resolve_binary()
       return nil,
         ("standalone.binary_path is not spawnable: %s (looked for %s)"):format(path, server_args.built_binary_name())
     end
-    return usable, nil, "dev"
+    -- The relay is started in the previewed file's folder, where a relative path would name another program than
+    -- the one checked here: pass on the absolute one (for a bare name the one found in $PATH).
+    local absolute = vim.fn.has("win32") == 1 and vim.fn.fnamemodify(usable, ":p") or vim.fn.exepath(usable)
+    return absolute, nil, "dev"
   end
   local built = server_args.local_built_binary()
   if built then
