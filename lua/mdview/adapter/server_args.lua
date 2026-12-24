@@ -138,7 +138,9 @@ local function dev_binary()
     local path = expand_path(override)
     local usable = spawnable(path)
     if usable then
-      return usable, "dev"
+      -- The relay may get another working directory (`server_cwd`, `:MDView start cwd=...`), where a relative path would
+      -- name another program than the one checked here (for a bare name: the one found in $PATH).
+      return vim.fn.has("win32") == 1 and vim.fn.fnamemodify(usable, ":p") or vim.fn.exepath(usable), "dev"
     end
     -- A stale/typo'd override shouldn't brick start — warn and fall through
     -- to the auto-detected build / release, which usually works.

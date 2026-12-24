@@ -269,6 +269,63 @@ describe("server_args.resolve: dev relay with the release client bundle", functi
     end)
   end)
 
+  --- Two folders with the same relative names, `here` and `there`: the relay writes its folder and what it finds under
+  --- its `--web-root` to `<root>/ran`. Neovim's working directory is `here`; `fn` gets a function that starts the
+  --- relay and returns these two lines.
+  ---@param fn fun(root: string, start: fun(cwd: string|nil): string[])
+  ---@return nil
+  local function with_two_folders(fn)
+    with_checkout(function(root)
+      local runner, state = require("mdview.adapter.runner"), require("mdview.core.state")
+      root = vim.fs.normalize(assert(vim.uv.fs_realpath(root)))
+      for _, side in ipairs({ "here", "there" }) do
+        vim.fn.mkdir(root .. "/" .. side .. "/client", "p")
+        vim.fn.writefile({ side }, root .. "/" .. side .. "/client/index.html")
+        local relay = touch_executable(root .. "/" .. side .. "/relay")
+        vim.fn.writefile({
+          "#!/bin/sh",
+          'while [ "$1" != "--web-root" ]; do shift; done',
+          'out="$MDVIEW_SPEC_ROOT/ran"',
+          ('{ echo %s; cat "$2/index.html"; } > "$out.part" && mv "$out.part" "$out"'):format(side),
+        }, relay)
+      end
+      local cwd, server_cwd = vim.fn.getcwd(), config.defaults.server_cwd
+      vim.api.nvim_set_current_dir(root .. "/here")
+      vim.env.MDVIEW_SPEC_ROOT = root
+      local ok, err = pcall(fn, root, function(override)
+        vim.fn.delete(root .. "/ran")
+        assert(state.ensure_proc_started(override))
+        vim.wait(5000, function()
+          return vim.uv.fs_stat(root .. "/ran") ~= nil and not state.get_proc()
+        end, 10)
+        vim.wait(10) -- the report of its exit, while notify is still the one of the case
+        return vim.fn.readfile(root .. "/ran")
+      end)
+      runner.stop_server(state.get_proc())
+      vim.env.MDVIEW_SPEC_ROOT = nil
+      config.defaults.server_cwd = server_cwd
+      vim.api.nvim_set_current_dir(cwd)
+      assert(ok, err)
+    end)
+  end
+
+  it("@spawn a relative dev.binary_path starts the file that was checked, whatever folder the relay gets", function()
+    if windows then
+      print("n/a  the relay is a shell script here")
+      return
+    end
+    with_two_folders(function(root, start)
+      config.defaults.dev = { binary_path = "./relay", web_root = root .. "/here/client" }
+      local got = { plain = start()[1], cwd_argument = start(root .. "/there")[1] }
+      config.defaults.server_cwd = root .. "/there"
+      got.server_cwd = start()[1]
+      config.defaults.dev = { web_root = root .. "/here/client" }
+      vim.env.MDVIEW_DEV_BINARY = "./relay"
+      got.environment = start()[1]
+      assert.are.same({ plain = "here", cwd_argument = "here", server_cwd = "here", environment = "here" }, got)
+    end)
+  end)
+
   -- `:MDView standalone` picks its bundle with the same two functions (resolve_web_root, warn_mismatch_once)
   it("standalone: the checkout's dist/client belongs to a local relay, a release bundle is warned about", function()
     with_checkout(function(root, notes)
