@@ -50,6 +50,7 @@ return {
     id = "mdview.open-default-browser",
     title = 'The preview opens in the user\'s default browser through the OS opener (open_mode = "default")',
     surface = { "config:browser.open_mode", "config:browser.focus" },
+    -- Linux: mdview-open-default checks it with a stand-in xdg-open.
     perf = 'manual:on Windows the opener is rundll32.exe (and a PowerShell for focus = "nvim"), which a stand-in '
       .. "cannot catch (testing.nvim/fakes-unter-windows-exe-namen-explorer-exe-rundll32-exe-und): a sheet would "
       .. "open a real browser",
