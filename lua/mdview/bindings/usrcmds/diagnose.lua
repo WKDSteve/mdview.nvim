@@ -16,9 +16,7 @@ function M.run(path)
   end
   notify("[mdview] diagnostics written to " .. report, vim.log.levels.INFO)
   -- open it so the user sees it immediately and can copy/hand it over
-  pcall(function()
-    vim.cmd("tabnew " .. vim.fn.fnameescape(report))
-  end)
+  pcall(require("lib.nvim.buffer.open_literal"), report, { cmd = "tabedit" })
 end
 
 return M
