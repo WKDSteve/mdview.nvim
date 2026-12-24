@@ -21,7 +21,9 @@ return {
     {
       lua = [[dofile(vim.fn.getcwd() .. "/TESTS/sheets/_relay.lua").setup({})
       _G.other = _G.second_nvim({})
-      _G.doc = _G.other.lua("return _G.at('doc.md')")
+      -- The document of this editor: the temp folder of the other one goes with it when it quits.
+      _G.other.lua("_G.fixture = ...", _G.fixture)
+      _G.doc = _G.at("doc.md")
       -- A save of the other editor: a line at the end, then :write.
       _G.save = function(line)
         _G.other.lua("vim.api.nvim_buf_set_lines(0, -1, -1, false, { '', ... }); vim.cmd('silent write')", line)
