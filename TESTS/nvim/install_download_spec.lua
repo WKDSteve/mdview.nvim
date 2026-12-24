@@ -158,4 +158,28 @@ describe("release download (lib.nvim.net.curl.download_blocking)", function()
     table.sort(want)
     assert.same(want, names)
   end)
+
+  for what, wrong in pairs({
+    ["without the file"] = function()
+      return "<html>Please sign in</html>"
+    end,
+    ["with another sum for it"] = function(name)
+      return ("0"):rep(64) .. "  " .. name .. "\n"
+    end,
+  }) do
+    it("asks for the checksums again after a list " .. what, function()
+      stub(function(url, dest)
+        local name = install.status().binary_path:match("[^/\\]+$")
+        put(dest, url:match("checksums%.txt$") and wrong(name) or "mdview-server stand-in")
+        return true, { status = 200, status_text = "OK", headers = {}, body = "" }
+      end)
+      local path, err = install.ensure_binary()
+      assert.is_nil(path)
+      assert.is_truthy(err:find("checksum", 1, true))
+      release("mdview-server stand-in")
+      path, err = install.ensure_binary()
+      assert.is_nil(err)
+      assert.equals(1, fn.filereadable(path))
+    end)
+  end
 end)

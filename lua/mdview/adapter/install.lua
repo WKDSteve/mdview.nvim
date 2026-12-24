@@ -208,14 +208,18 @@ local function ensure_asset(dir, name)
   cf:close()
 
   local expected = expected_checksum(checksums_text, name)
+  -- A list that does not fit goes too: it may be the wrong one (a proxy's or a
+  -- login page served with a 200), and kept it would fail every later try.
   if not expected then
     pcall(os.remove, part)
+    pcall(os.remove, checksums_path)
     return nil, "no checksum entry found for " .. name .. " in checksums.txt"
   end
 
   local actual = file_sha256(part)
   if not actual or actual:lower() ~= expected then
     pcall(os.remove, part)
+    pcall(os.remove, checksums_path)
     return nil, ("checksum mismatch for %s: expected %s, got %s"):format(name, expected, tostring(actual))
   end
 
