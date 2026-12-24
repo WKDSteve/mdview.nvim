@@ -7,6 +7,7 @@
 
 local ws_client = require("mdview.adapter.ws_client")
 local target_key = require("mdview.helper.target_key")
+local utf8_text = require("mdview.helper.utf8_text")
 
 local M = {}
 
@@ -87,6 +88,15 @@ local WHOLE = { tabs = true, buffers = true, groups = true, caseDir = true, open
 ---@type table<string, mdview.control.Awaiting>
 local awaiting = {}
 
+--- `fields` as JSON, or nil. A buffer list, a file list, ... carries names, and
+--- one that is not UTF-8 would cost the tab its connection.
+---@param fields table
+---@return string|nil
+local function encode(fields)
+  local ok, json = pcall(vim.json.encode, fields)
+  return ok and type(json) == "string" and utf8_text.repair(json) or nil
+end
+
 local function now()
   return (vim.uv or vim.loop).now()
 end
@@ -122,8 +132,8 @@ local function replay(sent, include)
       elseif next(rest) ~= nil then
         -- The callers' own tables, not decoded JSON (that would turn an empty
         -- list into {}).
-        local ok, json = pcall(vim.json.encode, rest)
-        if ok and type(json) == "string" then
+        local json = encode(rest)
+        if json then
           out[#out + 1] = json
         end
       end
@@ -285,8 +295,8 @@ function M.send(fields, room)
   if not key then
     return false
   end
-  local ok, json = pcall(vim.json.encode, fields)
-  if not ok or type(json) ~= "string" then
+  local json = encode(fields)
+  if not json then
     return false
   end
   deliver(key, json, fields)
