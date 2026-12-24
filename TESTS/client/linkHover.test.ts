@@ -267,3 +267,60 @@ describe('installLinkHover — anchor resolution', () => {
     expect(document.getElementById('mdview-link-hover')).toBeNull();
   });
 });
+
+// The renderer percent-encodes a link's target, so "my notes.md" arrives as "my%20notes.md". It went into the query
+// encoded a second time, and the relay looked for a file whose name holds "%20": "target not found".
+describe('installLinkHover — a percent-encoded target', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+
+  function hover(href: string): () => void {
+    vi.useFakeTimers();
+    const root = document.createElement('div');
+    const link = document.createElement('a');
+    link.setAttribute('href', href);
+    root.append(link);
+    document.body.append(root);
+    const stop = installLinkHover(root, { key: 'k', token: 't', delayMs: 1 });
+    link.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    vi.advanceTimersByTime(5);
+    return stop;
+  }
+
+  function pathOf(url: string): string | null {
+    return new URL(url, 'http://localhost').searchParams.get('path');
+  }
+
+  it.each([
+    ['sub/my%20notes.md#part', 'sub/my notes.md'],
+    ['%C3%BCber.md', 'über.md'],
+    ['a%23b%2520c.md', 'a#b%20c.md'],
+    ['100%.md', '100%.md'],
+  ])('asks /preview for the file %s means', (href, path) => {
+    const fetched = vi.fn((_url: string) => new Promise<Response>(() => {}));
+    vi.stubGlobal('fetch', fetched);
+    const stop = hover(href);
+    expect(fetched).toHaveBeenCalledTimes(1);
+    expect(pathOf(fetched.mock.calls[0][0])).toBe(path);
+    stop();
+  });
+
+  it('asks /asset for the image, and titles the popup with its name', () => {
+    const stop = hover('img/my%20pic%20%C3%BC.png');
+    const popup = document.getElementById('mdview-link-hover')!;
+    expect(pathOf(popup.querySelector('img')!.getAttribute('src')!)).toBe('img/my pic ü.png');
+    expect(popup.textContent).toBe('my pic ü.png');
+    stop();
+  });
+
+  it('answers for an anchor with a malformed escape', () => {
+    const stop = hover('#100%');
+    expect(document.getElementById('mdview-link-hover')?.textContent).toContain(
+      'no heading matches #100%',
+    );
+    stop();
+  });
+});

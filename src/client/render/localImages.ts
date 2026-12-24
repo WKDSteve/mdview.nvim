@@ -29,7 +29,8 @@ export const PATH_ATTR = 'data-mdview-path';
 /** Attribute naming why an image cannot be loaded at all. */
 export const REASON_ATTR = 'data-mdview-reason';
 
-function decode(text: string): string {
+/** `text` with its percent escapes decoded once; as it is when they are malformed ("100%"). */
+export function decodeTarget(text: string): string {
   try {
     return decodeURIComponent(text);
   } catch {
@@ -46,7 +47,7 @@ export function localImagePath(src: string | null | undefined): string | null {
   const s = (src ?? '').trim();
   if (s === '') return null;
   if (s.startsWith(LOCAL_MARK)) {
-    const path = decode(s.slice(LOCAL_MARK.length))
+    const path = decodeTarget(s.slice(LOCAL_MARK.length))
       .replace(/\\/g, '/')
       .replace(/^file:(\/\/)?/i, '');
     return path.replace(/^\/+(?=[a-z]:)/i, '');
@@ -54,7 +55,10 @@ export function localImagePath(src: string | null | undefined): string | null {
   if (s.startsWith('//') || (isExternalHref(s) && !s.startsWith('/'))) return null;
   // `?raw=true` or `#gh-dark-mode-only` belong to the URL, not to the file name.
   // Only after the extension: `shot#1.png` is a file name.
-  return decode(s.replace(/(\.(png|jpe?g|gif|webp|bmp|svg))[?#].*$/i, '$1')).replace(/\\/g, '/');
+  return decodeTarget(s.replace(/(\.(png|jpe?g|gif|webp|bmp|svg))[?#].*$/i, '$1')).replace(
+    /\\/g,
+    '/',
+  );
 }
 
 /** True for an <img> src that points at a local file. */

@@ -26,6 +26,7 @@
 
 import { headingText } from './docModel';
 import { isExternalHref } from './externalLinks';
+import { decodeTarget } from './localImages';
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i;
 const TEXT_EXT = /\.(md|markdown|mdx|txt)$/i;
@@ -235,7 +236,10 @@ export function installLinkHover(root: HTMLElement, opts: LinkHoverOptions): () 
     if (!href || kind === 'other') return;
 
     const mine = generation;
-    const name = href.split('#')[0].split('/').pop() || href;
+    // The renderer percent-encodes a target ("my pic.png" -> "my%20pic.png"): decoded once, like an <img> src, or the
+    // query below would encode it a second time and the relay would look for a file called "my%20pic.png".
+    const path = decodeTarget(href.split('#')[0]);
+    const name = path.split('/').pop() || href;
 
     if (kind === 'url') {
       const popup = createPopup(new URL(href, window.location.href).protocol.replace(':', ''));
@@ -245,7 +249,7 @@ export function installLinkHover(root: HTMLElement, opts: LinkHoverOptions): () 
     }
 
     if (kind === 'anchor') {
-      const wanted = slugify(decodeURIComponent(href.slice(1)));
+      const wanted = slugify(decodeTarget(href.slice(1)));
       // Resolved against the H1..H6 tags by slug, NOT off element ids: the
       // WASM renderer emits no id attributes, so an id lookup would silently
       // find nothing for every anchor. Slug matching with GitHub's numbering
@@ -272,7 +276,7 @@ export function installLinkHover(root: HTMLElement, opts: LinkHoverOptions): () 
         }
         appendLines(popup, parts, maxLines);
       } else {
-        appendNote(popup, `no heading matches #${decodeURIComponent(href.slice(1))}`);
+        appendNote(popup, `no heading matches #${decodeTarget(href.slice(1))}`);
       }
       positionPopup(popup, anchor);
       return;
@@ -292,7 +296,7 @@ export function installLinkHover(root: HTMLElement, opts: LinkHoverOptions): () 
       const img = document.createElement('img');
       img.className = 'mdview-link-hover__image';
       img.alt = name;
-      img.src = assetUrl(href.split('#')[0], opts.key, opts.token);
+      img.src = assetUrl(path, opts.key, opts.token);
       img.onload = () => {
         if (generation === mine) positionPopup(popup, anchor);
       };
@@ -308,7 +312,6 @@ export function installLinkHover(root: HTMLElement, opts: LinkHoverOptions): () 
     }
 
     // kind === 'text'
-    const path = href.split('#')[0];
     const url = `/preview?key=${encodeURIComponent(opts.key)}&path=${encodeURIComponent(path)}&token=${encodeURIComponent(opts.token)}`;
 
     let response: Response;
