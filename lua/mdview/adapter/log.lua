@@ -17,6 +17,7 @@ local cfg = require("mdview.config")
 -- carry the improvement upstream (lib.nvim commit 156e597) rather than keep
 -- a private duplicate.
 local strip_ansi = require("lib.lua.strings").strip_ansi
+local redact = require("mdview.helper.redact")
 
 -- Read live rather than caching a snapshot at require-time: this module is
 -- required before require('mdview').setup(opts) runs (via adapter.runner),
@@ -252,8 +253,10 @@ function M.append(line, prefix)
     line = prefix .. " " .. line
   end
 
-  -- strip ANSI escape sequences
-  line = strip_ansi(line)
+  -- strip ANSI escape sequences, then the session tokens: buffer, file and
+  -- echo below all get the same lines (the runner reads the port and the cert
+  -- hash from the raw output, not from here)
+  line = redact.text(strip_ansi(line))
 
   for l in line:gmatch("([^\n\r]+)") do
     -- append to sequential table to avoid reallocations
