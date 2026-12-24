@@ -58,7 +58,7 @@ return {
     { lua = [[_G.other.lua(_G.focus)]], note = "the other one gets the focus" },
     { wait = [[_G.t.shows("task of the other")]], timeout = 10000, note = "the tab follows" },
     {
-      lua = [[_G.page("toggle", "3:1", "&doc=" .. vim.uri_encode(_G.t.doc(), "rfc2396"))]],
+      lua = [[_G.page("toggle", "3:1", "&doc=" .. require("lib.nvim.uri").encode(_G.t.doc(), "rfc2396"))]],
       note = "a tick in the page",
     },
     {
@@ -75,7 +75,7 @@ return {
     { wait = [[_G.t.shows("text")]], timeout = 10000, note = "the tab shows this one's document" },
     { keys = "Goafter the crash<Esc>" },
     { wait = [[_G.t.shows("after the crash")]], timeout = 10000, note = "and follows its edits" },
-    { lua = [[_G.page("toggle", "3:1", "&doc=" .. vim.uri_encode(_G.t.doc(), "rfc2396"))]] },
+    { lua = [[_G.page("toggle", "3:1", "&doc=" .. require("lib.nvim.uri").encode(_G.t.doc(), "rfc2396"))]] },
     { wait = [[_G.buf_has("- [x] first task")]], timeout = 5000, note = "a tick lands here now" },
     { wait = [[_G.instances() == 1]], timeout = 15000, note = "the relay forgets the dead one (idle timeout 5 s)" },
     { expect = [[_G.holds(3000, "_G.t.last(2) == nil")]], timeout = 6000, note = "and goes on" },

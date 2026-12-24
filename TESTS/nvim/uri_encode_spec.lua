@@ -56,4 +56,22 @@ describe("mdview.helper.uri", function()
     end
     assert.are.same({}, found)
   end)
+
+  it("leaves no caller of the deprecated names in the specs and sheets", function()
+    local files = vim.fn.globpath(vim.fn.getcwd() .. "/TESTS", "**/*.lua", true, true)
+    assert.is_true(#files > 50, "the search sees the specs")
+    local found = {}
+    for _, file in ipairs(files) do
+      -- this spec compares with the running Neovim and picks the name itself
+      if vim.fs.basename(file) ~= "uri_encode_spec.lua" then
+        for nr, line in ipairs(vim.fn.readfile(file)) do
+          local code = line:gsub("%-%-.*$", "")
+          if code:find("vim%.uri_%a+") then
+            found[#found + 1] = ("%s:%d"):format(vim.fs.basename(file), nr)
+          end
+        end
+      end
+    end
+    assert.are.same({}, found)
+  end)
 end)

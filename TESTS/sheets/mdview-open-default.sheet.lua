@@ -39,7 +39,7 @@ return {
         local argv = _G.calls()[1].argv
         local url = argv[#argv]
         return url:find(("^http://localhost:%d/%%?key="):format(vim.g.mdview_server_port)) ~= nil
-          and not url:find("%s") and vim.uri_decode(url:match("key=([^&]+)")) == _G.at("doc.md")
+          and not url:find("%s") and require("lib.nvim.uri").decode(url:match("key=([^&]+)")) == _G.at("doc.md")
       end)()]],
       note = "with the URL of the document",
     },

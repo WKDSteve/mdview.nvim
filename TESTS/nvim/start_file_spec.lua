@@ -51,7 +51,7 @@ describe(":MDView start <file>", function()
 
   --- The document the last opened tab watches, and the text in its room.
   local function shown()
-    local key = opened[#opened] and vim.uri_decode(opened[#opened]:match("[?&]key=([^&]*)"))
+    local key = opened[#opened] and require("lib.nvim.uri").decode(opened[#opened]:match("[?&]key=([^&]*)"))
     return key and vim.fs.basename(key), key and content[key], key
   end
 

@@ -43,10 +43,13 @@ return {
     { wait = [[_G.left.query ~= nil]], timeout = 5000 },
     {
       expect = [[_G.token() ~= _G.old and _G.left.query:find("token=" .. _G.token(), 1, true) ~= nil
-        and vim.uri_decode(_G.left.query:match("[?&]key=([^&]+)")) == _G.at("doc.md")]],
+        and require("lib.nvim.uri").decode(_G.left.query:match("[?&]key=([^&]+)")) == _G.at("doc.md")]],
       note = "with the document and the token of the new session",
     },
-    { lua = [[_G.t = _G.tab(vim.uri_decode(_G.left.query:match("[?&]key=([^&]+)")))]], timeout = 30000 },
+    {
+      lua = [[_G.t = _G.tab(require("lib.nvim.uri").decode(_G.left.query:match("[?&]key=([^&]+)")))]],
+      timeout = 30000,
+    },
     { wait = [[_G.t.shows("text")]], timeout = 10000, note = "that URL shows the document" },
     { expect = [[_G.holds(1500, "#_G.calls() == 1")]], timeout = 5000, note = "no second tab was opened" },
     { lua = [[_G.t.job:kill(9)]] },
