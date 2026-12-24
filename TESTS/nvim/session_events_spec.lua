@@ -76,6 +76,16 @@ describe("core.session store/get/init/shutdown", function()
     end
   end)
 
+  it("hashes a line with a NUL byte, to the same sum on Neovim 0.11 as on 0.12", function()
+    session.init()
+    session.store("/nul/bytes.md", { "a\0b", "c" })
+    -- printf 'a\0b\nc' | sha256sum
+    assert.are.equal(
+      "214df3f68e1a607f5baa40cc3315f4316ae58b282b6c0bf288b89fec4da7aa80",
+      session.get("/nul/bytes.md").hash
+    )
+  end)
+
   it("an entry answers nil for a field it does not have (the lazy hash is not a catch-all)", function()
     session.init()
     session.store("/lazy/fields.md", { "x" })

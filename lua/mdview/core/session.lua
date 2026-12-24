@@ -4,6 +4,7 @@
 
 local normalize = require("mdview.helper.normalize")
 local log = require("mdview.helper.log")
+local sha256 = require("mdview.helper.sha256")
 
 local M = {}
 
@@ -40,7 +41,7 @@ local entry_mt = {
     if key ~= "hash" then
       return nil
     end
-    local h = vim.fn.sha256(table.concat(rawget(entry, "lines") or {}, "\n"))
+    local h = sha256.hex(table.concat(rawget(entry, "lines") or {}, "\n"))
     rawset(entry, "hash", h)
     return h
   end,
