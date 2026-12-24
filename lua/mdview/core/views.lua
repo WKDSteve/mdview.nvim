@@ -233,7 +233,7 @@ function M._clicked(spec, ctx, target)
     vim.bo[buf].buflisted = true
     vim.cmd.buffer(buf)
   else
-    vim.cmd.split(vim.fn.fnameescape(file))
+    require("lib.nvim.buffer.open_literal")(file, { cmd = "split" })
   end
   if line then
     pcall(vim.api.nvim_win_set_cursor, 0, { line, 0 })

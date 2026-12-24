@@ -89,6 +89,8 @@ M.SKIP_DIRS = { node_modules = true, target = true, dist = true, __pycache__ = t
 ---@type table<string, mdview.Offered>
 local offered = {}
 
+local open_literal = require("lib.nvim.buffer.open_literal")
+
 local is_windows = vim.fn.has("win32") == 1
 
 ---@param path string
@@ -518,13 +520,13 @@ end
 ---@type table<string, fun(path: string)>
 M.WHERE = {
   tab = function(path)
-    vim.cmd.tabedit(path)
+    open_literal(path, { cmd = "tabedit" })
   end,
   split = function(path)
-    vim.cmd.split(path)
+    open_literal(path, { cmd = "split" })
   end,
   buffer = function(path)
-    vim.cmd.edit(path)
+    open_literal(path)
   end,
 }
 
@@ -611,7 +613,7 @@ function M.open(room, encoded)
     if where ~= "tab" then
       pcall(require("mdview.core.target_win").focus)
     end
-    M.WHERE[where or "buffer"](vim.fn.fnameescape(path))
+    M.WHERE[where or "buffer"](path)
   end
   local ok, err
   if not background then
@@ -619,7 +621,7 @@ function M.open(room, encoded)
   elseif where == "tab" or where == "split" then
     ok, err = in_background(show)
   else
-    ok, err = pcall(vim.cmd.badd, vim.fn.fnameescape(path))
+    ok, err = pcall(open_literal, path, { cmd = "badd" })
   end
   if not ok then
     tell("Not opened: " .. rel .. ": " .. tostring(err):gsub("^Vim:", ""))

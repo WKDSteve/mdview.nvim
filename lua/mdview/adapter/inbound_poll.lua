@@ -154,7 +154,7 @@ local function handle_nav(key, href, intent)
     -- A tab of its own navigates by itself; the editor stays where it is.
     side.navigate(key, target)
   else
-    pcall(vim.cmd.edit, vim.fn.fnameescape(target))
+    pcall(require("lib.nvim.buffer.open_literal"), target)
   end
 end
 
