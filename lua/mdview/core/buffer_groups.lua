@@ -189,8 +189,8 @@ local function norm(path)
   return (p:gsub("/+$", ""))
 end
 
---- The names of a listed folder. Neovim resolves the folder of a buffer's name, so a folder that is reached through a
---- link needs its real name, too. Looked up once per configuration; a folder on another computer is not looked at.
+--- The names of a listed folder. Neovim resolves the folder of a buffer's name (not on Windows), so a folder that is
+--- reached through a link needs its real name, too. Looked up once per configuration; a folder on another computer is not looked at.
 ---@param folder string
 ---@return string[]
 local function names_of(folder)
@@ -209,11 +209,26 @@ local function names_of(folder)
   return names
 end
 
---- The group a folder list gives `path`: the direct subfolder of a listed folder.
+--- `path` with the links of its folder resolved; nil where that is no other name. On Windows a buffer keeps the name it
+--- was opened with. The file itself is never resolved, and nothing on another computer is looked at.
+---@param path string
+---@return string|nil
+local function real_name(path)
+  local p = vim.fs.normalize(path, { expand_env = false })
+  local folder, file = p:match("^(.*/)([^/]+)$")
+  -- a name with a scheme ("oil://...") is no path
+  if not folder or p:sub(1, 2) == "//" or not p:find("^%a?:?/") then
+    return nil
+  end
+  local real = normkey(folder):gsub("/+$", "") .. "/" .. file
+  return real ~= p and real or nil
+end
+
+--- The direct subfolder of a listed folder that `path` is in, by its name alone.
 ---@param folders string[]
 ---@param path string
 ---@return mdview.BufferGroup|nil
-local function by_folders(folders, path)
+local function by_name(folders, path)
   local p = norm(path)
   for _, folder in ipairs(folders) do
     if type(folder) == "string" and folder ~= "" then
@@ -230,6 +245,20 @@ local function by_folders(folders, path)
     end
   end
   return nil
+end
+
+--- The group a folder list gives `path`. Its folder is resolved only when the name is below no listed folder; `M.of`
+--- remembers the answer, so that is once per name and not with every redraw.
+---@param folders string[]
+---@param path string
+---@return mdview.BufferGroup|nil
+local function by_folders(folders, path)
+  local group = by_name(folders, path)
+  if group then
+    return group
+  end
+  local real = real_name(path)
+  return real and by_name(folders, real) or nil
 end
 
 --- The nearest folder with a `.git`.
