@@ -55,11 +55,15 @@ Run |:checkhealth-mdview| to verify all of the above on your system.
 ==============================================================================
 3. INSTALLATION                                          *mdview-installation*
 
+`version = "*"` loads the newest release tag; without that line lazy.nvim
+loads the `main` branch.
+
 lazy.nvim, lazy-loaded on markdown files or the plugin's own commands
 (recommended): >lua
 
   {
     "WKDSteve/mdview.nvim",
+    version = "*",
     dependencies = { "WKDSteve/lib.nvim" },
     ft  = { "markdown" },
     cmd = { "MDView" },
@@ -73,6 +77,7 @@ lazy.nvim, eager (loads at startup instead of on demand): >lua
 
   {
     "WKDSteve/mdview.nvim",
+    version = "*",
     dependencies = { "WKDSteve/lib.nvim" },
     lazy = false,
     config = function()
