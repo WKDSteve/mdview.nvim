@@ -24,6 +24,7 @@
 local api = vim.api
 
 local expand_path = require("lib.nvim.cross.fs.expand_path")
+local normkey = require("lib.nvim.fs.normkey")
 local notify = require("lib.nvim.notify").create("").notify
 
 local M = {}
@@ -54,6 +55,9 @@ local warned = {}
 ---@type table<string, mdview.BufferGroup|false>
 local cache = {}
 local cache_n = 0
+--- listed folder -> the names its files can have: as configured, and with links resolved.
+---@type table<string, string[]>
+local folder_names = {}
 --- The configuration the memo was made for.
 local cache_cfg = nil
 --- key -> color number, for the keys listed now.
@@ -89,6 +93,7 @@ end
 ---@return nil
 function M.invalidate()
   cache, cache_n = {}, 0
+  folder_names = {}
 end
 
 --- Register provider `name`; one with the same name is replaced.
@@ -184,6 +189,26 @@ local function norm(path)
   return (p:gsub("/+$", ""))
 end
 
+--- The names of a listed folder. Neovim resolves the folder of a buffer's name, so a folder that is reached through a
+--- link needs its real name, too. Looked up once per configuration; a folder on another computer is not looked at.
+---@param folder string
+---@return string[]
+local function names_of(folder)
+  local names = folder_names[folder]
+  if not names then
+    local base = norm(expand_path(folder))
+    names = { base }
+    if base:sub(1, 2) ~= "//" then
+      local real = norm(normkey(base))
+      if real ~= base then
+        names[2] = real
+      end
+    end
+    folder_names[folder] = names
+  end
+  return names
+end
+
 --- The group a folder list gives `path`: the direct subfolder of a listed folder.
 ---@param folders string[]
 ---@param path string
@@ -192,12 +217,14 @@ local function by_folders(folders, path)
   local p = norm(path)
   for _, folder in ipairs(folders) do
     if type(folder) == "string" and folder ~= "" then
-      local base = norm(expand_path(folder))
-      if p:sub(1, #base + 1) == base .. "/" then
-        local sub = p:sub(#base + 2):match("^([^/]+)/")
-        if sub then
-          local real = vim.fs.normalize(path, { expand_env = false }):sub(#base + 2):match("^([^/]+)/")
-          return { key = base .. "/" .. sub, label = real or sub }
+      local names = names_of(folder)
+      for _, base in ipairs(names) do
+        if p:sub(1, #base + 1) == base .. "/" then
+          local sub = p:sub(#base + 2):match("^([^/]+)/")
+          if sub then
+            local real = vim.fs.normalize(path, { expand_env = false }):sub(#base + 2):match("^([^/]+)/")
+            return { key = names[1] .. "/" .. sub, label = real or sub }
+          end
         end
       end
     end
