@@ -277,6 +277,72 @@ describe("buffer groups", function()
     assert.is_true(ok, err)
   end)
 
+  -- On Windows a buffer keeps the name of the link it was opened through; elsewhere Neovim resolves it. So: with the
+  -- names Neovim gives here, and with the ones it gives on Windows.
+  for _, as_windows in ipairs({ false, true }) do
+    it("a file may be opened through a link" .. (as_windows and " (names as on Windows)" or ""), function()
+      local base = vim.fs.normalize(vim.fn.tempname(), { expand_env = false })
+      vim.fn.mkdir(base .. "/real/one", "p")
+      vim.fn.mkdir(base .. "/real/two", "p")
+      vim.fn.mkdir(base .. "/real2/one", "p")
+      base = vim.fs.normalize(assert(vim.uv.fs_realpath(base)), { expand_env = false })
+      local folder, link = base .. "/real", base .. "/link"
+      local linked, why = vim.uv.fs_symlink(folder, link, { dir = true, junction = true })
+      if not linked then
+        print("n/a  this system lets the account make no link to a folder: " .. tostring(why))
+        return
+      end
+      local get_name, realpath = vim.api.nvim_buf_get_name, vim.uv.fs_realpath
+      local ok, err = pcall(function()
+        for _, case in ipairs({ { folder, link }, { link, folder }, { folder, folder }, { link, link } }) do
+          local opened, listed = case[1], case[2]
+          local what = vim.fs.basename(opened) .. " opened, " .. vim.fs.basename(listed) .. " listed"
+          local names, bufs = {}, {}
+          for i, path in ipairs({ opened .. "/one/a.md", opened .. "/two/b.md", base .. "/real2/one/c.md" }) do
+            bufs[i] = vim.fn.bufadd(path)
+            vim.bo[bufs[i]].buflisted = true
+            names[bufs[i]] = path
+          end
+          if as_windows then
+            vim.api.nvim_buf_get_name = function(buf)
+              return names[buf] or get_name(buf)
+            end
+          end
+          bcfg.defaults.buffer_colors = { listed }
+          local e = entries()
+          assert.equals("one", e[bufs[1]].group and e[bufs[1]].group.label, what)
+          assert.equals("two", e[bufs[2]].group and e[bufs[2]].group.label, what)
+          assert.is_nil(e[bufs[3]].group, what)
+
+          -- the next redraws do not go to the disk, also for a file without a group
+          local looked = 0
+          vim.uv.fs_realpath = function(...)
+            looked = looked + 1
+            return realpath(...)
+          end
+          entries()
+          entries()
+          assert.equals(0, looked, "remembered: " .. what)
+          -- asked again with the rest of the memo
+          groups.invalidate()
+          entries()
+          assert.is_true(looked > 0, "forgotten: " .. what)
+
+          vim.api.nvim_buf_get_name, vim.uv.fs_realpath = get_name, realpath
+          for _, buf in ipairs(bufs) do
+            vim.api.nvim_buf_delete(buf, { force = true })
+          end
+        end
+      end)
+      vim.api.nvim_buf_get_name, vim.uv.fs_realpath = get_name, realpath
+      if not vim.uv.fs_unlink(link) then
+        vim.uv.fs_rmdir(link)
+      end
+      vim.fn.delete(base, "rf")
+      assert.is_true(ok, err)
+    end)
+  end
+
   it("a listed folder: a variable is resolved once, the rest is a name", function()
     vim.env.MDVIEW_SPEC_DIR = "elsewhere"
     local seen = {}
