@@ -221,7 +221,7 @@ function M.run(file_arg, no_browser, theme_arg)
       token,
       "--web-root",
       web_root,
-      -- Offset well clear of both server_port and dev_server_port
+      -- Offset well clear of both server_port and the Vite dev server port
       -- (server_port + 1 by default): a standalone preview is meant to sit
       -- alongside a normal session, so it must not compete for the relay's
       -- port, nor land on the Vite dev port during development. The relay's

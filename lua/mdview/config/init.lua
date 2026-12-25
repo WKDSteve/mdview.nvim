@@ -61,6 +61,10 @@ local KNOWN_NIL_KEYS = {
   keymaps = { write = true },
 }
 
+-- Keys that were options once and have no reader any more. A setup() that still
+-- carries one is accepted without a warning; the value has no effect.
+local REMOVED_KEYS = { dev_local = true, dev_server_port = true, debug_plugin = true }
+
 -- Collect every valid leaf key name across all levels (for "did you mean").
 ---@internal
 ---@return table<string, string>
@@ -110,7 +114,7 @@ function M.validate(opts)
   ---@return nil
   local function check(user_tbl, default_tbl, path, nil_keys)
     for k, v in pairs(user_tbl) do
-      local valid = (default_tbl[k] ~= nil) or (nil_keys and nil_keys[k])
+      local valid = (default_tbl[k] ~= nil) or (nil_keys and nil_keys[k]) or (path == "" and REMOVED_KEYS[k])
       if not valid then
         local full = path == "" and tostring(k) or (path .. "." .. tostring(k))
         local suggestion = known_names[k]
