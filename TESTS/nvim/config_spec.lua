@@ -108,11 +108,11 @@ describe("config.merge starts from DEFAULTS", function()
   it("brings back an option a later call leaves out", function()
     config.merge({ server_port = 1111, browser = { theme = "dark-x", browser = "firefox" } })
     assert.equals(1111, config.defaults.server_port)
-    config.merge({ dev_server_port = 2222 })
+    config.merge({ scroll_sync_throttle_ms = 2222 })
     assert.equals(DEFAULTS.server_port, config.defaults.server_port)
     assert.equals(DEFAULTS.browser.theme, config.defaults.browser.theme)
     assert.equals(DEFAULTS.browser.browser, config.defaults.browser.browser)
-    assert.equals(2222, config.defaults.dev_server_port)
+    assert.equals(2222, config.defaults.scroll_sync_throttle_ms)
   end)
 
   it("treats merge(nil) and merge({}) as the defaults", function()
@@ -173,5 +173,21 @@ describe("the bars of Neovim tabs and buffers in the preview", function()
     config.merge({ browser = { group_bar = false } })
     assert.is_false(config.defaults.browser.group_bar)
     assert.is_false(require("mdview.core.tab_bar").enabled("group_bar"))
+  end)
+end)
+
+describe("config.validate and removed options", function()
+  it("stays quiet about removed keys and still names unknown ones", function()
+    local saved, messages = vim.notify, {}
+    vim.notify = function(msg)
+      messages[#messages + 1] = msg
+    end
+    config.validate({ dev_local = true, dev_server_port = 43220, debug_plugin = true })
+    local quiet = #messages
+    config.validate({ no_such_option = true })
+    vim.notify = saved
+    assert.equals(0, quiet)
+    assert.equals(1, #messages)
+    assert.is_truthy(messages[1]:find("no_such_option", 1, true))
   end)
 end)

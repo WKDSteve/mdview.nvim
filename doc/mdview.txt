@@ -120,14 +120,11 @@ Defaults: >lua
 
     server_port     = 43219,  -- preferred port for the relay server
     server_cwd      = nil,    -- optional explicit cwd for the relay process
-    dev_server_port = 43220,  -- Vite dev server port (dev workflow only)
 
-    dev_local       = true,
     debug           = false,  -- echo relay stdout/stderr into Neovim
     log_buffer_name = "mdview://logs",
     file_log        = false,  -- opt in to writing the relay log to a file
     file_log_path   = nil,    -- default: stdpath('log')/mdview/relay-<ts>.log
-    debug_plugin    = false,  -- plugin-internal debug notifications
     debug_preview   = false,  -- per-push debug notifications (noisy)
 
     live_push_throttle_ms   = 150,  -- min. time between full-buffer pushes
@@ -298,10 +295,6 @@ server_port / server_cwd ~
   Preferred port and optional working directory for the spawned
   mdview-server relay process. The relay itself falls back to the next free
   port if `server_port` is taken.
-
-dev_server_port ~
-  Vite dev server port; only relevant to the contributor dev workflow (see
-  README.md's Development section), not to end users.
 
 scroll_sync ~                                             *mdview-scroll_sync*
   Send the cursor's line + total line count to the browser preview on

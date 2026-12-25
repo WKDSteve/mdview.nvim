@@ -103,14 +103,11 @@
 ---@field any_file boolean preview any normal text buffer, not just Markdown: widens `ft_pattern` to `{"*"}` (see mdview.config.merge) and renders non-Markdown files as a syntax-highlighted read-only code view instead of through the Markdown renderer. Scroll-sync falls back to proportional (no per-line sourcepos yet, so no cursor line bar). Takes precedence over a hand-set `ft_pattern`. Default false.
 ---@field server_port integer preferred port the relay server listens on
 ---@field server_cwd string|nil optional explicit working directory for the relay process
----@field dev_local boolean developer-only flag
 ---@field debug boolean when true, print server stdout/stderr into Neovim (dev only)
 ---@field log_buffer_name string scratch buffer name used to show logs when debug=true
 ---@field file_log boolean opt in to writing the relay's stdout to a persistent log file (default false — nothing is written to disk); toggle at runtime with :MDView file-log
 ---@field file_log_path string|nil where the persistent log is written when file_log=true; defaults to `stdpath("log")/mdview/relay-<timestamp>.log` (never the cwd)
----@field debug_plugin boolean enable plugin-internal debug notifications
 ---@field debug_preview boolean enable live-push debug notifications
----@field dev_server_port integer Vite dev server port for client (dev workflow only)
 ---@field live_push_throttle_ms integer minimum time between full-buffer pushes on TextChanged/TextChangedI (each push sends the whole buffer; rapid edits within the window coalesce into one trailing push instead of one per keystroke). BufWritePost's save-triggered full push is never throttled.
 ---@field scroll_sync boolean send cursor position to the browser preview so it scrolls to follow (nvim-to-browser only)
 ---@field scroll_sync_throttle_ms integer minimum time between scroll-position pings
@@ -175,7 +172,6 @@ return {
   server_port = 43219,
   server_cwd = nil,
 
-  dev_local = true,
   -- Debug flags are opt-in: with `debug = true` every relay stdout line is
   -- echoed into Neovim, and `debug_preview = true` notifies on every push
   -- (i.e. per keystroke). Enable via setup({ debug = true, ... }) when
@@ -192,10 +188,7 @@ return {
   -- the file is only created once file logging is actually enabled).
   file_log_path = nil,
 
-  debug_plugin = false,
   debug_preview = false,
-
-  dev_server_port = 43220,
 
   live_push_throttle_ms = 150,
 
