@@ -84,20 +84,21 @@ end
 
 --- Write the whole (unfiltered) ring to a file.
 ---@param path string|nil  # default: stdpath("log") .. "/mdview-log.txt"
-function M.export_ring(path)
-  if not path or path == "" then
-    local dir = vim.fn.stdpath("log")
-    pcall(vim.fn.mkdir, dir, "p")
-    path = dir .. "/mdview-log.txt"
-  end
-  local f = io.open(path, "w")
-  if f then
-    f:write(table.concat(format_ring(nil), "\n") .. "\n")
-    f:close()
-    notify("[mdview] log written to " .. path, vim.log.levels.INFO)
-  else
-    notify("[mdview] failed to write log to " .. path, vim.log.levels.ERROR)
-  end
+---@param opts mdview.WriteReport.Opts|nil
+function M.export_ring(path, opts)
+  require("mdview.helper.write_report")(
+    path,
+    "mdview-log.txt",
+    format_ring(nil),
+    opts,
+    function(written, err, cancelled)
+      if written then
+        notify("[mdview] log written to " .. written, vim.log.levels.INFO)
+      else
+        notify("[mdview] log not written: " .. err, vim.log.levels[cancelled and "INFO" or "ERROR"])
+      end
+    end
+  )
 end
 
 return M

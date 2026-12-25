@@ -196,22 +196,22 @@ end
 --- an unwritable directory, a missing parent -- is an error, not a path: the
 --- report is the hand-off, so a path with nothing behind it must never be
 --- reported as written.
+---
+--- A file that is there is not replaced without `opts.force`. With `opts.ask` the user is asked; then the answer
+--- comes through `on_done` alone.
 ---@param path string|nil
+---@param opts mdview.WriteReport.Opts|nil
+---@param on_done fun(report_path: string|nil, err: string|nil, cancelled: boolean|nil)|nil
 ---@return string|nil report_path, string|nil err
-function M.run(path)
-  local lines = M.collect()
-  if not path or path == "" then
-    local dir = fn.stdpath("log")
-    pcall(fn.mkdir, dir, "p")
-    path = dir .. "/mdview-diagnostics.txt"
-  end
-  local f, open_err = io.open(path, "w")
-  if not f then
-    return nil, ("cannot write %s: %s"):format(path, tostring(open_err))
-  end
-  f:write(table.concat(lines, "\n") .. "\n")
-  f:close()
-  return path, nil
+function M.run(path, opts, on_done)
+  local written, err
+  require("mdview.helper.write_report")(path, "mdview-diagnostics.txt", M.collect(), opts, function(w, e, cancelled)
+    written, err = w, e
+    if on_done then
+      on_done(w, e, cancelled)
+    end
+  end)
+  return written, err
 end
 
 return M

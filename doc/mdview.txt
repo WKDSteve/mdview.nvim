@@ -796,6 +796,9 @@ composer (`lib.nvim.bindings.usercmd.composer`): every subcommand below complete
   which shows the *relay's* stdout. `[level]` (`trace`/`debug`/`info`/`warn`/
   `error`, tab-completed) filters to that level and above; `export [path]`
   writes the ring to a file instead (default `stdpath('log')/mdview-log.txt`).
+  Before a file at `[path]` is replaced you are asked; `:MDView! log export`
+  replaces it at once. The same holds for `breadcrumbs export` and `diagnose`.
+  Without a UI the file is left alone.
   Session tokens are replaced by `<redacted>` here, in |:MDView-weblogs| and in
   the file of |:MDView-file-log|; the `[mdview] preview: <url>` message keeps it.
 

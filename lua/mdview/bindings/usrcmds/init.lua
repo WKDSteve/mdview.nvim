@@ -177,10 +177,11 @@ function M.attach()
 
     {
       path = { "diagnose" },
+      bang = true,
       args = { { name = "path", type = "PATH", optional = true } },
       desc = "Write a full component-state diagnostics report to a file and open it",
       run = function(ctx)
-        diagnose.run(ctx.args.path)
+        diagnose.run(ctx.args.path, { force = ctx.bang, ask = true })
       end,
     },
 
@@ -210,10 +211,11 @@ function M.attach()
     },
     {
       path = { "log", "export" },
+      bang = true,
       args = { { name = "path", type = "PATH", optional = true } },
       desc = "Write the internal log ring to a file (default: stdpath log)",
       run = function(ctx)
-        log.export_ring(ctx.args.path)
+        log.export_ring(ctx.args.path, { force = ctx.bang, ask = true })
       end,
     },
 
@@ -643,10 +645,11 @@ function M.attach()
     },
     {
       path = { "breadcrumbs", "export" },
+      bang = true,
       args = { { name = "path", type = "PATH", optional = true } },
       desc = "Write the session breadcrumbs outline to a file (default: stdpath log)",
       run = function(ctx)
-        breadcrumbs.export(ctx.args.path)
+        breadcrumbs.export(ctx.args.path, { force = ctx.bang, ask = true })
       end,
     },
     {
