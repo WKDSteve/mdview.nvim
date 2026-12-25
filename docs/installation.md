@@ -93,18 +93,18 @@ There is no channel for unreleased builds of `main`.
 
 | Variant | You need | `setup()` | Use when |
 |---|---|---|---|
-| **A — Release (recommended)** | nothing but `curl`/`tar` | no `dev`/`standalone` keys | normal use, including a local clone you only edit Lua in |
-| **B — locally built relay** | Go 1.22+ | `dev.binary_path` (+ `standalone.binary_path`) | you changed Go code, or need relay features newer than the pinned release |
+| **A — Release (recommended)** | nothing but `curl`/`tar` | no `dev`/`standalone` keys | normal use, including a local clone you only edit Lua in (with no build inside it: one is used ahead of the release) |
+| **B — locally built relay** | Go 1.26.4+ | `dev.binary_path` (+ `standalone.binary_path`) | you changed Go code, or need relay features newer than the pinned release |
 | **C — full source build** | Go + Rust + `wasm-pack` + Node 18+ | `dev.binary_path` **and** `dev.web_root` | you changed the client (TS) or the WASM renderer (Rust) |
 
 Variants B and C are described step by step in
 [Development](development.md#build-variants). Two traps worth knowing before
 you set them:
 
-- Setting `dev.binary_path`/`dev.web_root` **disables** the automatic download
-  for that piece. If the path does not exist, `:MDView start` fails with
-  `dev.binary_path is not executable: ...` — it does not fall back to the
-  release.
+- A usable `dev.binary_path`/`dev.web_root` takes that piece from your path
+  instead of the release. A path that does not exist is only warned about
+  (`dev.binary_path is not spawnable, ignoring it: ...`): `:MDView start` then
+  falls back to a build inside the checkout, else to the release.
 - On Windows, `npm run build:go` produces `native/server/mdview-server.exe`.
   It wrote that name without the suffix until 2026-08-30, and Windows cannot
   spawn an extension-less binary at all — so a checkout from before then needs

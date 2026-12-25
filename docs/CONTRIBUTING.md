@@ -42,9 +42,10 @@ overrides are only for a build kept somewhere else.
 - **mdview mirrors, it does not edit.** The preview reflects buffer text; it
   does not transform it. Editing features belong in
   [markdown.nvim](https://github.com/WKDSteve/markdown.nvim), and they reach
-  the preview for free because they change the text. The two deliberate
-  exceptions are the checkbox and form-field write-backs, and both are
-  opt-in config keys. The text that goes *into* the preview is read in one
+  the preview for free because they change the text. The deliberate exceptions
+  are the write-backs from the browser: checkboxes and form fields
+  (`sync_checkboxes`, `sync_fields`, on by default) and block editing
+  (`edit_blocks`, opt-in). The text that goes *into* the preview is read in one
   place, `lua/mdview/core/mirror.lua` (`lines` for a buffer, `lines_for_path`
   for a file that may not be open); a buffer that is not loaded is answered from
   disk, never as an empty document, and a file is matched to its buffer by exact
@@ -53,16 +54,16 @@ overrides are only for a build kept somewhere else.
   read mode and their equivalents; the spec's `RULES` table is the list). An
   exception is granted per route, not per file, and is documented in the header
   of `mirror.lua`; an exception the code no longer uses fails the spec too.
-- **Companions are never loaded.** markdown.nvim and color_my_ascii.nvim are
-  detected, never required. `:checkhealth mdview` notes their presence; nothing
-  else may depend on it.
+- **Companions are optional.** markdown.nvim, color_my_ascii.nvim and the other
+  companions are looked up with `pcall(require)`, never required outright; the
+  feature that uses one must do nothing harmful without it.
 - **Two previews stay independent.** `:MDView start` (relay, WebSocket, WASM,
   browser) and `:MDView preview-tab` (a read-only mirror buffer, no relay, no
   browser) run on separate lifecycles. A live control must not reach into the
   plain tab, and vice versa.
 - **A control command does two things and says which.** `cursor`, `zoom`,
-  `overlay`, `reveal`, `sync`, `theme` and `blanklines` write the shared config
-  *and* push a live update when a session is up. A new control follows the same
+  `overlay` and `blanklines` write the shared config *and* push a live update
+  when a session is up. A new control follows the same
   shape, so running it without a session is never wasted work.
 - **Diagnosability is a feature.** Anything that can fail goes through
   `lua/mdview/log.lua` and shows up in `:MDView diagnose`. A failure mode with

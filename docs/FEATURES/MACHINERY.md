@@ -88,7 +88,8 @@ With `any_file`, `mdview.config.merge()` widens `ft_pattern` to
 `{"*"}`, so Neovim's glob layer fires for every named buffer.
 `helper/previewable.lua` is the actual gate after that (empty buftype, named,
 not binary, not mdview's own log buffer); without `any_file` it
-additionally requires `filetype == "markdown"/"md"` as before. The client does
+additionally requires `filetype == "markdown"/"md"`. Picture files and
+[generated views](../generated-views.md) pass either way. The client does
 not put a non-Markdown file through the WASM renderer, but renders it as a
 single code block coloured by file extension — the same
 `<pre><code class="language-x">` shape comrak produces for fences, themed for
@@ -191,9 +192,10 @@ Autocommands have a real attach/detach lifecycle; user commands do **not** —
 they are registered once at `setup()` and never torn down. The reason: a
 `:MDViewStop` that deleted its own commands along the way was a real bug.
 
-A session's autocommands all live in one augroup (`MdviewAutocmds`); stopping
-deletes the group, which takes every autocmd with it. There is no separate
-list of autocmd ids to keep in step.
+A session's autocommands live in one augroup (`MdviewAutocmds`); stopping
+deletes the group, which takes every autocmd with it. The reload watcher has a
+group of its own (`MdviewAutoReload`) that the teardown stops too. There is no
+separate list of autocmd ids to keep in step.
 
 - **Module:** `lua/mdview/bindings/autocmds/init.lua`
 

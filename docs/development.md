@@ -19,7 +19,7 @@ Then point your plugin manager at the checkout (lazy.nvim: `dir = "..."`).
 | Tool | Needed for | Install |
 |---|---|---|
 | Node.js 18+ | client bundle, tests, lint | https://nodejs.org |
-| Go 1.22+ | relay binary (`native/server`) | https://go.dev/dl |
+| Go 1.26.4+ | relay binary (`native/server`) | https://go.dev/dl |
 | Rust + `wasm32-unknown-unknown` | WASM renderer (`native/wasm-render`) | `rustup target add wasm32-unknown-unknown` |
 | `wasm-pack` | packaging the WASM renderer for the client | `cargo install wasm-pack` |
 
@@ -143,7 +143,7 @@ MDVIEW_DEV_WEB_ROOT=/path/to/dist/client
 
 | Symptom | Cause |
 |---|---|
-| `dev.binary_path is not executable, ignoring it: <path>` (warning) | `dev.binary_path` points at something that isn't there — stale path, wrong drive, or a doubled path segment. It's now ignored (start falls back to the auto-detected checkout build / release), so the simplest fix is to just delete the override. |
+| `dev.binary_path is not spawnable, ignoring it: <path>` (warning) | `dev.binary_path` points at something that isn't there — stale path, wrong drive, or a doubled path segment. It's now ignored (start falls back to the auto-detected checkout build / release), so the simplest fix is to just delete the override. |
 | `dev.web_root is not a directory, ignoring it: <path>` (warning) | Same as above for `dist/client` — stale path or never built. Ignored; delete the override and let auto-detection find the build. |
 | `a dev relay (…) runs with the client bundle of release …` (warning, once per session) | The relay comes from this checkout (or `dev.binary_path` / `$MDVIEW_DEV_BINARY`), but there is no `dist/client`, so the bundle of the pinned release is served. Client features newer than that release (e.g. `:MDView edit`) silently do nothing. Run `npm run build:client` (or `npm run build`), then restart. `:checkhealth mdview` shows both sources. |
 | `the local client bundle … is older than its source …` (warning) | A client source (`src/client/`, `native/wasm-render/src/`, `package.json` / `package-lock.json`) changed after `dist/client` was built — typically a pull or checkout whose rebuild hook was skipped or failed. Rebuild it with `npm run build:client` (`npm run build` when `native/wasm-render` changed). Rebuilding only the relay (`npm run build:go`) never triggers this. |

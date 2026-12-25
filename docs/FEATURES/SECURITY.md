@@ -64,12 +64,12 @@ executed as the server process on the following start.
 - **Config:** `install.repo`, `install.version` (pin a fork or a specific
   release instead of the default)
 
-## Port selection is race-free
+## Port selection
 
-The relay doesn't just probe whether a preferred port looks free and then
-bind it a moment later (a check that a second process could race) — it binds
-to test, immediately releases, and scans upward through up to 200 candidate
-ports if the preferred one is taken. Used both for the main relay
+The relay tests a port by binding it on loopback and releasing it again, and
+scans upward through up to 200 candidate ports if the preferred one is taken.
+It then binds the chosen port for good; a process that takes it in between
+makes the relay exit with an error. Used both for the main relay
 (`server_port`, default `43219`) and standalone mode's separate port range.
 
 - **Module:** `native/server/internal/relay/port.go` (`FindFreePort`)

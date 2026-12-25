@@ -60,8 +60,9 @@ on independent lifecycles and none of the live-preview controls touch the
 plain tab. If a control command seems to do nothing, check which of the two you
 are looking at.
 
-**Most `:MDView` subcommands do two things at once.** `cursor`, `zoom`,
-`overlay`, `reveal`, `sync`, `theme` and `blanklines` each write to the shared
-config *and*, if a session is running, push a live update to the open tab. So
-running one with no session up is never wasted — the choice survives into the
-next `:MDView start`. The command says which of the two just happened.
+**Many `:MDView` subcommands do two things at once.** `cursor`, `zoom`,
+`overlay` and `blanklines` each write to the shared config *and*, if a session
+is running, push a live update to the open tab. So running one with no session
+up is never wasted — the choice survives into the next `:MDView start`. The
+command says which of the two just happened. `theme` opens the preview anew
+instead, and `reveal` needs a running preview.

@@ -25,16 +25,20 @@ controls touch the plain `preview-tab` mirror.
 
 ## Config changes vs. live control pushes — most `:MDView` subcommands do both
 
-`cursor`, `zoom`, `overlay`, `reveal`, `sync`, `theme`, and `blanklines` all
-follow the same pattern: they write to the shared config (so the choice
-survives into the *next* `:MDView start`/reopened tab via its query string)
-and, if a session is currently running, additionally push a live control
-update over the relay so the open tab updates without a reload. The
-practical consequence: running one of these commands with no session up is
-never wasted — `:MDView cursor caret` before you've even started previewing
-still takes effect the moment you do. The commands report which case just
-happened ("applies on next :MDView start" vs. an immediate confirmation),
-which is the fast way to tell whether a change actually landed live.
+`cursor`, `zoom`, `overlay` and `blanklines` all follow the same pattern: they
+write to the shared config (so the choice survives into the *next*
+`:MDView start`/reopened tab via its query string) and, if a session is
+currently running, additionally push a live control update over the relay so
+the open tab updates without a reload. The practical consequence: running one
+of these commands with no session up is never wasted — `:MDView cursor caret`
+before you've even started previewing still takes effect the moment you do.
+The commands report which case just happened ("applies on next :MDView start"
+vs. an immediate confirmation), which is the fast way to tell whether a change
+actually landed live.
+
+Three differ: `theme` writes the config and opens the preview anew when a
+session runs, `reveal` only acts on a running preview and keeps nothing, and
+`sync` pauses the sending inside Neovim.
 
 ## Reading logs: pick the layer, not just "the log"
 

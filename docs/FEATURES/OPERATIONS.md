@@ -36,8 +36,9 @@ error), the resolved config (`open_mode`, `theme`, `scroll_sync`,
 `open_preview_tab`, which `experimental.*` flags are on), browser
 resolution for `open_mode = "isolated"`, whether a session is currently
 running (and if so, whether `GET /health` on the relay actually returns
-`ok`), and optional companion-plugin detection (`markdown.nvim`,
-`color_my_ascii.nvim` — neither required, both just noted if present).
+`ok`), optional companion-plugin detection (`markdown.nvim`,
+`color_my_ascii.nvim`, `spotlight.nvim` — none required), the display language
+with its translation engine, and the declared tools.
 
 - **Module:** `lua/mdview/health.lua`
 

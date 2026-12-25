@@ -46,7 +46,7 @@ Runs on `server_port + 100` (43319 by default), deliberately clear of both the
 relay port and the Vite dev port, so it can sit alongside a normal session.
 
 With `--no-browser`, mdview prints the preview URL in the notification — that's
-how you open it yourself, or from another device on the same machine.
+how you open it yourself, in whichever browser on this machine you like.
 
 `--theme=` sets the look of this preview only (a theme name, `nvim` for your
 colorscheme, or `nvim:<name>`); without it `browser.theme` decides. See

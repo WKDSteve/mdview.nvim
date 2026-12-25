@@ -41,7 +41,7 @@ buffer.**
 | text, live on every change and on save | **click a block and edit its Markdown source** (`:MDView edit`) |
 | scroll position, cursor and visual selection | **tick a task-list checkbox** |
 | spotlight highlights, fence colors, a translated view | **type into a text field** (`<input>` / `<textarea>`) |
-| the document you switch to | click on text, scroll, or follow a link to move Neovim there (opt-in) |
+| the document you switch to | follow a link to open its document in Neovim; click on text or scroll to move the cursor there (both opt-in) |
 | your Neovim tabs, as a bar on top (`:MDView tabbar`) | **click a tab in the bar to switch Neovim to it** |
 | your buffers, or each tab with its buffers (`:MDView bufferbar`, `:MDView groupbar`, the group bar on by default) | **click a buffer to switch Neovim to it (or `Ctrl+←/→` for the previous / next one), × to close it, drag it to reorder, the explorer icon (or Open…) to open a file of the cwd or any folder, the case icon for your case folder (`browser.case_dir`), the circular arrows to **sync** every preview with the files on disk (`:MDView refresh`; files changed by another program are picked up by themselves)** |
 | the document, from the Copy menu | **open the selection (or all of it) in a new Neovim buffer or tab** |
@@ -94,8 +94,9 @@ A ```` ```mermaid ```` block is drawn as a diagram
 > **[docmap.nvim](https://github.com/WKDSteve/docmap.nvim)** —
 > holds the ecosystem architecture this plugin is the presentation half of.
 >
-> The companions are soft: mdview never loads them, and `:checkhealth mdview`
-> only notes when they are present.
+> The companions are soft: mdview does not depend on them. It looks them up with
+> `pcall(require)`, which loads an installed one, and `:checkhealth mdview`
+> notes which are present.
 > [lib.nvim](https://github.com/WKDSteve/lib.nvim) is the one real plugin
 > dependency — see [Requirements](docs/installation.md#requirements).
 
