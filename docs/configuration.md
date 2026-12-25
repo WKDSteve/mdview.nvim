@@ -7,7 +7,7 @@ require("mdview").setup({
   server_port = 43219,
   browser = { browser = "firefox", browser_autostart = false },
   start = { push_strategy = "try_push" },
-  install = { repo = "your-fork/mdview.nvim", version = "v0.2.0" },
+  install = { repo = "your-fork/mdview.nvim", version = "v0.4.21" },
 })
 ```
 
@@ -81,4 +81,4 @@ Partial nested overrides merge recursively — `{ browser = { browser = "firefox
 | `experimental.line_diff` | `false` | Opt in to sending only changed lines per edit (versioned diff transport) instead of the whole document. Saves bandwidth on large files; rendering still processes the whole doc client-side. Self-heals from any desync on the next full snapshot (save / every 25 edits). |
 | `experimental.click_navigate` | `true` | Click-to-navigate: clicking a relative link in the preview opens the linked document in Neovim (resolved against the source doc), which then flows back into the preview. External links, anchors, and absolute paths are left to the browser. Set `false` to let the browser follow links itself. |
 | `experimental.reverse_scroll` | `false` | Opt in to reverse scroll: scrolling the preview moves Neovim's cursor to match (the complement of the always-on nvim→browser scroll sync). Polled, so it follows with a small lag. |
-| `experimental.webtransport` | `false` | Opt in to the WebTransport (HTTP/3) client transport; falls back to WebSocket until an HTTP/3 relay backend exists (future tech). |
+| `experimental.webtransport` | `false` | Opt in to the WebTransport (HTTP/3) client transport: the relay also serves a `/wt` endpoint with a self-signed certificate the client pins, and the client falls back to WebSocket on any failure. See [SECURITY.md](FEATURES/SECURITY.md#webtransport-certificate-pinning). |

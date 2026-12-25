@@ -89,7 +89,7 @@
 ---@field web_root string|nil prebuilt client bundle (HTML/JS/WASM) directory used by the normal `:MDView start` path; nil = the one `install` manages. Set this alongside `binary_path` when testing local relay+client changes together (e.g. `dist/client` from `npm run build`). Falls back to `$MDVIEW_DEV_WEB_ROOT` if unset.
 
 ---@class mdview.config.ExperimentalDefaults
----@field webtransport boolean opt in to the WebTransport (HTTP/3) client transport; falls back to WebSocket until an HTTP/3 relay backend exists (future tech)
+---@field webtransport boolean opt in to the WebTransport (HTTP/3) client transport; the relay also serves /wt, the client falls back to WebSocket on any failure
 ---@field line_diff boolean opt in to sending only changed lines per edit instead of the whole document (versioned diff transport; client reassembles full text)
 ---@field click_navigate boolean click-to-navigate (on by default): clicking a relative link in the preview opens the linked document in Neovim (via the relay's /nav bridge)
 ---@field reverse_scroll boolean opt in to reverse scroll: scrolling the preview moves Neovim's cursor to match (polled, so slightly lagged)

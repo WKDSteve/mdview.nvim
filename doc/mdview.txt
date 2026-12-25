@@ -36,7 +36,7 @@ leaves the browser again. See |mdview-security| for the full threat model.
 
 No Node.js, Go or Rust toolchain is required to run the plugin. The relay
 binary and the browser client bundle are fetched once from GitHub Releases on
-first use and cached under |stdpath('data')|, the same pattern mason.nvim and
+first use and cached under `stdpath('data')`, the same pattern mason.nvim and
 nvim-treesitter use for external binaries.
 
 ==============================================================================
@@ -130,8 +130,21 @@ Defaults: >lua
     debug_plugin    = false,  -- plugin-internal debug notifications
     debug_preview   = false,  -- per-push debug notifications (noisy)
 
+    live_push_throttle_ms   = 150,  -- min. time between full-buffer pushes
+
+    transport = {             -- timing against the relay process
+      health_poll_ms    = 200,
+      health_timeout_ms = 15000,
+      max_retries       = 5,
+      base_retry_ms     = 150,
+      inbound_poll_ms   = 250,  -- browser -> Neovim polling
+    },
+
     scroll_sync             = true, -- nvim-to-browser cursor-follow scroll
     scroll_sync_throttle_ms = 150,  -- min. time between scroll-position pings
+    scroll_sync_mode        = "top", -- "top" | "cursor"
+    scroll_sync_top_offset  = 0.08,  -- "top" mode: fraction down the viewport
+    deps_popup              = true,  -- lib.nvim.deps "declared tools" popup
 
     breadcrumbs             = true, -- record session breadcrumbs
                                     -- (:MDView breadcrumbs)
@@ -172,6 +185,22 @@ Defaults: >lua
       spotlight_sync      = true,      -- mirror spotlight.nvim's highlights
       spotlight_max_matches = 500,     -- matches painted per spotlight
       display_lang        = nil,       -- preview in another language, e.g. "en" (:MDView lang)
+      display_lang_trigger     = "idle", -- "idle" | "save" | "manual"
+      display_lang_debounce_ms = 800,
+      display_lang_source      = nil,    -- nil: detected by the engine
+      display_lang_engine      = nil,    -- nil: language.nvim's own
+      display_lang_max_tabs    = 3,
+      transform           = nil,       -- async hook function(lines, ctx, cb)
+      images              = "inline",  -- "inline"|"collapsed"|"off" (:MDView images)
+      link_click          = "same_tab", -- "same_tab" | "new_tab"
+      reuse_orphan_tab    = true,      -- next start takes over the waiting tab
+      click_sets_cursor   = false,     -- (:MDView clickcursor)
+      preserve_blank_lines = false,    -- (:MDView blanklines)
+      auto_reload         = true,      -- reload buffers changed on disk
+      auto_reload_ms      = 5000,      -- safety-net check interval
+      case_dir            = nil,       -- folder for the group bar's case icon
+      buffer_colors       = false,     -- false|"off"|"project"|list|function
+      write_back_save_debounce_ms = 2500, -- save after a write-back; 0/false off
       zoom                = 1.0,       -- preview font-size zoom (:MDView zoom)
       overlays            = {          -- preview overlays (:MDView overlay)
         toc = false,                   -- floating outline, current section lit
@@ -203,6 +232,11 @@ Defaults: >lua
       version = "v0.4.21",                  -- pin a specific release tag
     },
 
+    dev = {
+      binary_path = nil, -- relay for :MDView start (nil = installed one)
+      web_root    = nil, -- client bundle for :MDView start (nil = installed one)
+    },
+
     standalone = {
       binary_path = nil, -- relay used by :MDView standalone (nil = installed one)
     },
@@ -232,6 +266,25 @@ ft_pattern ~
   Filetype/glob patterns mdview's autocommands attach to. Globs, not bare
   extensions: `*.markdown`, not `.markdown`.
 
+live_push_throttle_ms ~
+  Minimum time between full-buffer pushes on TextChanged/TextChangedI; edits
+  inside the window end in one trailing push. The push on |:write| is never
+  throttled.
+
+transport ~
+  Timing against the relay: `health_poll_ms` / `health_timeout_ms` while waiting
+  for it to come up, `max_retries` / `base_retry_ms` for a single message, and
+  `inbound_poll_ms` for the browser -> Neovim polling.
+
+deps_popup ~
+  `false` switches off the one-time "declared tools" popup of lib.nvim.deps for
+  this plugin (it only appears with `vim.g.lib_nvim_deps_first_run = true`).
+
+dev.binary_path / dev.web_root ~
+  A locally built relay and client bundle for the normal |:MDView-start| path;
+  `nil` uses what `install` manages. Fall back to `$MDVIEW_DEV_BINARY` and
+  `$MDVIEW_DEV_WEB_ROOT`.
+
 any_file ~
   Preview any normal text buffer, not just Markdown. Widens `ft_pattern` to
   `{ "*" }` (overriding a hand-set one) and renders non-Markdown files as a
@@ -250,13 +303,18 @@ dev_server_port ~
   Vite dev server port; only relevant to the contributor dev workflow (see
   README.md's Development section), not to end users.
 
-scroll_sync ~
+scroll_sync ~                                             *mdview-scroll_sync*
   Send the cursor's line + total line count to the browser preview on
   CursorMoved/CursorMovedI, so it scrolls to follow (nvim-to-browser only;
   see |mdview-autocmds|). Set to `false` to disable.
 
 scroll_sync_throttle_ms ~
   Minimum time between scroll-position pings sent to the relay.
+
+scroll_sync_mode / scroll_sync_top_offset ~
+  Where the cursor line lands in the browser viewport: `"top"` (default; the
+  offset is the fraction down from the top, `0` = glued to it) or `"cursor"`
+  (the same relative height as the cursor in the Neovim window).
 
 sync_checkboxes ~
   When `true` (default), ticking a GFM task-list checkbox (`- [ ]` / `- [x]`)
@@ -308,18 +366,20 @@ open_preview_tab ~
   runs normally in the background, so |:MDView-open| can still open the
   browser afterwards if wanted.
 
-browser.open_mode ~
+browser.open_mode ~                                        *mdview-open_mode*
   How the preview browser is opened:
     "default"  — open the URL in your normal default browser as a new tab
                  (your extensions/theme/profile apply). Uses the OS opener.
-                 mdview cannot programmatically close it, so
+                 mdview has no process handle for it, so
                  `browser_autoclose` and `stop_on_browser_exit` are no-ops in
-                 this mode. This is the default.
+                 this mode; on |:MDView-stop| the relay asks the tab to close
+                 itself (see `browser.reuse_orphan_tab`). This is the default.
     "isolated" — spawn a dedicated browser process against a separate
                  mdview-only profile. Auto-close works (a distinct process),
                  but you don't get your extensions/bookmarks.
-  All other `browser.*` fields except `theme`, `open_url`, `browser_autostart`
-  and `require_display` apply to "isolated" mode only.
+  `autodetect_browser`, `browser`, `browser_cmd`, `browser_args`,
+  `browser_autoclose` and `stop_on_browser_exit` apply to "isolated" mode
+  only; `focus` applies to "default" mode only.
 
 browser.theme ~
   Preview theme name, passed to the client as `?theme=`. Ships: `"github"`,
@@ -361,7 +421,7 @@ browser.external_links ~
     "same_tab" — let the browser follow the link in place, replacing the
                  preview. Use Back to return.
   In-project relative links (and `#anchors`) are not affected here — those are
-  handled by |mdview-experimental.click_navigate| when it is on.
+  handled by |mdview-click_navigate| when it is on.
 
 browser.cursor_marker ~
   Show where the Neovim cursor is inside the preview:
@@ -591,6 +651,37 @@ browser.transform ~
   `target`, `display_lang`, `reason` and `final`. `display_lang` is the
   built-in user of the same pipeline and runs first.
 
+browser.write_back_save_debounce_ms ~
+  `:update` a buffer this long after the last write-back from the preview
+  (checkbox, text field, block edit). `0` or `false`: only the buffer changes.
+
+browser.link_click ~
+  A plain click on a relative link follows it in this tab (`"same_tab"`,
+  default) or opens a tab of its own (`"new_tab"`). Needs
+  `experimental.click_navigate`.
+
+browser.reuse_orphan_tab ~
+  Default `true`: the tab of an ended session waits, and the next
+  |:MDView-start| takes it over instead of opening a second one. `false`: it
+  closes itself. Not used with `open_mode = "isolated"`.
+
+browser.click_sets_cursor ~
+  A click on the text of the preview puts the Neovim cursor there. Default:
+  `false` — |:MDView-clickcursor| toggles it.
+
+browser.auto_reload / browser.auto_reload_ms ~
+  Reload loaded file buffers (hidden ones and other tabs too) whose files
+  changed on disk, and push them to the preview. A buffer with unsaved changes
+  is never touched. `auto_reload_ms` (at least 200) is the safety-net check.
+
+browser.case_dir ~
+  A folder the case icon of the group bar opens the file explorer in (`~` and
+  `$VARS` are expanded); `nil` (default) leaves the icon out.
+
+browser.display_lang_max_tabs ~
+  How many tabs of other display languages `:MDView lang open` allows at once.
+  Default: `3`.
+
 browser.zoom ~
   Preview font-size zoom factor (`1.0` = 100%, the default). |:MDView-start|
   sets `#mdview-root`'s font-size to `16 * zoom` px; the stylesheet sizes
@@ -687,9 +778,9 @@ standalone.binary_path ~
 experimental.webtransport ~
   Opt in to the WebTransport (HTTP/3) client transport. The client
   feature-detects it and falls back to WebSocket on any failure, so this is
-  always safe to enable — but there is no HTTP/3 relay backend yet, so today
-  it always falls back. Future tech; see
-  docs/Roadmap/WebTransportAPI/DESIGN.md.
+  always safe to enable. The relay then also serves a `/wt` endpoint on the
+  same port (UDP) with a self-signed certificate the client pins. On loopback
+  there is no real benefit over WebSocket.
 
 experimental.line_diff ~
   Opt in to the line-diff transport: on each edit, send only the changed lines
@@ -702,7 +793,7 @@ experimental.line_diff ~
   and every 25 edits) and resyncs. The default full-text push remains the
   verified path.
 
-experimental.click_navigate ~
+experimental.click_navigate ~                      *mdview-click_navigate*
   Click-to-navigate (on by default). Clicking a relative link in the preview
   (e.g. `[other](sub/other.md)`) is intercepted by the client and sent to the
   relay's /nav bridge; Neovim polls it while a session is active, resolves the
@@ -787,7 +878,7 @@ composer (`lib.nvim.bindings.usercmd.composer`): every subcommand below complete
   `-light`/`-dark` suffixed), or `nvim` / `nvim:<colorscheme>`, and is
   tab-completed. Sets `browser.theme` in the live config and, if a session is
   running, re-opens the preview so the change applies now (a fresh tab in
-  "default" |browser.open_mode|, since the old tab can't be closed
+  "default" |mdview-open_mode|, since the old tab can't be closed
   programmatically). With no argument it reports the current theme.
 
 :MDView weblogs                                               *:MDView-weblogs*
@@ -1116,6 +1207,20 @@ breadcrumbs) share one autocmd, `bindings/autocmds/enter_hub.lua`.
                                    relay (throttled) so the browser preview
                                    scrolls to follow. nvim-to-browser only;
                                    gated behind `scroll_sync` (default true).
+  CursorMoved, CursorMovedI,       Record session breadcrumbs (gated behind
+  BufEnter                         `breadcrumbs`).
+  BufEnter                        Apply `browser.behavior` on a buffer switch.
+  BufFilePost                     Announce a renamed document to the preview.
+  ModeChanged, CursorMoved        Mirror the visual selection (gated behind
+                                   `browser.selection_sync`).
+  ColorScheme, OptionSet          Re-send the cursor paragraph color.
+  background
+  TabNew, TabEnter, BufAdd and     Send the tab and buffer lists for the bars
+  other window/buffer events       (`browser.tab_bar`, `buffer_bar`,
+                                   `group_bar`).
+  BufReadPost, BufWritePost, ...   Watch the folders of loaded files and push
+                                   reloaded ones (`browser.auto_reload`; own
+                                   augroup `MdviewAutoReload`).
   VimLeavePre                     Stop the relay process so it doesn't
                                    outlive the Neovim session. NOT
                                    pattern-restricted to markdown files —
@@ -1233,7 +1338,6 @@ are downloaded automatically the first time |:MDView-start| runs.
                                    (already sanitized) output to the DOM
 
   docs/BINDINGS.md                  Cheatsheet of every command/autocmd
-  docs/Roadmap/Roadmap.md           Planned features and fixed-bug log
 
 Module load order: config -> core -> adapter -> bindings -> init
 
