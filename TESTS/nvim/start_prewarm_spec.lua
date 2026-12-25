@@ -22,7 +22,7 @@ local LAUNCHER = "mdview.bindings.usrcmds.start.server.launcher"
 
 describe(":MDView start and the first launch of the relay", function()
   local orig = {}
-  local spawns, launched, shown
+  local spawns, launched, shown, place
 
   before_each(function()
     orig = {
@@ -53,7 +53,7 @@ describe(":MDView start and the first launch of the relay", function()
     end
     package.loaded[LAUNCHER] = {
       start = function(opts)
-        launched, shown = launched + 1, opts.bufnr
+        launched, shown, place = launched + 1, opts.bufnr, opts.asked
       end,
     }
     prewarm._wanted = true
@@ -102,6 +102,15 @@ describe(":MDView start and the first launch of the relay", function()
     vim.api.nvim_win_set_buf(0, asked)
     vim.api.nvim_buf_delete(other, { force = true })
     assert.are.equal(asked, shown)
+  end)
+
+  it("hands on the window it was given in, not the one entered during the warm-up", function()
+    local win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+    start.run({})
+    vim.cmd("new")
+    settled()
+    vim.cmd("bwipeout!")
+    assert.are.same({ win = win, buf = buf }, place)
   end)
 
   it("keeps a one-run port= for the spawn that comes later", function()

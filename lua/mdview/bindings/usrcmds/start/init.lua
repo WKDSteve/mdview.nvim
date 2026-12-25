@@ -63,7 +63,7 @@ end
 
 -- initial_push_async: the first content of the preview, by the configured strategy. `arg_path` and `arg_buf`
 -- are the file of `:MDView start file.md` and its buffer; without a file `arg_buf` is the buffer the command was
--- given in (the start takes its time, another one may be current by now).
+-- given in (the start takes its time, another one may be current by now). `asked` is the window of the command.
 ---@internal
 ---@param push_strategy "launcher"|"try_push"
 ---@param try_push_opts table|nil
@@ -71,8 +71,9 @@ end
 ---@param browser_opts table # { browser_autostart?: boolean, browser_cmd?: string, browser_args?: table, browser_url?: string }
 ---@param arg_path string|nil
 ---@param arg_buf integer|nil
+---@param asked Mdview.PreviewTab.Asked|nil
 ---@return any|nil
-local function initial_push_async(push_strategy, try_push_opts, wait_timeout, browser_opts, arg_path, arg_buf)
+local function initial_push_async(push_strategy, try_push_opts, wait_timeout, browser_opts, arg_path, arg_buf, asked)
   -- perform push depending on chosen strategy; non-blocking
 
   if push_strategy == "try_push" and arg_path and arg_path ~= "" then
@@ -119,6 +120,7 @@ local function initial_push_async(push_strategy, try_push_opts, wait_timeout, br
     -- forward explicit browser_url if present (launcher.resolve_browser_url will prefer it)
     browser_url = browser_opts.browser_url,
     bufnr = arg_buf,
+    asked = asked,
   })
   return ok_browser
 end
@@ -270,6 +272,7 @@ function M.run(fargs, opts)
   end
 
   local shown_buf = target_buf or api.nvim_get_current_buf()
+  local asked = require("mdview.adapter.preview_tab").asked_here()
 
   -- What follows spawns the relay (when `proc` is still nil) and wires the session to it.
   local function finish_start()
@@ -305,7 +308,7 @@ function M.run(fargs, opts)
     state.set_attached(true)
 
     -- perform chosen initial push strategy (non-blocking)
-    initial_push_async(push_strategy, try_push_opts, wait_timeout, browser_opts, target_path, shown_buf)
+    initial_push_async(push_strategy, try_push_opts, wait_timeout, browser_opts, target_path, shown_buf, asked)
 
     -- The spawn has read server_port by now, so the override has done its job.
     restore_port()

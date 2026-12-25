@@ -126,6 +126,77 @@ describe("preview_tab.open/close/toggle", function()
     vim.api.nvim_win_close(split_win, true)
   end)
 
+  -- `:MDView start` opens the preview once its server answers, seconds after it was asked for.
+  describe("asked for a while ago", function()
+    local api = vim.api
+
+    ---@return integer tab, integer buf  the preview of `source`, wherever it is
+    local function preview()
+      for _, tab in ipairs(api.nvim_list_tabpages()) do
+        for _, win in ipairs(api.nvim_tabpage_list_wins(tab)) do
+          local buf = api.nvim_win_get_buf(win)
+          if buf ~= source and preview_tab.is_open(buf) then
+            return tab, buf
+          end
+        end
+      end
+      error("no preview is shown")
+    end
+
+    it("takes the focus of who is still there", function()
+      assert.is_true(preview_tab.open(source, preview_tab.asked_here()))
+      local tab = preview()
+      assert.are.equal(tab, api.nvim_get_current_tabpage())
+    end)
+
+    it("opens behind who went to another window, after the tab it was asked in", function()
+      local asked = preview_tab.asked_here()
+      local asked_tab = api.nvim_get_current_tabpage()
+      vim.cmd("tabnew")
+      local here = api.nvim_get_current_win()
+      local bufs = #vim.fn.getbufinfo({ buflisted = 1 })
+      assert.is_true(preview_tab.open(source, asked))
+      assert.are.equal(here, api.nvim_get_current_win())
+      local tab, buf = preview()
+      assert.are.equal(api.nvim_tabpage_get_number(asked_tab) + 1, api.nvim_tabpage_get_number(tab))
+      assert.are.same({ "# Title", "body line" }, api.nvim_buf_get_lines(buf, 0, -1, false))
+      assert.are.equal("markdown", vim.bo[buf].filetype)
+      assert.are.equal(2, vim.wo[api.nvim_tabpage_get_win(tab)].conceallevel)
+      assert.is_true(#vim.fn.getbufinfo({ buflisted = 1 }) <= bufs + 1) -- no empty buffer left behind
+      -- asked again: it is there already, and still takes no focus
+      assert.is_true(preview_tab.open(source, asked))
+      assert.are.equal(here, api.nvim_get_current_win())
+    end)
+
+    it("opens behind who sees another buffer, or whose window is gone", function()
+      vim.cmd("new")
+      local asked = preview_tab.asked_here()
+      api.nvim_win_set_buf(0, api.nvim_create_buf(true, false))
+      local here = api.nvim_get_current_win()
+      assert.is_true(preview_tab.open(source, asked))
+      assert.are.equal(here, api.nvim_get_current_win())
+      preview_tab.close(source)
+      api.nvim_win_close(asked.win, true)
+      here = api.nvim_get_current_win()
+      assert.is_true(preview_tab.open(source, asked))
+      assert.are.equal(here, api.nvim_get_current_win())
+      preview()
+    end)
+
+    it("opens behind who is typing", function()
+      local asked = preview_tab.asked_here()
+      local get_mode = api.nvim_get_mode
+      api.nvim_get_mode = function()
+        return { mode = "i", blocking = false }
+      end
+      local ok, err = pcall(preview_tab.open, source, asked)
+      api.nvim_get_mode = get_mode
+      assert(ok, err)
+      assert.are.equal(asked.win, api.nvim_get_current_win())
+      preview()
+    end)
+  end)
+
   it("toggle() closes an open preview: window and buffer both go away", function()
     assert.is_true(preview_tab.open(source))
     assert.is_true(preview_tab.is_open(source))

@@ -161,10 +161,59 @@ function M.handle_displacement()
   end
 end
 
+--- Where a preview was asked for that opens later.
+---@class Mdview.PreviewTab.Asked
+---@field win integer
+---@field buf integer
+
+--- The window and buffer the user is in now.
+---@return Mdview.PreviewTab.Asked
+function M.asked_here()
+  return { win = api.nvim_get_current_win(), buf = api.nvim_get_current_buf() }
+end
+
+--- Is the user somewhere else than where `asked` was, or typing? Then a preview takes no focus.
+---@internal
+---@param asked Mdview.PreviewTab.Asked|nil
+---@return boolean
+local function moved_on(asked)
+  return asked ~= nil
+    and (
+      api.nvim_get_current_win() ~= asked.win
+      or api.nvim_get_current_buf() ~= asked.buf
+      or api.nvim_get_mode().mode:sub(1, 1) ~= "n"
+    )
+end
+
+--- Show `bufnr` in a tab page of its own, after the one of `asked`, and stay in the current window.
+--- No autocommand sees a detour: a picker of the user would close on WinLeave.
+---@internal
+---@param bufnr integer
+---@param asked Mdview.PreviewTab.Asked
+---@return integer winid
+local function open_tab_behind(bufnr, asked)
+  local tab = api.nvim_win_is_valid(asked.win) and api.nvim_win_get_tabpage(asked.win) or 0
+  local after = api.nvim_tabpage_get_number(tab)
+  if api.nvim_open_tabpage then -- Neovim 0.12
+    return api.nvim_tabpage_get_win(api.nvim_open_tabpage(bufnr, false, { after = after }))
+  end
+  local back = api.nvim_get_current_win()
+  vim.cmd(("noautocmd %dtabnew"):format(after))
+  local win, empty = api.nvim_get_current_win(), api.nvim_get_current_buf()
+  vim.cmd(("noautocmd buffer %d"):format(bufnr))
+  vim.cmd(("noautocmd call nvim_set_current_win(%d)"):format(back))
+  if empty ~= bufnr and #vim.fn.win_findbuf(empty) == 0 then
+    pcall(api.nvim_buf_delete, empty, {})
+  end
+  return win
+end
+
 --- Open (or focus, if already open) a tab preview mirroring `source_bufnr`.
 ---@param source_bufnr integer|nil defaults to the current buffer
+---@param asked Mdview.PreviewTab.Asked|nil where it was asked for, when that was a while ago: a user who has moved on
+---  since keeps the focus
 ---@return boolean ok
-function M.open(source_bufnr)
+function M.open(source_bufnr, asked)
   source_bufnr = source_bufnr or api.nvim_get_current_buf()
 
   if not is_markdown(source_bufnr) then
@@ -172,22 +221,35 @@ function M.open(source_bufnr)
     return false
   end
 
+  local behind = moved_on(asked)
   local existing = source_to_preview[source_bufnr]
   if existing and api.nvim_buf_is_valid(existing) then
     local wins = vim.fn.win_findbuf(existing)
     if wins[1] then
-      api.nvim_set_current_win(wins[1])
+      if not behind then
+        api.nvim_set_current_win(wins[1])
+      end
       return true
     end
     -- buffer lingered without a window (shouldn't normally happen); reopen a tab for it
+    if behind and asked then
+      open_tab_behind(existing, asked)
+      return true
+    end
     vim.cmd("tabnew")
     api.nvim_win_set_buf(0, existing)
     return true
   end
 
   local source_name = api.nvim_buf_get_name(source_bufnr)
-  vim.cmd("tabnew")
-  local preview_bufnr = api.nvim_get_current_buf()
+  local preview_bufnr, preview_win
+  if behind and asked then
+    preview_bufnr = api.nvim_create_buf(true, false)
+    preview_win = open_tab_behind(preview_bufnr, asked)
+  else
+    vim.cmd("tabnew")
+    preview_bufnr, preview_win = api.nvim_get_current_buf(), api.nvim_get_current_win()
+  end
 
   -- Name must NOT start with `word://` or `word:` — on Windows a leading
   -- `mdview:` reads as a drive letter, so file explorers (neo-tree, oil,
@@ -200,14 +262,14 @@ function M.open(source_bufnr)
   vim.bo[preview_bufnr].bufhidden = "wipe"
   vim.bo[preview_bufnr].swapfile = false
   vim.bo[preview_bufnr].filetype = "markdown"
-  vim.wo.conceallevel = 2
-  vim.wo.concealcursor = "nc"
+  vim.wo[preview_win].conceallevel = 2
+  vim.wo[preview_win].concealcursor = "nc"
 
   apply_highlighting(preview_bufnr)
 
   source_to_preview[source_bufnr] = preview_bufnr
   preview_to_source[preview_bufnr] = source_bufnr
-  preview_tabpage[preview_bufnr] = api.nvim_get_current_tabpage()
+  preview_tabpage[preview_bufnr] = api.nvim_win_get_tabpage(preview_win)
 
   sync_content(source_bufnr, preview_bufnr)
 
