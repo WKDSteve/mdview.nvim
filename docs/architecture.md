@@ -33,7 +33,7 @@ See [standalone.md](standalone.md) for the user-facing side of this.
 Beside the content there are **sidecar channels**, each a POST from Neovim that
 the relay forwards verbatim without inspecting it: `/scroll` (cursor position),
 `/doc` (which document is shown), `/control` (live preview settings, capped at
-1 KiB), and `/spans` (the buffer's own fence highlighting, for
+256 KiB), and `/spans` (the buffer's own fence highlighting, for
 `browser.highlighter = "nvim"`).
 
 `/spans` and `/doc` are the exceptions to "sidecars are ephemeral". The others
@@ -70,9 +70,8 @@ be shown what was typed before it. See
 The WASM renderer produces correct `<img>` markup for `![alt](path)` on its
 own (`comrak`, no custom code needed) — the gap was resolution, not
 rendering: a relative `src` resolves against the *page's* URL in the
-browser, not the document's directory on disk, and the plain
-`http.FileServer` mentioned above is rooted at the client bundle, never the
-document.
+browser, not the document's directory on disk, and the relay's plain
+`http.FileServer` is rooted at the client bundle, never the document.
 
 `GET /asset?key=&path=&token=` closes that gap: `path` is resolved and
 clamped to the directory `handleDoc` records per session (`Registry.

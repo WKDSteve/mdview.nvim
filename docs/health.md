@@ -4,9 +4,10 @@
 :checkhealth mdview
 ```
 
-reports seven sections: the environment, the installed assets, the
+reports these sections: the environment, the installed assets, the
 configuration, the running session, the optional companions, the display
-language, and the declared tools.
+language, the declared tools (with a lib.nvim that has `lib.nvim.deps`), and
+the `:MDView` routes.
 
 The asset section is the one to read after a failed first start — it says
 whether the relay binary and the client bundle actually arrived.

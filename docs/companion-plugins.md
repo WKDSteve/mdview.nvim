@@ -45,5 +45,5 @@ buffer text to the browser, which re-renders it. A useful consequence —
   [PREVIEW.md](FEATURES/PREVIEW.md#display-language-translated-preview) and
   `:checkhealth mdview` (plugin found, engine available, key set).
 
-None is required, and mdview never loads them; `:checkhealth mdview` just
-notes when they're present.
+None is required. mdview looks them up with `pcall(require)`, which loads an
+installed one, and `:checkhealth mdview` notes which are present.

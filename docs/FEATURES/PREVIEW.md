@@ -43,8 +43,9 @@ What makes the write-back safe to leave on:
 `:MDView start [file] [cwd=…]` spawns the relay binary (downloading it on
 first use), attaches the plugin's autocommands, and opens a browser tab
 against the current buffer (or the given file). `:MDView stop` tears all of
-that back down — relay process, autocommands, and (in isolated browser mode)
-the tab itself. `:MDView toggle` is a thin start/stop dispatcher, and
+that back down — relay process and autocommands. The preview tab waits for the
+next start ([tab reuse](#reusing-the-tab-of-an-ended-session)) or closes; in
+isolated browser mode the browser mdview started is closed. `:MDView toggle` is a thin start/stop dispatcher, and
 `:MDView open` re-opens a tab against an already-running session without
 spawning a second relay.
 
@@ -193,7 +194,7 @@ a live control update — no reload needed either way.
 
 - **Module:** `lua/mdview/bindings/usrcmds/cursor.lua`, `lua/mdview/adapter/control.lua`
 - **Usercmds:** `:MDView cursor [line|caret|block|section|off|toggle]` (no argument reports the current mode)
-- **Config:** `browser.cursor_marker` (default unset — see the command's own report for the effective value), `browser.cursor_blink` (block marker only)
+- **Config:** `browser.cursor_marker` (default `"line"`), `browser.cursor_blink` (block marker only)
 - **URL:** `?cursor=block`, `?blink=<ms>`
 
 ## Cursor paragraph highlight
@@ -868,7 +869,7 @@ does not tick the neighbour. Text-field sync and [block editing](#block-editing)
 work the same way.
 
 - **Module:** `src/client/render/taskToggle.ts`, `native/server/internal/source/toggle.go`, `native/server/internal/relay/toggle.go`, `/toggle` route in `native/server/main.go`; `:MDView start` buffer edit in `lua/mdview/adapter/inbound_poll.lua`
-- **Config:** `sync_checkboxes` (default `true`; `false` renders checkboxes read-only and, in start mode, stops the browser→Neovim poll)
+- **Config:** `sync_checkboxes` (default `true`; `false` renders checkboxes read-only. The browser→Neovim poll keeps running while another feature needs it, such as `experimental.click_navigate`, on by default)
 
 ## Text field sync
 
@@ -989,8 +990,8 @@ note ("Not saved: …") and Neovim warns, instead of one side overwriting the ot
 - A block that contains a private block (a list item or a quote around a
   ` ```private ` fence) is not editable either: its source lines hold the
   hidden text.
-- Not yet: editing with the keyboard alone (a block can only be opened with a
-  click), and keeping what you typed when an edit is refused.
+- With the keyboard alone: Tab to a block, Enter opens it.
+- Not yet: keeping what you typed when an edit is refused.
 
 **Off by default**, because a click on text would otherwise open an editor.
 `:MDView edit [on|off|toggle]` switches it for the running session (an open
@@ -1176,7 +1177,7 @@ job.
 
 - **Module:** `lua/mdview/bindings/usrcmds/standalone.lua`, `native/server/internal/source/watch.go`
 - **Usercmds:** `:MDView standalone` — see [standalone.md](../standalone.md)
-- **Config:** `standalone.binary_path` (default `nil`, uses the installed binary)
+- **Config:** `standalone.binary_path` (default `nil`: a build inside the checkout if there is one, else the installed binary)
 
 ## Terminal-launched standalone preview
 

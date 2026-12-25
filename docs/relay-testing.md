@@ -12,14 +12,18 @@ Reading logs during normal use is
 > **Architecture note.** mdview does **not** render Markdown server-side.
 > The relay transports only **raw text** to the browser tabs; rendering and
 > sanitising happen exclusively in the Rust/WASM client. There is therefore
-> no `/render` endpoint and no Node dev server. Instructions elsewhere that
-> expect JSON `{ html }` responses describe a version that no longer exists.
+> no `/render` endpoint and no Node server at run time (Vite's dev server is
+> only for working on the client). Instructions elsewhere that expect JSON
+> `{ html }` responses describe a version that no longer exists.
 
 ## Endpoints
 
 All functional endpoints are **token-gated** (`?token=<session>`), except
 `/health` and the static client. The token is generated per session in Lua
 (`mdview.adapter.server_args`) and passed to the binary as `--token`.
+
+The endpoints this page drives (the relay has more, see
+[architecture.md](architecture.md)):
 
 | Method | Path         | Auth           | Purpose                                            |
 |--------|--------------|----------------|----------------------------------------------------|

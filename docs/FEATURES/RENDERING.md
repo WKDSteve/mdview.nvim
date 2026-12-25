@@ -136,8 +136,8 @@ untouched.
 
 Five bundled preview themes (`github`, `dark-dimmed`, `plain`, `tokyonight`,
 `catppuccin`), each optionally suffixed `-light`/`-dark` to pin the color
-scheme rather than follow the browser/OS preference. Switchable at runtime
-without reopening the tab.
+scheme rather than follow the browser/OS preference. Switchable at runtime:
+`:MDView theme <name>` opens the preview again with the new theme.
 
 `nvim` takes the colors of the running colorscheme (from `Normal`, `Comment`,
 `Title`, `WinSeparator`, `NormalFloat`, `Visual` and the link group),
