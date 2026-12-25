@@ -64,7 +64,11 @@ return {
     { lua = [[_G.append("written by another program")]] },
     { wait = [[_G.t.shows("written by another program")]], timeout = 10000 },
 
-    { lua = [[_G.other.lua("vim.schedule(function() vim.cmd('qa!') end)")]], note = "the editor quits" },
+    {
+      -- it may be gone before its answer is out ("Invalid channel"); whether it quit is what the next steps look at
+      lua = [[pcall(_G.other.lua, "vim.schedule(function() vim.cmd('qa!') end)")]],
+      note = "the editor quits",
+    },
     { wait = [[_G.other.gone]], timeout = 10000 },
     { expect = [[_G.holds(1000, "_G.t.last(2) == nil")]], timeout = 5000, note = "the tab is not told to close" },
     { lua = [[_G.append("after the editor")]] },
