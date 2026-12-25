@@ -1200,7 +1200,8 @@ rendered tables. Fully decoupled from `:MDView start`/`stop` — it runs its own
 (`MdviewPreviewTabSync`) with its own lifecycle. If `open_preview_tab` is set,
 `:MDView start` opens this instead of the browser (the relay/WASM pipeline
 still runs in the background, so `:MDView open` can still bring up the
-browser later).
+browser later). The server takes a moment to start: if you have gone to
+another window or are typing by then, the tab opens without taking the focus.
 
 - **Module:** `lua/mdview/adapter/preview_tab.lua`, `lua/mdview/bindings/autocmds/preview_tab_sync.lua`
 - **Usercmds:** `:MDView preview-tab`

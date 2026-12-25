@@ -227,7 +227,7 @@ M.resolve_browser_url = resolve_browser_url
 
 --- Start server and perform a single wait_ready -> initial push.
 --- Returns browser handle if launched, otherwise nil.
---- @param opts table|nil  # { wait_timeout_ms?: integer, browser_autostart?: boolean, browser_args?: table, bufnr?: integer } bufnr: the document to show (default: the current buffer)
+--- @param opts table|nil  # { wait_timeout_ms?: integer, browser_autostart?: boolean, browser_args?: table, bufnr?: integer, asked?: Mdview.PreviewTab.Asked } bufnr: the document to show (default: the current buffer); asked: where the start was asked for
 --- @return any|nil
 function M.start(opts)
   opts = opts or {}
@@ -333,7 +333,7 @@ function M.start(opts)
       -- above still runs normally, so :MDView open can still open the
       -- browser later if wanted.
       if require("mdview.config").defaults.open_preview_tab then
-        require("mdview.adapter.preview_tab").open(buf)
+        require("mdview.adapter.preview_tab").open(buf, opts.asked)
         return
       end
 

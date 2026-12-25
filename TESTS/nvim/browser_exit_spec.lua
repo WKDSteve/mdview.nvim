@@ -136,6 +136,21 @@ describe("the exit of an isolated browser", function()
     end)
   end
 
+  it("has no part in a preview in a Neovim tab, which gets the window the start was asked in", function()
+    local config, preview_tab = require("mdview.config"), require("mdview.adapter.preview_tab")
+    local got
+    swap(config.defaults, "open_preview_tab", true)
+    swap(preview_tab, "open", function(...)
+      got = { ... }
+      return true
+    end)
+    local asked = preview_tab.asked_here()
+    launcher.start({ browser_autostart = true, bufnr = buf, asked = asked })
+    settle()
+    assert.are.same({ buf, asked }, got)
+    assert.are.equal(0, #opened)
+  end)
+
   it("of an older window leaves the preview alone", function()
     openers[":MDView open"]()
     openers[":MDView open"]()
