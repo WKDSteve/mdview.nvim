@@ -14,6 +14,7 @@ mdview.nvim registers a single `:MDView <subcommand>` command (built via
 | `:MDView theme [name]` | Switch the preview theme at runtime (`github` \| `dark-dimmed` \| `plain` \| `tokyonight` \| `catppuccin`, optionally `-light`/`-dark`, or `nvim` / `nvim:<colorscheme>` for a Neovim colorscheme); no argument reports the current theme. |
 | `:MDView view <tasks\|testing>` | Show a built-in [generated view](generated-views.md#built-in-views): the open tasks of tasks.nvim by area, or the last recorded test run of the working directory (testing.nvim). `r` in its buffer renders it again. |
 | `:MDView preview-tab` | Toggle the in-Neovim tab preview (works standalone, no server needed). |
+| `:MDView refresh` | Re-read the files changed on disk (never one with unsaved changes) and push every previewed document again; the Sync button of the group bar. Needs a running session. |
 | `:MDView weblogs` | Show the relay's captured stdout, including `[client]` browser-side diagnostics. |
 | `:MDView log [trace\|debug\|info\|warn\|error]` | Show mdview's internal log ring, optionally filtered to a level and above. |
 | `:MDView log export [path]` | Export the internal log ring to a file. Asks before it replaces one that is there; `:MDView! log export` does not ask. |
