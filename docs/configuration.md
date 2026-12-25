@@ -82,3 +82,12 @@ Partial nested overrides merge recursively — `{ browser = { browser = "firefox
 | `experimental.click_navigate` | `true` | Click-to-navigate: clicking a relative link in the preview opens the linked document in Neovim (resolved against the source doc), which then flows back into the preview. External links, anchors, and absolute paths are left to the browser. Set `false` to let the browser follow links itself. |
 | `experimental.reverse_scroll` | `false` | Opt in to reverse scroll: scrolling the preview moves Neovim's cursor to match (the complement of the always-on nvim→browser scroll sync). Polled, so it follows with a small lag. |
 | `experimental.webtransport` | `false` | Opt in to the WebTransport (HTTP/3) client transport: the relay also serves a `/wt` endpoint with a self-signed certificate the client pins, and the client falls back to WebSocket on any failure. See [SECURITY.md](FEATURES/SECURITY.md#webtransport-certificate-pinning). |
+| `browser.browser` / `browser.browser_cmd` | `""` / `""` | Which browser to use where mdview has to start one itself (`open_mode = "isolated"`): `browser_cmd` is an explicit executable path and wins, `browser` is a friendly name such as `"firefox"`. |
+| `browser.autodetect_browser` | `true` | With neither of the two set, look for a known browser executable. |
+| `browser.browser_autoclose` | `true` | `:MDView stop` also closes the browser process mdview started. |
+| `browser.zoom` | `1.0` | Font-size scale of the preview; `:MDView zoom` changes it at runtime. See [PREVIEW.md](FEATURES/PREVIEW.md#preview-zoom). |
+| `breadcrumbs` | `true` | Record the sections visited during a session for `:MDView breadcrumbs`. `false` records nothing. |
+| `scroll_sync_throttle_ms` | `150` | At most one scroll-sync message per window; the last position of a burst is sent when it ends. |
+| `file_log` / `file_log_path` | `false` / `nil` | Persistent logging of the relay's output; `nil` writes below `stdpath("log")/mdview/`. Also `:MDView file-log`. See [OPERATIONS.md](FEATURES/OPERATIONS.md#persistent-relay-log-mdview-file-log). |
+| `debug` / `debug_preview` | `false` / `false` | For troubleshooting: `debug` echoes the relay's output into Neovim, `debug_preview` notifies on every push (that is per keystroke). |
+| `log_buffer_name` | `"mdview://logs"` | Name of the buffer the log is shown in. |

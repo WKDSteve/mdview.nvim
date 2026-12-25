@@ -91,6 +91,10 @@ Two additional autocmd modules exist but are intentionally **not** wired up (`bi
 
 [`bindings/autocmds/preview_tab_sync.lua`](../lua/mdview/bindings/autocmds/preview_tab_sync.lua) registers its own `TextChanged`/`TextChangedI`/`BufWritePost` autocmds in a **separate** augroup (`MdviewPreviewTabSync`), created lazily the first time `:MDView preview-tab` opens a preview — independent of `MdviewAutocmds` and `:MDView start`/`:MDView stop`'s lifecycle entirely.
 
+### Event this plugin fires
+
+`User UiTablineReordered` (`data = { bufnr }`): a click-drag in the preview's buffer or group bar moved a buffer in the tabline of the current tab. It is the event ui.nvim's own movers announce, so a host that keeps an order of its own can set it again; mdview also listens to it, to redraw its bars.
+
 ## Keymaps
 
 mdview.nvim defines no keymaps by default — only the `:MDView` command above. One action has an opt-in keymap in the config ([`bindings/keymaps.lua`](../lua/mdview/bindings/keymaps.lua)):
