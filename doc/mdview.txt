@@ -168,7 +168,7 @@ Defaults: >lua
       selection_sync      = false,     -- mirror the visual selection (v/V/C-v)
       tab_bar             = false,     -- a bar of the Neovim tabs (:MDView tabbar)
       buffer_bar          = false,     -- a bar of the buffers (:MDView bufferbar)
-      group_bar           = false,     -- tabs with their buffers (:MDView groupbar)
+      group_bar           = true,      -- tabs with their buffers (:MDView groupbar)
       spotlight_sync      = true,      -- mirror spotlight.nvim's highlights
       spotlight_max_matches = 500,     -- matches painted per spotlight
       display_lang        = nil,       -- preview in another language, e.g. "en" (:MDView lang)
@@ -480,7 +480,7 @@ browser.group_bar ~
   the buffer bar), not in a text field or while a dialog is open.
   Buffers listed but never shown in a window (`nvim a.md b.md`,
   |:badd|) belong to the tab they were added in; each group lists its buffers
-  in the order of |:ls|, or in the order you set (below). Default: `false` — |:MDView-groupbar| toggles it.
+  in the order of |:ls|, or in the order you set (below). Default: `true` — |:MDView-groupbar| toggles it.
   With more than one bar on they stack: tabs, buffers, groups.
 
   "Open…" at the end of the buffer and the group bar lists the files under
@@ -758,7 +758,7 @@ composer (`lib.nvim.bindings.usercmd.composer`): every subcommand below complete
   dispatcher over |:MDView-start| / |:MDView-stop|; start-style args are
   forwarded when starting and ignored when stopping.
 
-:MDView standalone [file] [--no-browser]                  *:MDView-standalone*
+:MDView standalone [file] [--no-browser] [--theme=NAME]   *:MDView-standalone*
   Starts the preview with NO Neovim in the chain at all: the relay binary
   watches the file on disk itself and pushes changes straight to the browser.
   Cheapest and most robust option — but it previews the file as SAVED, so
@@ -766,7 +766,8 @@ composer (`lib.nvim.bindings.usercmd.composer`): every subcommand below complete
   scroll sync or cursor marker (nothing tracks a cursor). Runs on
   `server_port` + 100 so it can sit alongside a normal session. With
   `--no-browser` the preview URL is reported in the notification, since a
-  detached process's output goes nowhere.
+  detached process's output goes nowhere. `--theme=NAME` sets the theme of
+  this preview only.
   Requires a relay binary with `--watch` support (v0.3.0+); if the installed
   one is older, mdview says so instead of spawning a process that dies
   silently — see `standalone.binary_path` in |mdview-config|.
@@ -782,7 +783,8 @@ composer (`lib.nvim.bindings.usercmd.composer`): every subcommand below complete
 
 :MDView theme [name]                                            *:MDView-theme*
   Switches the preview theme at runtime. `[name]` is one of `github`,
-  `dark-dimmed`, `plain` (optionally `-light`/`-dark` suffixed) and is
+  `dark-dimmed`, `plain`, `tokyonight`, `catppuccin` (optionally
+  `-light`/`-dark` suffixed), or `nvim` / `nvim:<colorscheme>`, and is
   tab-completed. Sets `browser.theme` in the live config and, if a session is
   running, re-opens the preview so the change applies now (a fresh tab in
   "default" |browser.open_mode|, since the old tab can't be closed
@@ -837,6 +839,16 @@ composer (`lib.nvim.bindings.usercmd.composer`): every subcommand below complete
   parent directory, read-only location) an error is reported and nothing
   is opened.
 
+:MDView view {tasks|testing}                                  *:MDView-view*
+  Previews a built-in generated view: the open tasks of tasks.nvim by area, or
+  the last recorded test run of the working directory (testing.nvim). `r` in
+  its buffer renders it again. See |mdview-generated|.
+
+:MDView refresh                                            *:MDView-refresh*
+  Re-reads the files changed on disk (never one with unsaved changes) and
+  pushes every previewed document again; the same as the Sync button of the
+  group bar. (|:MDView-sync| is the scroll sync.) Needs a running session.
+
 :MDView preview-tab                                        *:MDView-preview-tab*
   Toggles an nvim-tab Markdown preview for the current buffer: a read-only
   mirror buffer in its own tab, highlighted via Neovim's markdown Treesitter
@@ -858,10 +870,11 @@ pushes a control update over the socket.
 
 :MDView cursor [mode]                                        *:MDView-cursor*
   Sets the Neovim-cursor marker in the preview (`browser.cursor_marker`):
-  `line` (blinking bar at the cursor line), `caret` (caret at the exact cursor
+  `line` (a band over the cursor line), `caret` (caret at the exact cursor
   column), `block` (a box over the character under the cursor; blinking via
   `browser.cursor_blink`), `section` (spotlight the current heading section,
-  dim the rest), or `off`. No argument reports the current mode. Tab-completed.
+  dim the rest), or `off`; `toggle` flips `section` on and off. No argument
+  reports the current mode. Tab-completed.
 
 :MDView edit [action]                                          *:MDView-edit*
   Switches block editing in the preview on/off (`on`|`off`|`toggle`; no
@@ -982,18 +995,20 @@ pushes a control update over the socket.
 :MDView groupbar [action]                                  *:MDView-groupbar*
   A bar of the Neovim tabs, each with its buffers; a click there switches
   Neovim to that tab and buffer (`on`|`off`|`toggle`, no argument toggles;
-  `browser.group_bar`, off by default).
+  `browser.group_bar`, on by default).
 
   The Copy menu of the preview also opens the selection (or the whole
   document) in a new Neovim buffer, in the current window or in a tab of its
   own; see PREVIEW.md.
 
-:MDView lang [code]                                          *:MDView-lang*
+:MDView lang [code] [tab-code]                               *:MDView-lang*
   Shows the preview in another language than the buffer. `<code>` (`en`, `fr`,
   ... tab completed) switches it on, `off` restores the original at once,
   `refresh` translates the current document again now (what the trigger
   `"manual"` waits for); no argument reports the state: language, trigger,
-  engine and progress. Sets `browser.display_lang`; a running session re-pushes
+  engine and progress. `open <code>` opens one more browser tab for another
+  language, `close <code>` or `close all` forgets such tabs, `tabs` lists
+  them. Sets `browser.display_lang`; a running session re-pushes
   the current buffer, otherwise the choice applies on the next |:MDView-start|.
   Needs language.nvim; not available in standalone mode. See
   `browser.display_lang` in |mdview-config|.
