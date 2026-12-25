@@ -12,7 +12,7 @@ Then, once the tab is open:
 ```vim
 :MDView cursor        " show the Neovim cursor in the preview
 :MDView theme         " switch the preview theme
-:MDView overlay       " mount a floating table of contents
+:MDView overlay toc   " mount a floating table of contents
 :MDView pin           " hold the preview on this document
 :MDView standalone    " hand it to the relay's own file watcher; survives :qa
 :MDView stop
