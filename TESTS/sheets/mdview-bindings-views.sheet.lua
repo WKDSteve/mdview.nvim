@@ -98,6 +98,31 @@ cmd(
     and _G.file(vim.fn.stdpath("log") .. "/mdview-breadcrumbs.md"):find("## Beta", 1, true) ~= nil]],
   "writes the outline below stdpath('log')"
 )
+-- A file of the user is only replaced after a yes; <CR> alone is a no.
+add({ lua = [[_G.mine = _G.fixture .. "/mine.md"; vim.fn.writefile({ "the only copy" }, _G.mine)]] })
+local reports = { "log export", "breadcrumbs export", "diagnose" }
+for i = 1, #reports do
+  local name = reports[i]
+  add({
+    lua = [[vim.schedule(function() vim.cmd("MDView ]] .. name .. [[ " .. vim.fn.fnameescape(_G.mine)) end)]],
+    note = ":MDView " .. name .. " to a file that is there",
+  })
+  add({
+    wait = [[vim.api.nvim_win_get_config(0).relative ~= ""
+      and table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n"):find("Overwrite it?", 1, true) ~= nil]],
+    timeout = 5000,
+    note = "it asks",
+  })
+  add({ lua = "vim.wait(600)", note = "it takes no answer in its first half second" })
+  add({ keys = "<CR>", note = "the focused answer" })
+  add({
+    wait = [[vim.api.nvim_win_get_config(0).relative == ""]],
+    timeout = 5000,
+  })
+  add({ expect = [[_G.file(_G.mine):gsub("%s+$", "") == "the only copy"]], note = "is No: the file is as it was" })
+end
+add({ keys = ":MDView! breadcrumbs export <C-r>=luaeval('_G.mine')<CR><CR>", note = "the same with !" })
+add({ expect = [[_G.file(_G.mine):find("## Beta", 1, true) ~= nil]], note = "with ! it is replaced at once" })
 cmd("breadcrumbs clear", [[_G.said("[mdview] breadcrumbs cleared", "INFO")]], "discards them")
 cmd(
   "breadcrumbs",

@@ -76,22 +76,17 @@ end
 
 --- Write the breadcrumbs outline to `path` (default: stdpath log).
 ---@param path string|nil
+---@param opts mdview.WriteReport.Opts|nil
 ---@return nil
-function M.export(path)
-  local crumbs = require("mdview.core.breadcrumbs")
-  if not path or path == "" then
-    local dir = vim.fn.stdpath("log")
-    pcall(vim.fn.mkdir, dir, "p")
-    path = dir .. "/mdview-breadcrumbs.md"
-  end
-  local f = io.open(path, "w")
-  if f then
-    f:write(table.concat(crumbs.format(), "\n") .. "\n")
-    f:close()
-    notify("[mdview] breadcrumbs written to " .. path, vim.log.levels.INFO)
-  else
-    notify("[mdview] failed to write breadcrumbs to " .. path, vim.log.levels.ERROR)
-  end
+function M.export(path, opts)
+  local lines = require("mdview.core.breadcrumbs").format()
+  require("mdview.helper.write_report")(path, "mdview-breadcrumbs.md", lines, opts, function(written, err, cancelled)
+    if written then
+      notify("[mdview] breadcrumbs written to " .. written, vim.log.levels.INFO)
+    else
+      notify("[mdview] breadcrumbs not written: " .. err, vim.log.levels[cancelled and "INFO" or "ERROR"])
+    end
+  end)
 end
 
 --- Drop all recorded breadcrumbs.

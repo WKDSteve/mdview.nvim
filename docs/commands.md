@@ -16,13 +16,13 @@ mdview.nvim registers a single `:MDView <subcommand>` command (built via
 | `:MDView preview-tab` | Toggle the in-Neovim tab preview (works standalone, no server needed). |
 | `:MDView weblogs` | Show the relay's captured stdout, including `[client]` browser-side diagnostics. |
 | `:MDView log [trace\|debug\|info\|warn\|error]` | Show mdview's internal log ring, optionally filtered to a level and above. |
-| `:MDView log export [path]` | Export the internal log ring to a file. |
+| `:MDView log export [path]` | Export the internal log ring to a file. Asks before it replaces one that is there; `:MDView! log export` does not ask. |
 | `:MDView file-log` / `file-log toggle` | Toggle persistent file logging of the relay's stdout, then report the state. |
 | `:MDView file-log on [path]` | Enable persistent file logging (optionally set its path). |
 | `:MDView file-log off` | Disable persistent file logging. |
 | `:MDView file-log status` | Report persistent file logging state without changing anything. |
 | `:MDView file-log path [value]` | Set the file log path (`value` is a path or `default`); omit `value` to report the current path. |
-| `:MDView diagnose [path]` | Write a full component-state diagnostics report to a file and open it. |
+| `:MDView diagnose [path]` | Write a full component-state diagnostics report to a file and open it. Asks before it replaces a file at `[path]`; `:MDView! diagnose` does not ask. |
 | `:MDView cursor [line\|caret\|block\|section\|off\|toggle]` | Set/toggle how the Neovim cursor is marked in the preview; no argument reports the current mode. See [PREVIEW.md](FEATURES/PREVIEW.md#neovim-cursor-marker). |
 | `:MDView clickcursor [on\|off\|toggle]` | A click on text in the preview puts the cursor there (off by default); no argument toggles. See [PREVIEW.md](FEATURES/PREVIEW.md#click-sets-the-cursor). |
 | `:MDView tabbar [on\|off\|toggle]` | A bar of the Neovim tabs at the top of the preview; a click there switches Neovim to that tab (off by default); no argument toggles. See [PREVIEW.md](FEATURES/PREVIEW.md#tab-bar). |

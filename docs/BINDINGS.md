@@ -15,7 +15,7 @@ mdview.nvim registers a single `:MDView <subcommand>` command (built via
 | `:MDView theme [name]` | optional theme name, `complete` over known themes | Switches the preview theme at runtime (`github` \| `dark-dimmed` \| `plain` \| `tokyonight` \| `catppuccin`, optionally `-light`/`-dark`, or `nvim` / `nvim:<colorscheme>`). Sets `browser.theme` and re-opens the preview if a session is running; no argument reports the current theme. |
 | `:MDView weblogs` | none | Opens a scratch buffer showing the relay server's stdout/stderr log, including `[client]` browser-side diagnostics POSTed back to the relay. |
 | `:MDView log [level]` | optional level filter (`trace`\|`debug`\|`info`\|`warn`\|`error`) | Shows mdview's own internal structured log ring (launcher/live-push/ws_client/…) in a scratch buffer — distinct from the relay's stdout. Filters to that level and above. |
-| `:MDView log export [path]` | optional output path, `complete=file` | Writes the internal log ring to a file (default: `stdpath('log')/mdview-log.txt`). |
+| `:MDView log export [path]` | optional output path, `complete=file` | Writes the internal log ring to a file (default: `stdpath('log')/mdview-log.txt`). Asks before it replaces a file at `[path]`; with `:MDView!` it does not. |
 | `:MDView file-log` | none | Toggles **persistent file logging** of the relay's stdout, then reports the state. Opt-in and off by default (`file_log`), so a plain `:MDView start` writes nothing to disk. |
 | `:MDView file-log toggle` | none | The same toggle, spelled out — for a keymap that should read as an explicit action rather than relying on the bare form's implicit one. |
 | `:MDView file-log on [path]` | optional path, `complete=file` | Enables persistent file logging (optionally setting its path). Output goes to `file_log_path` — default `stdpath('log')/mdview/relay-<timestamp>.log`, never a `logs/` dir in the cwd. |
@@ -55,7 +55,7 @@ pushes a `\x05` control update over the socket.
 | `:MDView overlay [name] [action]` | optional overlay name + `on`\|`off`\|`toggle`, both completed | Toggles a preview overlay (`browser.overlays`) — `toc`, a floating outline with the current section highlighted, or `keycast`, the keys pressed in Neovim (needs ui.nvim; `browser.keycast.scope`). No name lists the known overlays and their state. |
 | `:MDView overlay list` | none | Lists the known overlays and whether each is on. |
 | `:MDView breadcrumbs` | none | Shows the session breadcrumbs (document + nearest heading over time) as a Markdown outline in a scratch buffer. |
-| `:MDView breadcrumbs export [path]` | optional output path, `complete=file` | Writes the breadcrumbs outline to a file (default `stdpath('log')/mdview-breadcrumbs.md`). |
+| `:MDView breadcrumbs export [path]` | optional output path, `complete=file` | Writes the breadcrumbs outline to a file (default `stdpath('log')/mdview-breadcrumbs.md`). Asks before it replaces a file at `[path]`; with `:MDView!` it does not. |
 | `:MDView breadcrumbs clear` | none | Discards the recorded breadcrumbs. |
 
 Every subcommand is an action module in [`bindings/usrcmds/`](../lua/mdview/bindings/usrcmds/),
