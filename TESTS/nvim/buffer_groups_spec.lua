@@ -247,6 +247,36 @@ describe("buffer groups", function()
     assert.is_nil(e[loose].group)
   end)
 
+  it("a listed folder may be reached through a link", function()
+    vim.fn.mkdir(root .. "/one", "p")
+    vim.fn.mkdir(root .. "/two", "p")
+    local folder = vim.fs.normalize(assert(vim.uv.fs_realpath(root)), { expand_env = false })
+    local link = root .. "-link"
+    local linked, why = vim.uv.fs_symlink(folder, link, { dir = true, junction = true })
+    if not linked then
+      print("n/a  this system lets the account make no link to a folder: " .. tostring(why))
+      return
+    end
+    local real, looked = vim.uv.fs_realpath, 0
+    local ok, err = pcall(function()
+      -- the names of the buffers have the real folder
+      local a, b = vim.fn.bufadd(folder .. "/one/a.md"), vim.fn.bufadd(folder .. "/two/b.md")
+      vim.bo[a].buflisted, vim.bo[b].buflisted = true, true
+      bcfg.defaults.buffer_colors = { link }
+      vim.uv.fs_realpath = function(...)
+        looked = looked + 1
+        return real(...)
+      end
+      local e = entries()
+      assert.equals("one", e[a].group and e[a].group.label)
+      assert.equals("two", e[b].group and e[b].group.label)
+      assert.equals(1, looked, "the folder is resolved once, not per buffer")
+    end)
+    vim.uv.fs_realpath = real
+    vim.uv.fs_unlink(link)
+    assert.is_true(ok, err)
+  end)
+
   it("a listed folder: a variable is resolved once, the rest is a name", function()
     vim.env.MDVIEW_SPEC_DIR = "elsewhere"
     local seen = {}
