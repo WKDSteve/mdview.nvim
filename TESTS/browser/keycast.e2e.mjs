@@ -10,10 +10,10 @@
 //   node TESTS/browser/keycast.e2e.mjs        (needs `npm run build:go`, `npm run build`, chromium)
 //
 // Exit 0 = passed, 1 = failed, 77 = a prerequisite is missing (a reported skip, never a green run).
-import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startRelay } from './relay.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const exe = resolve(
@@ -43,16 +43,15 @@ try {
 }
 
 const token = 'e2e-token';
-const port = 43500 + Math.floor(Math.random() * 400);
 const key = 'e2e/keycast.md';
-const base = `http://127.0.0.1:${port}`;
 const doc = ['# Keycast', '', 'last paragraph', ''].join('\n');
 
-relay = spawn(
+relay = await startRelay({
+  name: 'keycast.e2e',
   exe,
-  ['--port', String(port), '--token', token, '--web-root', webRoot, '--open=false'],
-  { stdio: ['ignore', 'ignore', 'ignore'] },
-);
+  args: ['--token', token, '--web-root', webRoot, '--open=false'],
+});
+const base = relay.base;
 
 const failures = [];
 const check = (cond, msg) => {
@@ -77,14 +76,6 @@ const control = fields =>
 
 let browser;
 try {
-  for (let i = 0; i < 50; i++) {
-    try {
-      if ((await fetch(`${base}/health`)).ok) break;
-    } catch {
-      /* not up yet */
-    }
-    await new Promise(r => setTimeout(r, 100));
-  }
   try {
     browser = await chromium.launch();
   } catch (e) {

@@ -8,10 +8,10 @@
 //   node TESTS/browser/anchor_jump.e2e.mjs        (needs `npm run build:go`, `npm run build`, chromium)
 //
 // Exit 0 = passed, 1 = failed, 77 = a prerequisite is missing (a reported skip, never a green run).
-import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startRelay } from './relay.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const exe = resolve(root, 'native/server', process.platform === 'win32' ? 'mdview-server.exe' : 'mdview-server');
@@ -36,9 +36,7 @@ try {
 }
 
 const token = 'e2e-token';
-const port = 43500 + Math.floor(Math.random() * 400);
 const key = 'e2e/toc.md';
-const base = `http://127.0.0.1:${port}`;
 const filler = Array.from({ length: 40 }, (_, i) => `filler paragraph ${i + 1}\n`);
 const doc = [
   '# Title',
@@ -61,9 +59,12 @@ const doc = [
   ...filler,
 ].join('\n');
 
-relay = spawn(exe, ['--port', String(port), '--token', token, '--web-root', webRoot, '--open=false'], {
-  stdio: 'ignore',
+relay = await startRelay({
+  name: 'anchor_jump.e2e',
+  exe,
+  args: ['--token', token, '--web-root', webRoot, '--open=false'],
 });
+const base = relay.base;
 const failures = [];
 const check = (cond, msg) => {
   console.log(`${cond ? '  ok   ' : '  FAIL '}${msg}`);
@@ -74,14 +75,6 @@ const post = (path, body) =>
 
 let browser;
 try {
-  for (let i = 0; i < 50; i++) {
-    try {
-      if ((await fetch(`${base}/health`)).ok) break;
-    } catch {
-      /* not up yet */
-    }
-    await new Promise((r) => setTimeout(r, 100));
-  }
   try {
     browser = await chromium.launch();
   } catch (e) {
