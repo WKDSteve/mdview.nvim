@@ -19,6 +19,8 @@ type eventSources struct {
 	edit   *relay.EditQueue
 	scroll *relay.ScrollBox
 	cursor *relay.CursorBox
+	// tabs counts the connected preview tabs; only they queue anything.
+	tabs func() int
 }
 
 // eventsResponse names each part like the single route it replaces; an empty
@@ -30,6 +32,8 @@ type eventsResponse struct {
 	Edit       []relay.EditRequest   `json:"edit"`
 	Scrollback *relay.ScrollHint     `json:"scrollback"`
 	Cursor     *relay.CursorHint     `json:"cursor"`
+	// Tabs is 0 while no preview is open: the poller asks less often then.
+	Tabs int `json:"tabs"`
 }
 
 // handleEvents drains every queue for the poller (on a shared relay: the
@@ -54,6 +58,7 @@ func handleEvents(src eventSources, token string) http.HandlerFunc {
 			Edit:       src.edit.DrainFor(mine),
 			Scrollback: src.scroll.TakeFor(mine),
 			Cursor:     src.cursor.TakeFor(mine),
+			Tabs:       src.tabs(),
 		})
 	}
 }

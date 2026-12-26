@@ -42,6 +42,11 @@ local function interval_ms()
   return (type(n) == "number" and n > 0) and n or 250
 end
 local timer = nil
+-- While the relay says no preview tab is connected, nothing can queue: it is asked this often instead of every tick,
+-- which only delays the first click of a tab that has just opened. A relay that does not say is asked every tick.
+local IDLE_MS = 1000
+local idle = false
+local asked_ms = 0
 -- Requests under way, by name: a tick does not start a second one.
 ---@type table<string, boolean>
 local inflight = {}
@@ -1193,6 +1198,10 @@ local function tick()
     poll_each()
     return
   end
+  if idle and uv.now() - asked_ms < IDLE_MS then
+    return
+  end
+  asked_ms = uv.now()
   request("events", url, function(body)
     -- What the relay's file server answers for a route it does not have.
     if body == "404 page not found" then
@@ -1201,6 +1210,7 @@ local function tick()
     end
     local ok, events = pcall(vim.json.decode, body)
     if ok and type(events) == "table" then
+      idle = events.tabs == 0
       vim.schedule(function()
         dispatch(events)
       end)
@@ -1242,6 +1252,7 @@ function M.stop()
   end
   inflight = {}
   without_events = nil
+  idle = false
   -- Changes still waiting for the user to stop typing belong to the session that
   -- ended: their closures see the queue is gone and do nothing.
   queues = {}

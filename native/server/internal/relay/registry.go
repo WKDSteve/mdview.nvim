@@ -140,6 +140,17 @@ func (r *Registry) JoinAndSeed(key string, c Conn) error {
 	return nil
 }
 
+// Tabs is how many connections are in any room.
+func (r *Registry) Tabs() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	n := 0
+	for _, room := range r.rooms {
+		n += len(room)
+	}
+	return n
+}
+
 // Leave removes c from the room for key. Safe to call even if c was never
 // joined or the room no longer exists.
 func (r *Registry) Leave(key string, c Conn) {

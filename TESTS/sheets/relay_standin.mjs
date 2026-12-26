@@ -230,6 +230,7 @@ const HANDLERS = {
       edit: drain('edit', req.mine),
       scrollback: take('scrollback', req.mine),
       cursor: take('cursor', req.mine),
+      tabs: [...rooms.values()].reduce((n, m) => n + m.size, 0),
     },
   }),
   '/clientlog': (req) => {

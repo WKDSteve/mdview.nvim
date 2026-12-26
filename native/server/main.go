@@ -179,6 +179,7 @@ func main() {
 	mux.HandleFunc("/cursor", handleCursor(cursorBox, watchKey, *token))
 	mux.HandleFunc("/events", handleEvents(eventSources{
 		nav: navQueue, toggle: toggleQueue, field: fieldQueue, edit: editQueue, scroll: scrollBox, cursor: cursorBox,
+		tabs: registry.Tabs,
 	}, *token))
 	mux.HandleFunc("/clientlog", handleClientLog(*token))
 	mux.HandleFunc("/ws", handleWS(registry, *token, port))

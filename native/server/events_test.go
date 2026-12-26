@@ -18,6 +18,7 @@ func TestEventsDrainsEveryQueueOnce(t *testing.T) {
 		edit:   relay.NewEditQueue(),
 		scroll: relay.NewScrollBox(),
 		cursor: relay.NewCursorBox(),
+		tabs:   func() int { return 2 },
 	}
 	src.nav.Push(relay.NavRequest{Key: "/a.md", Href: "b.md"})
 	src.toggle.Push(relay.ToggleRequest{Key: "/a.md", Line: 3, Checked: true})
@@ -53,7 +54,7 @@ func TestEventsDrainsEveryQueueOnce(t *testing.T) {
 	}
 	if len(first.Nav) != 1 || len(first.Toggle) != 1 || first.Toggle[0].Line != 3 ||
 		first.Scrollback == nil || first.Scrollback.Ratio != 0.5 ||
-		first.Cursor == nil || first.Cursor.Line != 4 || first.Cursor.Col != 2 {
+		first.Cursor == nil || first.Cursor.Line != 4 || first.Cursor.Col != 2 || first.Tabs != 2 {
 		t.Fatalf("unexpected answer: %+v", first)
 	}
 

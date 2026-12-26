@@ -181,6 +181,10 @@ least one of those features is on. The single routes (`/nav`, `/toggle`,
 `/field`, `/edit`, `/scrollback`) stay: a plugin newer than the relay (no
 `/events` yet) falls back to them by itself.
 
+The answer also says how many preview tabs are connected (`tabs`). Only a tab
+queues anything, so with none the poll runs once a second instead of every
+tick; a relay that does not send the field is asked every tick as before.
+
 Those 250 ms are why some browser-side features do not make sense (PDF page
 rendering in the hover, for instance).
 

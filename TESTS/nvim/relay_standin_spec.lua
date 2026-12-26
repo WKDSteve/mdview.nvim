@@ -150,7 +150,7 @@ local REQUESTS = {
     body = '{"nav":null,"toggle":[{"key":"a","doc":"d","line":3,"expected":"e","checked":true}],'
       .. '"field":[{"key":"a","name":"n","value":"v"}],'
       .. '"edit":[{"key":"a","start":1,"end":2,"expected":"x","text":"y"}],'
-      .. '"scrollback":{"key":"a","ratio":1},"cursor":{"key":"a","line":2,"col":1}}',
+      .. '"scrollback":{"key":"a","ratio":1},"cursor":{"key":"a","line":2,"col":1},"tabs":0}',
   },
   { "GET", "/ws?key=a", nil, 403 },
   { "GET", "/handoff", nil, 403 },

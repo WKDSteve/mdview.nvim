@@ -115,3 +115,59 @@ describe("inbound_poll over /events", function()
     assert.is_truthy(calls[1]:find("/events", 1, true))
   end)
 end)
+
+describe("inbound_poll with no preview tab", function()
+  local http = require("mdview.adapter.relay_http")
+  local orig = {}
+  local asked = 0
+  ---@type string
+  local body = ""
+
+  before_each(function()
+    orig = { get = http.get_async, server = state.get_server(), port = vim.g.mdview_server_port }
+    asked = 0
+    http.get_async = function(_, _, cb)
+      asked = asked + 1
+      cb(200, { body })
+    end
+    state.set_server({ spec = true })
+    vim.g.mdview_server_port = 43562
+  end)
+
+  after_each(function()
+    inbound.stop()
+    http.get_async = orig.get
+    state.set_server(orig.server)
+    vim.g.mdview_server_port = orig.port
+  end)
+
+  local function three_ticks()
+    for _ = 1, 3 do
+      inbound._tick()
+      drain()
+    end
+  end
+
+  it("asks once a second while the relay reports no tab, and every tick again after stop", function()
+    body = '{"tabs":0}'
+    three_ticks()
+    assert.are.equal(1, asked)
+    vim.wait(1100, function()
+      return false
+    end, 50)
+    inbound._tick()
+    assert.are.equal(2, asked)
+    inbound.stop()
+    inbound._tick()
+    assert.are.equal(3, asked)
+  end)
+
+  it("asks every tick with a tab, and with a relay that does not say", function()
+    body = '{"tabs":1}'
+    three_ticks()
+    assert.are.equal(3, asked)
+    body = "{}"
+    three_ticks()
+    assert.are.equal(6, asked)
+  end)
+end)
