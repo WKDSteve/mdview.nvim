@@ -214,7 +214,7 @@ Defaults: >lua
       autodetect_browser  = true,  -- isolated mode only
       browser             = "",    -- friendly name, e.g. "firefox" (isolated)
       browser_cmd         = "",    -- absolute path (isolated mode only)
-      browser_autoclose   = true,  -- :MDView stop ends that browser (isolated)
+      browser_autoclose   = true,  -- :MDView stop ends it (isolated only)
       browser_autostart   = true,  -- open the browser on :MDView start
       browser_args        = nil,   -- extra CLI args (isolated mode only)
       open_url            = nil,   -- static URL override (advanced)
@@ -234,8 +234,8 @@ Defaults: >lua
     },
 
     dev = {
-      binary_path = nil, -- relay for :MDView start (nil = see dev.binary_path)
-      web_root    = nil, -- client bundle for :MDView start (nil = see below)
+      binary_path = nil, -- relay for :MDView start (see below)
+      web_root    = nil, -- client bundle for it (see below)
     },
 
     standalone = {
@@ -1241,9 +1241,9 @@ Two additional autocmd modules exist in the source tree but are intentionally
 not wired up (`on_text_change.lua`, `bufwrite.lua`) — kept only for
 reference; `live_push.lua` supersedes both.
 
-Event fired: `User UiTablineReordered` (`data = { bufnr }`) after a drag in the
-preview's buffer or group bar moved a buffer in the tabline; mdview listens to
-it as well, to redraw its bars.
+Event fired: `User UiTablineReordered` (`data = { bufnr }`) after a drag in
+the preview's buffer or group bar moved a buffer in the tabline; mdview
+listens to it as well, to redraw its bars.
 
 ==============================================================================
 7. KEYMAPS                                                      *mdview-keymaps*
