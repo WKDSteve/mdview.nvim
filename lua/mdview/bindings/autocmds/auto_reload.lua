@@ -31,7 +31,7 @@ local M = {}
 
 ---@type uv.uv_timer_t|nil
 local timer
----@type uv.uv_timer_t|nil
+---@type table|nil  # `lib.nvim.debounce` handle, there while the watching runs
 local debounce
 --- Watched directory -> its handle.
 ---@type table<string, uv.uv_fs_event_t>
@@ -294,8 +294,7 @@ end
 ---@return nil
 local function arm_debounce()
   if debounce then
-    debounce:stop()
-    debounce:start(M.DEBOUNCE_MS, 0, vim.schedule_wrap(run_dirty))
+    debounce.call()
   end
 end
 
@@ -412,9 +411,12 @@ function M.stop()
   for dir in pairs(watchers) do
     unwatch(dir)
   end
-  for _, t in ipairs({ timer, debounce }) do
-    pcall(t.stop, t)
-    pcall(t.close, t)
+  if timer then
+    pcall(timer.stop, timer)
+    pcall(timer.close, timer)
+  end
+  if debounce then
+    debounce.cancel()
   end
   timer, debounce = nil, nil
   dirty, disk, stale = {}, {}, {}
@@ -431,13 +433,13 @@ function M.attach()
   running = true
   local ms = tonumber(cfg.auto_reload_ms) or 5000
   ms = math.max(200, math.floor(ms))
-  timer, debounce = uv.new_timer(), uv.new_timer()
-  if not timer or not debounce then
+  timer = uv.new_timer()
+  if not timer then
     return
   end
   -- A timer must not keep Neovim from exiting.
   timer:unref()
-  debounce:unref()
+  debounce = require("lib.nvim.debounce").new(run_dirty, M.DEBOUNCE_MS)
   timer:start(
     ms,
     ms,
