@@ -204,6 +204,7 @@ Defaults: >lua
       zoom                = 1.0,       -- preview font-size zoom (:MDView zoom)
       overlays            = {          -- preview overlays (:MDView overlay)
         toc = false,                   -- floating outline, current section lit
+        magnifier = false,             -- the block under the cursor, larger
         keycast = false,               -- the keys pressed in Neovim (needs ui.nvim)
       },
       keycast             = {          -- what the keycast overlay shows
@@ -213,7 +214,7 @@ Defaults: >lua
       autodetect_browser  = true,  -- isolated mode only
       browser             = "",    -- friendly name, e.g. "firefox" (isolated)
       browser_cmd         = "",    -- absolute path (isolated mode only)
-      browser_autoclose   = true,  -- :MDView stop closes the tab (isolated only)
+      browser_autoclose   = true,  -- :MDView stop ends that browser (isolated)
       browser_autostart   = true,  -- open the browser on :MDView start
       browser_args        = nil,   -- extra CLI args (isolated mode only)
       open_url            = nil,   -- static URL override (advanced)
@@ -233,12 +234,12 @@ Defaults: >lua
     },
 
     dev = {
-      binary_path = nil, -- relay for :MDView start (nil = installed one)
-      web_root    = nil, -- client bundle for :MDView start (nil = installed one)
+      binary_path = nil, -- relay for :MDView start (nil = see dev.binary_path)
+      web_root    = nil, -- client bundle for :MDView start (nil = see below)
     },
 
     standalone = {
-      binary_path = nil, -- relay used by :MDView standalone (nil = installed one)
+      binary_path = nil, -- relay used by :MDView standalone (nil = see below)
     },
 
     experimental = {
@@ -281,9 +282,11 @@ deps_popup ~
   this plugin (it only appears with `vim.g.lib_nvim_deps_first_run = true`).
 
 dev.binary_path / dev.web_root ~
-  A locally built relay and client bundle for the normal |:MDView-start| path;
-  `nil` uses what `install` manages. Fall back to `$MDVIEW_DEV_BINARY` and
-  `$MDVIEW_DEV_WEB_ROOT`.
+  A locally built relay and client bundle for the normal |:MDView-start| path.
+  If unset: `$MDVIEW_DEV_BINARY` / `$MDVIEW_DEV_WEB_ROOT`, else a build inside
+  the plugin's checkout (`native/server/mdview-server[.exe]`, `dist/client`),
+  else what `install` manages. A configured path that cannot be used is
+  warned about and ignored.
 
 any_file ~
   Preview any normal text buffer, not just Markdown. Widens `ft_pattern` to
@@ -322,8 +325,9 @@ sync_checkboxes ~
   rewrites the file in the relay, |:MDView-start| edits the buffer (polled via
   the browser->Neovim bridge, since Neovim has no WebSocket client). Only the
   one marker character changes — indentation, bullet style and text are
-  preserved. Set `false` to render checkboxes read-only and, in start mode,
-  stop that poll.
+  preserved. Set `false` to render checkboxes read-only (in start mode the
+  poll keeps running while another feature needs it, such as
+  `experimental.click_navigate`).
 
 sync_fields ~
   When `true` (default), editing a raw-HTML text field written in the source
@@ -342,8 +346,9 @@ edit_blocks ~
   writes them back, Esc discards. |:MDView-start| replaces only that line
   range of the buffer, as one undo step; |:MDView-standalone| rewrites the file
   (the relay's `--edit`). An edit made against lines that changed since the
-  preview was rendered is refused. Default `false`; |:MDView-edit| switches it
-  for the running session.
+  preview was rendered is refused. With the keyboard alone: Tab to a block,
+  Enter opens it. Default `false`; |:MDView-edit| switches it for the running
+  session.
 
 shared_relay ~
   Opt-in (`enabled = true`): one relay process and one preview tab for every
@@ -741,7 +746,8 @@ browser.browser_cmd ~
   `browser` / autodetection when set.
 
 browser.browser_autoclose ~
-  Whether |:MDView-stop| also closes the browser tab it opened.
+  Whether |:MDView-stop| also ends the browser process mdview started
+  (`open_mode = "isolated"` only).
 
 browser.browser_autostart ~
   Whether |:MDView-start| opens a browser tab automatically.
@@ -761,8 +767,9 @@ install.repo / install.version ~
   `version` to pin an older release.
 
 standalone.binary_path ~
-  Relay binary |:MDView-standalone| spawns. `nil` (default) uses whichever one
-  `install` resolved. Standalone mode needs a relay built with `--watch`
+  Relay binary |:MDView-standalone| spawns. `nil` (default) uses a build
+  inside the plugin's checkout if there is one, else the one `install`
+  resolved. Standalone mode needs a relay built with `--watch`
   support (v0.3.0+), which the pinned release has; set this only to run a
   locally built one: >lua
 
@@ -806,7 +813,7 @@ experimental.click_navigate ~                      *mdview-click_navigate*
 
 experimental.reverse_scroll ~
   Opt in to reverse scroll (browser -> Neovim): scrolling the preview moves
-  Neovim's cursor to the matching position — the complement of the always-on
+  Neovim's cursor to the matching position — the complement of the
   nvim -> browser `scroll_sync`. Implemented by polling the relay's
   /scrollback bridge, so it follows with a small lag rather than instantly
   (Neovim has no push channel back from the browser). Feedback loops are
@@ -840,9 +847,11 @@ composer (`lib.nvim.bindings.usercmd.composer`): every subcommand below complete
   given `[file]` or the current buffer (`cwd=...` is ignored then).
 
 :MDView stop                                                    *:MDView-stop*
-  Stops the relay process, detaches all mdview autocommands, shuts down the
-  session, and — when `browser.browser_autoclose` is true (the default) —
-  closes the browser tab |:MDView-start| opened.
+  Stops the relay process, detaches all mdview autocommands and shuts down
+  the session. The preview tab is told: it waits for the next start
+  (`browser.reuse_orphan_tab`, default) or closes itself. With
+  `browser.browser_autoclose` the browser process mdview started is ended too
+  ("isolated" mode).
 
 :MDView toggle [file] [cwd=...]                                *:MDView-toggle*
   Starts the preview if no session is running, otherwise stops it. A thin
@@ -1117,17 +1126,17 @@ pushes a control update over the socket.
 :MDView overlay list                                   *:MDView-overlay-list*
   Toggles a preview overlay (`browser.overlays`): an independent, toggleable
   layer drawn over the document. `toc` — a floating outline that highlights
-  the section the cursor is in and shows how far along you are. `keycast` —
-  the keys pressed in Neovim as a fading pill at the bottom, for lectures and
-  recordings; off by default, needs ui.nvim (`ui.screenkey.subscribe`), and
+  the section the cursor is in and shows how far along you are. `magnifier` —
+  the block under the cursor shown larger. `keycast` — the keys pressed in
+  Neovim as a fading pill at the bottom, for lectures and recordings; off by
+  default, needs ui.nvim (`ui.screenkey.subscribe`), and
   `browser.keycast.scope` decides what it shows: "normal" (default) only
   commands, no Insert, command-line, Select or terminal text;
-  "insert_protected" Insert-mode and command-line text but never what is
-  typed into a password prompt or a |:terminal|; "all" everything. A password
-  a plugin reads with |getchar()| in a loop is shown in every scope. An
-  overlay switched on
-  without a session shows in the next tab. Without a name (or with `list`)
-  it reports the known overlays and their state. Both arguments are
+  "insert_protected" Insert-mode and command-line text but never what is typed
+  into a password prompt or a |:terminal|; "all" everything. A password a
+  plugin reads with |getchar()| in a loop is shown in every scope. An overlay
+  switched on without a session shows in the next tab. Without a name (or with
+  `list`) it reports the known overlays and their state. Both arguments are
   tab-completed.
 
 :MDView breadcrumbs                                     *:MDView-breadcrumbs*
@@ -1184,7 +1193,7 @@ the same content.
 ==============================================================================
 6. AUTOCOMMANDS                                               *mdview-autocmds*
 
-All registered in a single augroup (`MdviewAutocmds`) by
+Registered in the augroup `MdviewAutocmds` (unless a row says otherwise) by
 `mdview.bindings.autocmds.attach()` when |:MDView-start| runs, and torn down
 together by |:MDView-stop|. The BufEnter handlers (snapshot, buffer switch,
 breadcrumbs) share one autocmd, `bindings/autocmds/enter_hub.lua`.
@@ -1232,6 +1241,10 @@ Two additional autocmd modules exist in the source tree but are intentionally
 not wired up (`on_text_change.lua`, `bufwrite.lua`) — kept only for
 reference; `live_push.lua` supersedes both.
 
+Event fired: `User UiTablineReordered` (`data = { bufnr }`) after a drag in the
+preview's buffer or group bar moved a buffer in the tabline; mdview listens to
+it as well, to redraw its bars.
+
 ==============================================================================
 7. KEYMAPS                                                      *mdview-keymaps*
 
@@ -1274,6 +1287,9 @@ Reports, without downloading or installing anything:
     `install.version` is already cached, and where
   - Whether the client bundle for the configured `install.version` is
     already cached, and where
+  - further sections: companion plugins (markdown.nvim, color_my_ascii.nvim,
+    spotlight.nvim), the display language, the declared tools (with a lib.nvim
+    that has `lib.nvim.deps`) and the `:MDView` routes
 
 A missing binary/client bundle is reported as a warning, not an error — both
 are downloaded automatically the first time |:MDView-start| runs.
