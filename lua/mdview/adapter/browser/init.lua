@@ -26,6 +26,7 @@
 local fn = vim.fn
 local resolve_command = require("mdview.adapter.browser.resolve_command")
 local build_args_for_browser = require("mdview.adapter.browser.build_args_for_browser")
+local stop_job = require("mdview.helper.stop_job")
 
 local M = {}
 
@@ -234,7 +235,7 @@ function M.open(url, opts)
   return open_default(url, opts.focus)
 end
 
--- Close a previously opened browser handle via jobstop(). The profile
+-- Close a previously opened browser handle (see mdview.helper.stop_job). The profile
 -- directory is intentionally left alone (see module docstring) — it's
 -- reused by the next :MDView start / :MDView open, not deleted.
 -- If there is no job handle (external opener used), this is a no-op.
@@ -250,7 +251,7 @@ function M.close(handle)
 
   local ok, err = pcall(function()
     if handle.job_id and handle.job_id > 0 then
-      pcall(fn.jobstop, handle.job_id)
+      stop_job(handle.job_id)
     end
   end)
 
