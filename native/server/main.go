@@ -171,15 +171,16 @@ func main() {
 	mux.HandleFunc("/spotlight", handleSpotlight(registry, *token))
 	mux.HandleFunc("/keys", handleKeys(registry, *token))
 	mux.HandleFunc("/close", handleClose(registry, *token))
-	mux.HandleFunc("/nav", handleNav(navQueue, *token))
-	mux.HandleFunc("/toggle", handleToggle(toggleQueue, watchKey, watchPath, *token))
-	mux.HandleFunc("/field", handleField(fieldQueue, watchKey, watchPath, *token))
-	mux.HandleFunc("/edit", handleEdit(editQueue, watchKey, watchPath, *token, *editBlocks))
-	mux.HandleFunc("/scrollback", handleScrollback(scrollBox, *token))
-	mux.HandleFunc("/cursor", handleCursor(cursorBox, watchKey, *token))
+	queued := newBell()
+	mux.HandleFunc("/nav", queued.ringing(handleNav(navQueue, *token)))
+	mux.HandleFunc("/toggle", queued.ringing(handleToggle(toggleQueue, watchKey, watchPath, *token)))
+	mux.HandleFunc("/field", queued.ringing(handleField(fieldQueue, watchKey, watchPath, *token)))
+	mux.HandleFunc("/edit", queued.ringing(handleEdit(editQueue, watchKey, watchPath, *token, *editBlocks)))
+	mux.HandleFunc("/scrollback", queued.ringing(handleScrollback(scrollBox, *token)))
+	mux.HandleFunc("/cursor", queued.ringing(handleCursor(cursorBox, watchKey, *token)))
 	mux.HandleFunc("/events", handleEvents(eventSources{
 		nav: navQueue, toggle: toggleQueue, field: fieldQueue, edit: editQueue, scroll: scrollBox, cursor: cursorBox,
-		tabs: registry.Tabs,
+		tabs: registry.Tabs, queued: queued,
 	}, *token))
 	mux.HandleFunc("/clientlog", handleClientLog(*token))
 	mux.HandleFunc("/ws", handleWS(registry, *token, port))

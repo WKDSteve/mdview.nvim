@@ -10,7 +10,9 @@
 --   * toggle     (sync_checkboxes, default on)   — task-list checkbox ticks
 --   * field      (sync_fields, default on)       — text-field write-back
 --   * edit       (edit_blocks, default off)      — block edits (source lines)
--- A relay without /events (older than the route) is asked queue by queue, the
+-- A relay that understands `?wait=` keeps that request open while nothing is
+-- there, so with a tab connected there are a few requests a minute instead of
+-- one per tick. A relay without /events (older than the route) is asked queue by queue, the
 -- enabled ones only. The timer runs only if at least one is enabled. curl is
 -- already a hard dependency, and every polled event is latency-tolerant enough
 -- for a poll.
@@ -50,6 +52,11 @@ local asked_ms = 0
 -- Requests under way, by name: a tick does not start a second one.
 ---@type table<string, boolean>
 local inflight = {}
+-- A relay that understands `?wait=` holds /events back until there is
+-- something: the request that is open, by its URL, and how to close it.
+local WAIT_MS = 20000
+---@type { url: string, cancel: fun()|nil }|nil
+local waiting = nil
 -- The /events URL of a relay that has no such route (older than it): the
 -- queues are then asked one by one. A new relay session has another URL.
 ---@type string|nil
@@ -1144,13 +1151,14 @@ end
 ---@param name string
 ---@param url string
 ---@param on_body fun(body: string)
----@return nil
-local function request(name, url, on_body)
+---@param timeout_ms integer|nil
+---@return fun()|nil cancel
+local function request(name, url, on_body, timeout_ms)
   if inflight[name] then
     return
   end
   inflight[name] = true
-  require("mdview.adapter.relay_http").get_async(url, 2000, function(_, lines)
+  return require("mdview.adapter.relay_http").get_async(url, timeout_ms or 2000, function(_, lines)
     inflight[name] = nil
     local body = vim.trim(table.concat(lines or {}, "\n"))
     if body ~= "" and body ~= "null" then
@@ -1180,6 +1188,19 @@ local function poll_each()
 end
 
 ---@internal
+--- Close the request the relay is holding back, if there is one.
+---@return nil
+local function drop_waiting()
+  if waiting then
+    if waiting.cancel then
+      waiting.cancel()
+    end
+    waiting = nil
+    inflight.events = nil
+  end
+end
+
+---@internal
 ---@return nil
 local function tick()
   if not require("mdview.core.state").get_server() then
@@ -1201,8 +1222,17 @@ local function tick()
   if idle and uv.now() - asked_ms < IDLE_MS then
     return
   end
+  -- Another relay (new port or token) than the one that holds the request.
+  if waiting and waiting.url ~= url then
+    drop_waiting()
+  end
+  if inflight.events then
+    return
+  end
   asked_ms = uv.now()
-  request("events", url, function(body)
+  local held = { url = url }
+  waiting = held
+  held.cancel = request("events", url .. "&wait=" .. WAIT_MS, function(body)
     -- What the relay's file server answers for a route it does not have.
     if body == "404 page not found" then
       without_events = url
@@ -1215,7 +1245,7 @@ local function tick()
         dispatch(events)
       end)
     end
-  end)
+  end, WAIT_MS + 5000)
 end
 
 --- Start polling. No-op unless at least one inbound feature is enabled.
@@ -1250,6 +1280,7 @@ function M.stop()
     end
     timer = nil
   end
+  drop_waiting()
   inflight = {}
   without_events = nil
   idle = false

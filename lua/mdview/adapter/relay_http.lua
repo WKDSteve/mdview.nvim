@@ -120,7 +120,7 @@ end
 ---@param body string|nil # sent with a POST
 ---@param timeout_ms integer
 ---@param cb fun(code: integer, stdout_lines: string[]|nil, stderr_lines: string[]|nil)
----@return nil
+---@return fun() cancel # closes the connection; `cb` is not called after it
 local function request_async(method, url, body, timeout_ms, cb)
   local uv = vim.uv or vim.loop
   local host, port, target = url:match("^http://([^/:]+):(%d+)(/.*)$")
@@ -129,7 +129,17 @@ local function request_async(method, url, body, timeout_ms, cb)
   local tcp = host == require("mdview.adapter.relay_url").HOST and uv.new_tcp()
   local timer = tcp and uv.new_timer()
   local chunks = {}
-  local done = false
+  local done, cancelled = false, false
+
+  local function cancel()
+    cancelled, done = true, true
+    if timer and not timer:is_closing() then
+      timer:close()
+    end
+    if tcp and not tcp:is_closing() then
+      tcp:close()
+    end
+  end
 
   local function finish(code, reason)
     if done then
@@ -151,14 +161,16 @@ local function request_async(method, url, body, timeout_ms, cb)
       code, reason = M.E_EMPTY, "empty reply from the relay"
     end
     vim.schedule(function()
-      cb(code, code == 0 and lines_of(payload) or nil, reason and { reason } or nil)
+      if not cancelled then
+        cb(code, code == 0 and lines_of(payload) or nil, reason and { reason } or nil)
+      end
     end)
   end
 
   if not (tcp and timer) then
     -- Without the query: it holds the token, and this line is logged.
     finish(M.E_URL, "cannot send to " .. (tostring(url):gsub("%?.*$", "")))
-    return
+    return cancel
   end
   timer:start(timeout_ms, 0, function()
     finish(M.E_TIMEOUT, "no answer within " .. timeout_ms .. " ms")
@@ -194,6 +206,7 @@ local function request_async(method, url, body, timeout_ms, cb)
   if not ok or not rc then
     finish(M.E_CONNECT, "could not connect: " .. tostring(ok and cerr or rc))
   end
+  return cancel
 end
 
 --- POST `body`; see `request_async` above for `cb`.
@@ -210,9 +223,9 @@ end
 ---@param url string
 ---@param timeout_ms integer
 ---@param cb fun(code: integer, stdout_lines: string[]|nil, stderr_lines: string[]|nil)
----@return nil
+---@return fun() cancel
 function M.get_async(url, timeout_ms, cb)
-  request_async("GET", url, nil, timeout_ms, cb)
+  return request_async("GET", url, nil, timeout_ms, cb)
 end
 
 return M

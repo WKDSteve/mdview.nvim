@@ -80,6 +80,7 @@ setup.
 | reusing the tab of an ended session | v0.4.8 | nothing: a new tab opens |
 | a picture buffer shown as the picture | v0.4.18 | nothing: the preview stays on the document before (also on a shared relay, until every Neovim on it is stopped and started again) |
 | one poll request per tick (GET /events) | v0.4.7 | nothing: one request per queue |
+| GET /events held back until the browser has something (fewer requests, a click arrives at once) | the release after v0.4.21 | nothing: the plugin asks every `inbound_poll_ms`, as before |
 
 To update: update the plugin with your plugin manager (that raises the pinned
 release), remove an `install = { version = ... }` override if you set one, then

@@ -44,7 +44,9 @@ end
 local function go_routes()
   local src = go_source()
   local out = {}
-  for route, handler in read("native/server/main.go"):gmatch('mux%.HandleFunc%("(/[%w_/]+)", (%w+)') do
+  -- the queues' routes are wrapped, so a held /events request wakes up: the handler inside counts
+  local main = read("native/server/main.go"):gsub("queued%.ringing%((handle%w+%b())%)", "%1")
+  for route, handler in main:gmatch('mux%.HandleFunc%("(/[%w_/]+)", (%w+)') do
     local body = src:match("\nfunc " .. handler .. "(%b().-\n}\n)")
     assert(body, "no func " .. handler .. " in native/server")
     local methods, seen = {}, {}
