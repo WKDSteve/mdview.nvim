@@ -139,6 +139,31 @@ function writeBack(req) {
   return { key, doc };
 }
 
+// `?wait=` (events.go): the answer is held while there is nothing and a tab is connected. A POST to a queue rings.
+const QUEUE_ROUTES = ['/nav', '/toggle', '/field', '/edit', '/scrollback', '/cursor'];
+const bells = new Set();
+function hold(read, wait, response) {
+  return new Promise((resolve) => {
+    let timer;
+    let check;
+    const end = (value) => {
+      clearTimeout(timer);
+      bells.delete(check);
+      resolve(value);
+    };
+    check = (last) => {
+      const body = { ...read(), waited: true };
+      const { tabs, waited, ...queues } = body;
+      if (last || tabs === 0 || Object.values(queues).some((q) => q !== null)) end(body);
+    };
+    // nothing is drained for a caller that left
+    response.on('close', () => end(undefined));
+    bells.add(check);
+    timer = setTimeout(() => check(true), wait);
+    check(false);
+  });
+}
+
 const HANDLERS = {
   '/health': () => ({ text: 'ok' }),
   '/update': (req) => {
@@ -222,8 +247,8 @@ const HANDLERS = {
     if (!integer(line) || !integer(col) || line < 1 || col < 0) refuse(400, 'invalid cursor payload');
     box.cursor = withDoc({ key, line, col }, doc);
   },
-  '/events': (req) => ({
-    json: {
+  '/events': (req) => {
+    const read = () => ({
       nav: drain('nav', req.mine),
       toggle: drain('toggle', req.mine),
       field: drain('field', req.mine),
@@ -231,8 +256,10 @@ const HANDLERS = {
       scrollback: take('scrollback', req.mine),
       cursor: take('cursor', req.mine),
       tabs: [...rooms.values()].reduce((n, m) => n + m.size, 0),
-    },
-  }),
+    });
+    const wait = Math.min(Number(req.q.get('wait')) || 0, 25000);
+    return wait > 0 ? { held: hold(read, wait, req.response) } : { json: read() };
+  },
   '/clientlog': (req) => {
     console.log(`[client] ${cut(req.body, 8 * KB).toString('utf8').replace(/[\r\n]/g, ' ')}`);
   },
@@ -354,9 +381,12 @@ const server = http.createServer((request, response) => {
     try {
       const { method, headers } = request;
       const mine = touch(method, url.pathname, url.searchParams);
-      const req = { method, origin: headers.origin, q: url.searchParams, body: Buffer.concat(chunks), mine };
+      const req = { method, origin: headers.origin, q: url.searchParams, body: Buffer.concat(chunks), mine, response };
       const out = answer(req, url.pathname);
-      if (out?.json !== undefined) reply(200, 'application/json', `${JSON.stringify(out.json)}\n`);
+      if (method === 'POST' && QUEUE_ROUTES.includes(url.pathname)) for (const check of [...bells]) check(false);
+      const asJson = (body) => reply(200, 'application/json', `${JSON.stringify(body)}\n`);
+      if (out?.held) out.held.then((body) => body && asJson(body));
+      else if (out?.json !== undefined) asJson(out.json);
       else if (out?.text !== undefined) reply(200, 'text/plain; charset=utf-8', out.text);
       else reply(204);
     } catch (err) {
