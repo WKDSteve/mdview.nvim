@@ -47,12 +47,25 @@ local SCRATCH_NAME = "mdview://log"
 -- than creating a new one each time — nvim_buf_set_name throws E95 on a name
 -- collision, which happens whenever the previous log window is still open (its
 -- bufhidden = "wipe" only fires once the buffer is no longer displayed).
+-- Not bufnr(name): it matches a part of a name too, so "mdview://log" finds the
+-- "mdview://logs" buffer of :MDView weblogs.
+---@internal
+---@return integer|nil
+local function scratch_buffer()
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_get_name(buf) == SCRATCH_NAME then
+      return buf
+    end
+  end
+  return nil
+end
+
 ---@internal
 ---@param lines string[]
 ---@return nil
 local function show_in_scratch(lines)
-  local existing = vim.fn.bufnr(SCRATCH_NAME)
-  if existing ~= -1 then
+  local existing = scratch_buffer()
+  if existing then
     local win = vim.fn.bufwinid(existing)
     if win == -1 then
       vim.cmd("botright new")
