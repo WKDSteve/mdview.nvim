@@ -58,7 +58,7 @@ describe("the Windows focus script and the execution policy", function()
   local function open()
     assert.is_not_nil(browser.open("http://localhost:1/?a=1&b=2", { focus = "nvim" }))
     local job = jobs[#jobs - 1]
-    assert.are.equal("powershell", job.cmd[1])
+    assert.are.equal("powershell", (job.cmd[1]:match("[^/\\]*$"):gsub("%.exe$", "")))
     return job
   end
 

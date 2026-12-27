@@ -241,7 +241,8 @@ end
 ---@param target string
 ---@return boolean ok
 local function extract_archive(dir, archive, target)
-  local started, job = pcall(fn.jobstart, { "tar", "-xzf", archive, "-C", target }, { cwd = dir })
+  local argv = require("mdview.utils.start_argv")({ "tar", "-xzf", archive, "-C", target })
+  local started, job = pcall(fn.jobstart, argv, { cwd = dir })
   if not started or job <= 0 then
     return false
   end

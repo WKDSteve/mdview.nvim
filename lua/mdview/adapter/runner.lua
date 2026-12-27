@@ -95,7 +95,7 @@ function M.start_server(cmd, args, cwd)
   -- luv's meta declares every uv.spawn option required (uid, gid, verbatim,
   -- hide and, here, the ones already set below), which no real caller passes.
   ---@diagnostic disable-next-line: missing-fields
-  handle, pid, err = uv.spawn(spawn_cmd, {
+  handle, pid, err = uv.spawn(require("mdview.utils.start_argv")({ spawn_cmd }, { uv = true })[1], {
     args = spawn_args,
     stdio = { nil, stdout, stderr },
     cwd = spawn_cwd,

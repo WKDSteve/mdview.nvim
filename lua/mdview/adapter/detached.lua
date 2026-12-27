@@ -58,13 +58,14 @@ function M.spawn(cmd, args, cwd, extra_env)
     return nil, "invalid command: " .. tostring(cmd)
   end
 
+  local env = M.build_env(extra_env)
   -- luv's meta declares every uv.spawn option required (uid, gid, verbatim,
   -- hide and, here, the ones already set below), which no real caller passes.
   ---@diagnostic disable-next-line: missing-fields
-  local handle, pid = uv.spawn(cmd, {
+  local handle, pid = uv.spawn(require("mdview.utils.start_argv")({ cmd }, { uv = true, env = env })[1], {
     args = args or {},
     cwd = cwd,
-    env = M.build_env(extra_env),
+    env = env,
     -- detached: the child gets its own process group, so it is not killed
     -- with us and is not attached to our terminal's signals.
     detached = true,

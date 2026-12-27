@@ -27,6 +27,7 @@ local fn = vim.fn
 local resolve_command = require("mdview.adapter.browser.resolve_command")
 local build_args_for_browser = require("mdview.adapter.browser.build_args_for_browser")
 local stop_job = require("mdview.helper.stop_job")
+local start_argv = require("mdview.utils.start_argv")
 
 local M = {}
 
@@ -135,14 +136,8 @@ local function open_default(url, focus)
         -- Fired BEFORE the open below so it captures Neovim as the
         -- foreground window. Best-effort: a failure here never affects the
         -- tab, which opens via rundll32 regardless.
-        pcall(fn.jobstart, {
-          "powershell",
-          "-NoProfile",
-          "-WindowStyle",
-          "Hidden",
-          "-File",
-          tmp,
-        }, {
+        local restore = { "powershell", "-NoProfile", "-WindowStyle", "Hidden", "-File", tmp }
+        pcall(fn.jobstart, start_argv(restore), {
           detach = true,
           stderr_buffered = true,
           on_stderr = function(_, data)
@@ -163,7 +158,7 @@ local function open_default(url, focus)
     cmd = { "xdg-open", url }
   end
 
-  local jid = fn.jobstart(cmd, { detach = true })
+  local jid = fn.jobstart(start_argv(cmd), { detach = true })
   if not jid or jid <= 0 then
     return nil, "failed to launch OS browser opener"
   end
@@ -195,7 +190,7 @@ local function open_isolated(url, opts)
 
   -- jobstart opts: keep detach=false so jobstop can be used later
   local jid
-  jid = fn.jobstart(cmd_list, {
+  jid = fn.jobstart(start_argv(cmd_list), {
     detach = false,
     on_exit = function(_, code, _)
       if opts.on_exit and type(opts.on_exit) == "function" then
