@@ -154,11 +154,11 @@ function M.run(file_arg, no_browser, theme_arg)
   -- silently previewing stale content is the correct thing: the user asked for
   -- this file and would otherwise wonder why their edits don't show up.
   --
-  -- Both sides go through canonical_path, because `target` is canonical and a
-  -- bare fnamemodify(":p") is not: it keeps backslashes on Windows (so this
-  -- never matched there at all) and leaves an unresolved /tmp or /var spelling
-  -- on macOS. The warning was silently dead in exactly the cases it exists for.
-  if vim.bo.modified and detached.canonical_path(vim.api.nvim_buf_get_name(0)) == target then
+  -- Any loaded buffer of the file counts, not only the current one. The lookup
+  -- compares resolved names, so `target` and a buffer name need not be spelled
+  -- the same (backslashes on Windows, /tmp or /var symlinks on macOS).
+  local open_buf = require("mdview.core.mirror").loaded_buffer_of(target)
+  if open_buf and vim.bo[open_buf].modified then
     notify(
       "[mdview] standalone previews the file on disk — unsaved changes in this buffer won't appear until you :write",
       vim.log.levels.WARN
