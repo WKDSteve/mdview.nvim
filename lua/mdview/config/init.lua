@@ -47,7 +47,6 @@ local KNOWN_NIL_KEYS = {
   [""] = { server_cwd = true, file_log_path = true },
   browser = {
     open_url = true,
-    resolved_browser_cmd = true,
     browser_args = true,
     display_lang = true,
     display_lang_source = true,
@@ -64,6 +63,8 @@ local KNOWN_NIL_KEYS = {
 -- Keys that were options once and have no reader any more. A setup() that still
 -- carries one is accepted without a warning; the value has no effect.
 local REMOVED_KEYS = { dev_local = true, dev_server_port = true, debug_plugin = true }
+-- The same for keys below a table, by dotted table path. `resolved_browser_cmd` was internal state.
+local REMOVED_NESTED_KEYS = { browser = { resolved_browser_cmd = true } }
 
 -- Collect every valid leaf key name across all levels (for "did you mean").
 ---@internal
@@ -114,7 +115,10 @@ function M.validate(opts)
   ---@return nil
   local function check(user_tbl, default_tbl, path, nil_keys)
     for k, v in pairs(user_tbl) do
-      local valid = (default_tbl[k] ~= nil) or (nil_keys and nil_keys[k]) or (path == "" and REMOVED_KEYS[k])
+      local valid = (default_tbl[k] ~= nil)
+        or (nil_keys and nil_keys[k])
+        or (path == "" and REMOVED_KEYS[k])
+        or (REMOVED_NESTED_KEYS[path] or {})[k]
       if not valid then
         local full = path == "" and tostring(k) or (path .. "." .. tostring(k))
         local suggestion = known_names[k]

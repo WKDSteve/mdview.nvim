@@ -183,6 +183,7 @@ describe("config.validate and removed options", function()
       messages[#messages + 1] = msg
     end
     config.validate({ dev_local = true, dev_server_port = 43220, debug_plugin = true })
+    config.validate({ browser = { resolved_browser_cmd = "/old/config" } })
     local quiet = #messages
     config.validate({ no_such_option = true })
     vim.notify = saved

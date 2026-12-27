@@ -21,6 +21,10 @@ local M = {}
 ---@type mdview.config.BrowserDefaults
 M.defaults = require("mdview.config").defaults.browser
 
+-- What resolve_browser_cmd() found. State, not an option: it is not part of `M.defaults`.
+---@type string|nil
+local resolved_cmd = nil
+
 -- Known candidate names to probe in PATH and platform locations (order matters)
 ---@type string[]
 M._candidates = { "chrome", "google-chrome", "chromium", "msedge", "firefox" }
@@ -121,14 +125,15 @@ end
 --  1. browser_cmd explicit override (absolute path) -> must be executable
 --  2. browser friendly name -> resolve_candidate
 --  3. autodetect via _candidates list
--- The resolved command is stored in M.defaults.resolved_browser_cmd
+-- The result is read with M.get_resolved_cmd()
 ---@return string|nil err
 function M.resolve_browser_cmd()
+  resolved_cmd = nil
   -- explicit absolute command override
   if M.defaults.browser_cmd and M.defaults.browser_cmd ~= "" then
     M.defaults.browser_cmd = require("lib.nvim.cross.fs.expand_path")(M.defaults.browser_cmd)
     if is_executable(M.defaults.browser_cmd) then
-      M.defaults.resolved_browser_cmd = M.defaults.browser_cmd
+      resolved_cmd = M.defaults.browser_cmd
       return nil
     else
       return ("configured browser_cmd is not executable: %s"):format(tostring(M.defaults.browser_cmd))
@@ -139,7 +144,7 @@ function M.resolve_browser_cmd()
   if M.defaults.browser and M.defaults.browser ~= "" then
     local r = resolve_candidate(M.defaults.browser)
     if r then
-      M.defaults.resolved_browser_cmd = r
+      resolved_cmd = r
       return nil
     else
       return ("configured browser '%s' could not be resolved on this system"):format(M.defaults.browser)
@@ -151,7 +156,7 @@ function M.resolve_browser_cmd()
     for _, cand in ipairs(M._candidates) do
       local r = resolve_candidate(cand)
       if r then
-        M.defaults.resolved_browser_cmd = r
+        resolved_cmd = r
         return nil
       end
     end
@@ -166,7 +171,7 @@ end
 --- Public accessor for resolved browser command (nil if none)
 ---@return string|nil
 function M.get_resolved_cmd()
-  return M.defaults.resolved_browser_cmd
+  return resolved_cmd
 end
 
 --- Convenience: call at plugin setup to attempt resolution and optionally notify user.
@@ -180,6 +185,7 @@ function M.resolve_with_notify(notify_on_fail)
   notify_on_fail = notify_on_fail == nil and true or notify_on_fail
 
   if M.defaults.open_mode ~= "isolated" then
+    resolved_cmd = nil
     return true, nil
   end
 

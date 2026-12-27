@@ -199,7 +199,7 @@ local function start_browser(room)
   local ok, handle = pcall(require("mdview.adapter.browser").open, url, {
     open_mode = browser.open_mode,
     focus = browser.focus,
-    browser_cmd = browser.resolved_browser_cmd,
+    browser_cmd = require("mdview.config.browser").get_resolved_cmd(),
     browser_args = browser.browser_args,
   })
   if not ok or not handle then

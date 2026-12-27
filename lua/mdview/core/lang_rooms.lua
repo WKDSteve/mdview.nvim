@@ -211,7 +211,7 @@ function M.open(code, opts)
   local browser_opts = {
     open_mode = browser_defaults.open_mode,
     focus = browser_defaults.focus,
-    browser_cmd = browser_defaults.resolved_browser_cmd,
+    browser_cmd = require("mdview.config.browser").get_resolved_cmd(),
     browser_args = browser_defaults.browser_args,
   }
   require("mdview.adapter.control").await_tab(key)

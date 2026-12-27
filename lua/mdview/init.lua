@@ -161,7 +161,7 @@ function open_tab(buf, key, opts)
   local browser_opts = {
     open_mode = browser_defaults.open_mode,
     focus = browser_defaults.focus,
-    browser_cmd = opts.browser_cmd or browser_defaults.resolved_browser_cmd,
+    browser_cmd = opts.browser_cmd or require("mdview.config.browser").get_resolved_cmd(),
     browser_args = opts.browser_args or browser_defaults.browser_args,
     on_exit = function(job_id, code)
       require("mdview.helper.log").debug(("browser exited with code %s"):format(tostring(code)), nil, "open", true)

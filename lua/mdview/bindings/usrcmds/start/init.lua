@@ -249,7 +249,7 @@ function M.run(fargs, opts)
     -- branches were the same expression, so it never did anything but
     -- obscure the plain read below.
     browser_autostart = browser_defaults.browser_autostart,
-    browser_cmd = browser_defaults.browser_cmd or browser_defaults.resolved_browser_cmd,
+    browser_cmd = browser_defaults.browser_cmd or require("mdview.config.browser").get_resolved_cmd(),
     browser_args = browser_defaults.browser_args,
   }
 

@@ -173,7 +173,7 @@ function M.check()
 
   -- Browser resolution ------------------------------------------------------
   local bcfg = require("mdview.config.browser")
-  local resolved = bcfg.defaults.resolved_browser_cmd
+  local resolved = bcfg.get_resolved_cmd()
   if defaults.browser and defaults.browser.open_mode == "isolated" then
     if resolved and resolved ~= "" then
       ok("browser resolved (isolated mode): " .. resolved)

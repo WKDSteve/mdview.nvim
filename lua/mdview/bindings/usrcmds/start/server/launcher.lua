@@ -243,7 +243,7 @@ function M.start(opts)
   else
     browser_autostart = opts.browser_autostart
   end
-  local browser_cmd = opts.browser_cmd or require("mdview.config.browser").defaults.resolved_browser_cmd
+  local browser_cmd = opts.browser_cmd or require("mdview.config.browser").get_resolved_cmd()
   local browser_args = opts.browser_args
 
   -- Reuse an already-running relay instead of resolving server_args again:

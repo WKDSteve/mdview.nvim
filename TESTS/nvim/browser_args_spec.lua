@@ -126,13 +126,29 @@ describe("resolve_command explicit_cmd / config precedence", function()
     end)
   end)
 
-  it("prefers config.browser.resolved_browser_cmd over autodetection", function()
+  -- What setup() resolved: the module's state, filled the way setup() fills it.
+  local function resolve_from_config(exe)
+    local orig = bcfg.defaults.browser_cmd
+    bcfg.defaults.browser_cmd = exe
+    assert.is_nil(bcfg.resolve_browser_cmd())
+    bcfg.defaults.browser_cmd = orig
+  end
+
+  local function forget_resolved()
+    local orig = bcfg.defaults.open_mode
+    bcfg.defaults.open_mode = "default"
+    bcfg.resolve_with_notify(false)
+    bcfg.defaults.open_mode = orig
+    assert.is_nil(bcfg.get_resolved_cmd())
+  end
+
+  it("prefers what setup() resolved over autodetection", function()
     with_tempdir(function(dir)
       local exe = touch_executable(dir .. "/from-config" .. (windows and ".bat" or ""))
-      local orig = bcfg.defaults.resolved_browser_cmd
-      bcfg.defaults.resolved_browser_cmd = exe
+      resolve_from_config(exe)
+      assert.is_nil(bcfg.defaults.resolved_browser_cmd, "state does not show up in the options")
       local cmd, err = resolve_command(nil, nil)
-      bcfg.defaults.resolved_browser_cmd = orig
+      forget_resolved()
       assert.are.equal(exe, cmd)
       assert.is_nil(err)
     end)
@@ -140,17 +156,18 @@ describe("resolve_command explicit_cmd / config precedence", function()
 
   it("falls through to friendly-name/autodetect when the configured cmd is stale", function()
     with_tempdir(function(dir)
-      local orig = bcfg.defaults.resolved_browser_cmd
-      bcfg.defaults.resolved_browser_cmd = dir .. "/gone-missing"
+      local gone = touch_executable(dir .. "/gone-missing" .. (windows and ".bat" or ""))
+      resolve_from_config(gone)
+      assert.are.equal(0, vim.fn.delete(gone))
       -- No explicit cmd, no friendly name that resolves, and (most likely)
       -- no real browser installed in this sandboxed CI environment either --
       -- either a real candidate is found on this machine, or resolution
       -- fails with the expected "no suitable browser" message. Both are
       -- "did not silently return the stale configured path".
       local cmd, err = resolve_command(nil, nil)
-      bcfg.defaults.resolved_browser_cmd = orig
+      forget_resolved()
       if cmd then
-        assert.is_false(cmd == dir .. "/gone-missing")
+        assert.is_false(cmd == gone)
       else
         assert(err and err:find("no suitable browser", 1, true), tostring(err))
       end
