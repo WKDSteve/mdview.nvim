@@ -21,7 +21,8 @@ local expand_path = require("lib.nvim.cross.fs.expand_path")
 
 local M = {}
 
---- What every line of mdview's log starts with (`mdview.adapter.log` gets each with a prefix).
+--- What a log of mdview starts with: every chunk handed to `mdview.adapter.log` carries a prefix. Later lines of a
+--- chunk have none, so only the head of the file tells.
 local LOG_HEAD = "[mdview"
 
 --- Whether `path` holds something that is not a log of mdview: nothing is appended to such a file. A missing or an
