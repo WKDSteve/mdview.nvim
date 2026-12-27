@@ -898,7 +898,8 @@ composer (`lib.nvim.bindings.usercmd.composer`): every subcommand below complete
   writes the ring to a file instead (default `stdpath('log')/mdview-log.txt`).
   Before a file at `[path]` is replaced you are asked; `:MDView! log export`
   replaces it at once. The same holds for `breadcrumbs export` and `diagnose`.
-  Without a UI the file is left alone.
+  Without a UI the file is left alone. In all three, `[path]` is the rest of
+  the line, so it may hold blanks.
   Session tokens are replaced by `<redacted>` here, in |:MDView-weblogs| and in
   the file of |:MDView-file-log|; the `[mdview] preview: <url>` message keeps it.
 
