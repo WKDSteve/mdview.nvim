@@ -100,6 +100,19 @@ local function norm(path)
   return is_windows and p:lower() or p
 end
 
+--- `vim.fs.dir` that reads `$NAME` and `~` in `path` as ordinary characters (lib.nvim);
+--- an older lib.nvim has no such function, then it is `vim.fs.dir` itself.
+---@param path string
+---@param opts? table
+---@return fun(): string?, string?
+local function dir_entries(path, opts)
+  local ok, literal = pcall(require, "lib.nvim.fs.literal")
+  if ok and type(literal) == "table" and type(literal.dir) == "function" then
+    return literal.dir(path, opts)
+  end
+  return vim.fs.dir(path, opts)
+end
+
 --- The files under `cwd`, `/`-separated and relative to it, sorted without
 --- regard to case; hidden entries and M.SKIP_DIRS are left out.
 ---@param cwd string
@@ -110,7 +123,7 @@ function M.list(cwd)
   local out, scanned, truncated, links = {}, 0, false, {}
   local ok = pcall(function()
     for name, kind in
-      vim.fs.dir(cwd, {
+      dir_entries(cwd, {
         depth = M.MAX_DEPTH,
         skip = function(dir)
           local base = vim.fs.basename(dir)
