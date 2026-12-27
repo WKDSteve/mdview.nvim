@@ -21,11 +21,39 @@ local expand_path = require("lib.nvim.cross.fs.expand_path")
 
 local M = {}
 
+--- Can lines be appended to `path`? The writer runs in the relay's output callback and says nothing without
+--- `debug`, so a path that cannot be written has to be found out here.
+---@internal
+---@param path string
+---@return boolean ok, string|nil err
+local function writable(path)
+  pcall(vim.fn.mkdir, vim.fs.dirname(path), "p")
+  local fd, err = io.open(path, "a")
+  if not fd then
+    return false, err
+  end
+  fd:close()
+  return true
+end
+
+--- Report the state; `check` (after a change) takes file logging back when nothing can be written.
 ---@internal
 ---@param enabled boolean
 ---@param path string
+---@param check boolean|nil
 ---@return nil
-local function report(enabled, path)
+local function report(enabled, path, check)
+  if enabled and check then
+    local ok, err = writable(path)
+    if not ok then
+      require("mdview.adapter.log").set_file_log(false)
+      notify(
+        ("[mdview] file logging stays OFF: cannot write %s (%s)"):format(path, tostring(err)),
+        vim.log.levels.ERROR
+      )
+      return
+    end
+  end
   if enabled then
     notify("[mdview] file logging ON -> " .. path, vim.log.levels.INFO)
   else
@@ -56,7 +84,8 @@ function M.on(path)
   if path and path ~= "" then
     log.set_file_log_path(absolute(path))
   end
-  report(log.set_file_log(true))
+  local enabled, target = log.set_file_log(true)
+  report(enabled, target, true)
 end
 
 --- :MDView file-log off
@@ -66,7 +95,8 @@ end
 
 --- :MDView file-log toggle (also the bare :MDView file-log default)
 function M.toggle()
-  report(require("mdview.adapter.log").toggle_file_log())
+  local enabled, path = require("mdview.adapter.log").toggle_file_log()
+  report(enabled, path, true)
 end
 
 --- :MDView file-log status
@@ -84,7 +114,8 @@ function M.path(value)
   elseif value == "default" then
     report(log.set_file_log_path(nil))
   else
-    report(log.set_file_log_path(absolute(value)))
+    local enabled, path = log.set_file_log_path(absolute(value))
+    report(enabled, path, true)
   end
 end
 
