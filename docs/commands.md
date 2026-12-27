@@ -17,7 +17,7 @@ mdview.nvim registers a single `:MDView <subcommand>` command (built via
 | `:MDView refresh` | Re-read the files changed on disk (never one with unsaved changes) and push every previewed document again; the Sync button of the group bar. Needs a running session. |
 | `:MDView weblogs` | Show the relay's captured stdout, including `[client]` browser-side diagnostics. |
 | `:MDView log [trace\|debug\|info\|warn\|error]` | Show mdview's internal log ring, optionally filtered to a level and above. |
-| `:MDView log export [path]` | Export the internal log ring to a file. Asks before it replaces one that is there; `:MDView! log export` does not ask. |
+| `:MDView log export [path]` | Export the internal log ring to a file. Asks before it replaces one that is there; `:MDView! log export` does not ask. The path is the rest of the line, so it may hold blanks (also for `diagnose` and `breadcrumbs export`). |
 | `:MDView file-log` / `file-log toggle` | Toggle persistent file logging of the relay's stdout, then report the state. |
 | `:MDView file-log on [path]` | Enable persistent file logging (optionally set its path). |
 | `:MDView file-log off` | Disable persistent file logging. |
