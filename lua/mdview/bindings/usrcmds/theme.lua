@@ -70,10 +70,14 @@ function M.run(name)
   if state.get_server() and state.is_attached() then
     -- Re-open so the new theme applies now. Tab-preview mode has no
     -- browser theme, so only the browser path needs re-opening.
-    if not require("mdview.config").defaults.open_preview_tab then
-      require("mdview").open()
+    if require("mdview.config").defaults.open_preview_tab then
+      notify("[mdview] theme set to " .. name .. " (the tab preview has no theme)", vim.log.levels.INFO)
+    elseif require("mdview").open() == false then
+      -- open() said why.
+      notify("[mdview] theme set to " .. name .. " (applies to the next tab: :MDView open)", vim.log.levels.WARN)
+    else
+      notify("[mdview] theme set to " .. name .. " (re-opened preview)", vim.log.levels.INFO)
     end
-    notify("[mdview] theme set to " .. name .. " (re-opened preview)", vim.log.levels.INFO)
   else
     notify("[mdview] theme set to " .. name .. " (applies on next :MDView start)", vim.log.levels.INFO)
   end
