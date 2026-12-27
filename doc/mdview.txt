@@ -914,6 +914,10 @@ composer (`lib.nvim.bindings.usercmd.composer`): every subcommand below complete
   in the current working directory. The bare form flips the state; `status`
   reports without changing it. See `file_log` in |mdview-config|.
 
+  A file that is there, is not empty and does not begin like an mdview log
+  (`[mdview`) is not written to: enabling it, or naming it while logging is
+  on, is refused. An mdview log is appended to.
+
   The destination can be set from the command line too: >
       :MDView file-log on ~/mdview.log     enable and write there
       :MDView file-log path ~/mdview.log   set the path, leave on/off as-is

@@ -19,7 +19,7 @@ mdview.nvim registers a single `:MDView <subcommand>` command (built via
 | `:MDView log [trace\|debug\|info\|warn\|error]` | Show mdview's internal log ring, optionally filtered to a level and above. |
 | `:MDView log export [path]` | Export the internal log ring to a file. Asks before it replaces one that is there; `:MDView! log export` does not ask. The path is the rest of the line, so it may hold blanks (also for `diagnose` and `breadcrumbs export`). |
 | `:MDView file-log` / `file-log toggle` | Toggle persistent file logging of the relay's stdout, then report the state. |
-| `:MDView file-log on [path]` | Enable persistent file logging (optionally set its path). |
+| `:MDView file-log on [path]` | Enable persistent file logging (optionally set its path). A file that is there, is not empty and does not begin like an mdview log (`[mdview`) is refused and left as it is; an mdview log is appended to. |
 | `:MDView file-log off` | Disable persistent file logging. |
 | `:MDView file-log status` | Report persistent file logging state without changing anything. |
 | `:MDView file-log path [value]` | Set the file log path (`value` is a path or `default`); omit `value` to report the current path. |

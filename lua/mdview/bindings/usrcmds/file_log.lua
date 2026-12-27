@@ -21,12 +21,48 @@ local expand_path = require("lib.nvim.cross.fs.expand_path")
 
 local M = {}
 
+--- What every line of mdview's log starts with (`mdview.adapter.log` gets each with a prefix).
+local LOG_HEAD = "[mdview"
+
+--- Whether `path` holds something that is not a log of mdview: nothing is appended to such a file. A missing or an
+--- empty file is free.
+---@internal
+---@param path string
+---@return boolean
+local function is_foreign(path)
+  local fd = io.open(path, "rb")
+  if not fd then
+    return false
+  end
+  local head = fd:read(#LOG_HEAD)
+  fd:close()
+  return head ~= nil and head ~= "" and head ~= LOG_HEAD
+end
+
+--- Refuse a path the user named that holds something else; state and file stay as they are.
+---@internal
+---@param path string
+---@return boolean refused
+local function refused(path)
+  if not is_foreign(path) then
+    return false
+  end
+  notify(
+    ("[mdview] file logging not changed: %s is not an mdview log and is left as it is"):format(path),
+    vim.log.levels.ERROR
+  )
+  return true
+end
+
 --- Can lines be appended to `path`? The writer runs in the relay's output callback and says nothing without
 --- `debug`, so a path that cannot be written has to be found out here.
 ---@internal
 ---@param path string
 ---@return boolean ok, string|nil err
 local function writable(path)
+  if is_foreign(path) then
+    return false, "it is not an mdview log"
+  end
   pcall(vim.fn.mkdir, vim.fs.dirname(path), "p")
   local fd, err = io.open(path, "a")
   if not fd then
@@ -82,7 +118,11 @@ end
 function M.on(path)
   local log = require("mdview.adapter.log")
   if path and path ~= "" then
-    log.set_file_log_path(absolute(path))
+    local target = absolute(path)
+    if refused(target) then
+      return
+    end
+    log.set_file_log_path(target)
   end
   local enabled, target = log.set_file_log(true)
   report(enabled, target, true)
@@ -114,7 +154,12 @@ function M.path(value)
   elseif value == "default" then
     report(log.set_file_log_path(nil))
   else
-    local enabled, path = log.set_file_log_path(absolute(value))
+    local target = absolute(value)
+    -- while logging is on, the next line would go into it
+    if log.file_log_state() and refused(target) then
+      return
+    end
+    local enabled, path = log.set_file_log_path(target)
     report(enabled, path, true)
   end
 end
