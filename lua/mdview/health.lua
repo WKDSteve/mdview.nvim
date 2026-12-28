@@ -337,7 +337,7 @@ function M.check()
     deps_health.pointer_for("mdview.nvim")
   end
 
-  -- BUG (fixed here): this used to be an unguarded `require(...)`, which
+  -- Guarded: an unguarded `require(...)` here once
   -- crashed :checkhealth outright on any lib.nvim old/partial enough to lack
   -- this submodule -- discarding every ok/warn/error already reported above,
   -- including the "lib.nvim not found" one this function goes out of its way
