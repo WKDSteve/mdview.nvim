@@ -275,7 +275,7 @@ trivial edit:
 - `bindings/usrcmds/standalone.lua` — spawns a real detached relay process
   and probes it via `vim.system()`; end-to-end only against a real binary.
 - `bindings/usrcmds/start/init.lua`'s `M.run` beyond `parse_start_args` (see
-  above), and `start/server/{launcher.lua's M.start, try_push.lua, waiter.lua}`
+  above), and `start/server/{launcher.lua's M.start, try_push.lua}`
   — each ultimately spawns/waits on a real relay process
   (`runner.start_server`, `ws_client.wait_ready`'s real health polling loop).
   `launcher.lua`'s pure `resolve_browser_url`/`has_display` ARE covered (see
