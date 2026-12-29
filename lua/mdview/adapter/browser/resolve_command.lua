@@ -3,6 +3,7 @@
 
 local fn = vim.fn
 local browser_cfg = require("mdview.config.browser")
+local is_installed = require("mdview.utils.is_installed")
 local probe_platform_paths = require("mdview.adapter.browser.probe_platform_paths")
 
 -- Default candidate names
@@ -18,11 +19,11 @@ local function try_resolve(name)
     return nil
   end
   -- If it's directly executable in PATH
-  if fn.executable(name) == 1 then
+  if is_installed(name) then
     return name
   end
-  -- If it's an absolute path to an executable-like file, accept it
-  if fn.filereadable(name) == 1 then
+  -- If it's a path to an executable-like file, accept it (a bare name is never started from the current folder)
+  if name:find("[/\\]") and fn.filereadable(name) == 1 then
     return name
   end
   return nil

@@ -732,7 +732,10 @@ browser.autodetect_browser ~
   Isolated mode only.
 
 browser.browser ~
-  Friendly name of a browser to prefer, e.g. `"chrome"` or `"firefox"`.
+  Friendly name of a browser: `"chrome"`, `"chromium"`, `"msedge"` (or
+  `"edge"`), `"firefox"`, looked up on the PATH and where that browser is
+  installed. Another browser is not taken for it: you are told when it is
+  not found. Any other name has to be on the PATH.
 
 browser.browser_cmd ~
   Absolute path to a browser executable; takes precedence over

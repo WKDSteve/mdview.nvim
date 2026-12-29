@@ -7,11 +7,11 @@
 --  - clear user-facing notifications on failure
 
 local fn = vim.fn
-local executable = fn.executable
 local filereadable = fn.filereadable
 local notify = require("lib.nvim.notify").create("").notify
 local normalize = require("mdview.helper.normalize")
 local log = require("mdview.helper.log")
+local is_installed = require("mdview.utils.is_installed")
 
 local M = {}
 
@@ -47,74 +47,31 @@ local function is_executable(path)
   end
 
   -- On windows/mac paths might be absolute; try vim's executable() first
-  if executable(path) == 1 then
+  if is_installed(path) then
     return true
   end
-  -- fallback: check readable file (some mac app bundle paths are not "executable" from PATH)
-  if filereadable(path) == 1 then
+  -- fallback: check readable file (some mac app bundle paths are not "executable" from PATH). Only for a path: a bare
+  -- name is looked up on the PATH when it is started, never in the current folder.
+  if path:find("/", 1, true) and filereadable(path) == 1 then
     return true
   end
   return false
 end
 
--- Try to resolve candidate name via PATH and common platform locations.
+-- Try to resolve candidate name via PATH and the common platform locations of that browser.
 -- Returns absolute command string or nil.
 ---@internal
----@param name string
+---@param name string|nil
 ---@return string|nil
 local function resolve_candidate(name)
   if not name or name == "" then
     return nil
   end
-  if executable(name) == 1 then
+  if is_installed(name) then
     return name
   end
-
-  -- windows extra checks
-  if fn.has("win32") == 1 then
-    local program_files = { os.getenv("PROGRAMFILES"), os.getenv("PROGRAMFILES(X86)"), os.getenv("LOCALAPPDATA") }
-    for _, base in ipairs(program_files) do
-      if base and base ~= vim.NIL then
-        local candidates = {
-          base .. "\\Google\\Chrome\\Application\\chrome.exe",
-          base .. "\\Chromium\\Application\\chrome.exe",
-          base .. "\\Microsoft\\Edge\\Application\\msedge.exe",
-        }
-        for _, p in ipairs(candidates) do
-          if filereadable(p) == 1 then
-            return p
-          end
-        end
-      end
-    end
-  end
-
-  -- macOS app bundles common locations
-  if fn.has("mac") == 1 then
-    local mac_candidates = {
-      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-      "/Applications/Chromium.app/Contents/MacOS/Chromium",
-      "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-      "/Applications/Firefox.app/Contents/MacOS/firefox",
-    }
-    for _, p in ipairs(mac_candidates) do
-      if filereadable(p) == 1 or executable(p) == 1 then
-        return p
-      end
-    end
-  end
-
-  -- unix common names (common bin locations)
-  local unix_candidates = {
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium-browser",
-    "/usr/bin/chromium",
-    "/usr/bin/google-chrome-stable",
-    "/usr/bin/msedge",
-    "/usr/bin/firefox",
-  }
-  for _, p in ipairs(unix_candidates) do
-    if filereadable(p) == 1 or executable(p) == 1 then
+  for _, p in ipairs(require("mdview.adapter.browser.probe_platform_paths")(name)) do
+    if filereadable(p) == 1 then
       return p
     end
   end
