@@ -231,6 +231,85 @@ describe("reload on external changes", function()
     assert.are.same({}, reload.watched())
   end)
 
+  it("ends the watch of a folder that is deleted, and watches it again when it is back", function()
+    local bcfg = require("mdview.config.browser").defaults
+    local saved_cfg = { bcfg.auto_reload, bcfg.auto_reload_ms }
+    bcfg.auto_reload, bcfg.auto_reload_ms = true, 600000
+    local events = 0
+    local new_fs_event = vim.uv.new_fs_event
+    -- The real handle, with its events counted. On Windows the handle of a deleted folder never stops answering: the
+    -- count is capped, so a failure is a red case and not a Neovim that hangs.
+    vim.uv.new_fs_event = function()
+      local handle = new_fs_event()
+      return {
+        start = function(_, path, flags, cb)
+          return handle:start(path, flags, function(...)
+            events = events + 1
+            if events >= 500 then
+              handle:stop()
+            end
+            cb(...)
+          end)
+        end,
+        stop = function()
+          return handle:stop()
+        end,
+        close = function()
+          return handle:close()
+        end,
+      }
+    end
+    reload.attach()
+    vim.uv.new_fs_event = new_fs_event
+    local before = #reload.watched()
+    vim.fn.delete(dir, "rf")
+    vim.wait(500, function()
+      return events >= 500
+    end, 10)
+    local seen = events
+    local after = #reload.watched()
+    vim.fn.mkdir(dir, "p")
+    reload.rewatch()
+    local again = #reload.watched()
+    reload.stop()
+    bcfg.auto_reload, bcfg.auto_reload_ms = saved_cfg[1], saved_cfg[2]
+    assert.are.equal(1, before)
+    assert.is_true(seen < 100, seen .. " events for one deleted folder")
+    if vim.fn.has("win32") == 1 then
+      assert.are.equal(0, after)
+    end
+    assert.are.equal(1, again)
+  end)
+
+  it("ends the watch only for the path of the folder itself, not for a shortened name in it", function()
+    local bcfg = require("mdview.config.browser").defaults
+    local saved_cfg = { bcfg.auto_reload, bcfg.auto_reload_ms }
+    bcfg.auto_reload, bcfg.auto_reload_ms = true, 600000
+    local watched, answer
+    local new_fs_event = vim.uv.new_fs_event
+    vim.uv.new_fs_event = function()
+      return {
+        start = function(_, path, _, cb)
+          watched, answer = path, cb
+          return 0
+        end,
+        stop = function() end,
+        close = function() end,
+      }
+    end
+    reload.attach()
+    vim.uv.new_fs_event = new_fs_event
+    -- what Windows reports for a plain change below a short 8.3 path
+    answer(nil, "\\0\\file.md")
+    local after_change = #reload.watched()
+    answer(nil, watched)
+    local after_delete = #reload.watched()
+    reload.stop()
+    bcfg.auto_reload, bcfg.auto_reload_ms = saved_cfg[1], saved_cfg[2]
+    assert.are.equal(1, after_change)
+    assert.are.equal(0, after_delete)
+  end)
+
   it("pushes a buffer Neovim reloaded by itself into its room", function()
     local bcfg = require("mdview.config.browser").defaults
     local saved_cfg = { bcfg.auto_reload, bcfg.auto_reload_ms }

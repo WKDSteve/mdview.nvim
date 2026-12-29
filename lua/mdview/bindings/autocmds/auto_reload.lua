@@ -334,6 +334,18 @@ local function unwatch(dir)
   end
 end
 
+--- Whether an event says that the watch itself is over: an error, or (Windows) the watched folder was deleted, which
+--- libuv reports with the path of the folder, as it was given, instead of a name in it. libuv listens on after either,
+--- and the dead handle answers at once: without an end that is an endless stream of events, and Neovim hangs.
+--- Only that very path counts: below a short 8.3 path a plain change can come as `\0\file.md`.
+---@param err string|nil
+---@param filename string|nil
+---@param dir string  as it is watched
+---@return boolean
+local function watch_is_over(err, filename, dir)
+  return err ~= nil or filename == dir
+end
+
 --- Watch exactly the directories of the candidates (at most `MAX_WATCHERS`).
 ---@return nil
 function M.rewatch()
@@ -360,15 +372,20 @@ function M.rewatch()
     if not watchers[dir] then
       local handle = uv.new_fs_event()
       local ok = handle
-        and handle:start(
-          dir,
-          {},
-          vim.schedule_wrap(function(err, filename)
-            if running and not err then
+        and handle:start(dir, {}, function(err, filename)
+          if watch_is_over(err, filename, dir) then
+            -- At once, not scheduled: see above. The timer watches the folder again when it is back.
+            if watchers[dir] == handle then
+              unwatch(dir)
+            end
+            return
+          end
+          vim.schedule(function()
+            if running then
               changed_in(dir, filename)
             end
           end)
-        )
+        end)
       if handle and ok == 0 then
         watchers[dir] = handle
       elseif handle then
