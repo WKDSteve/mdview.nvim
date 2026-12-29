@@ -103,7 +103,7 @@ local function describe()
   else
     parts[#parts + 1] = ("engine unavailable (%s)"):format(info.err or "?")
   end
-  local label = st.state
+  local label = st.state ---@type string
   if st.state == "translating" and st.done and st.total then
     label = ("translating %d/%d"):format(st.done, st.total)
   elseif st.state == "off" then

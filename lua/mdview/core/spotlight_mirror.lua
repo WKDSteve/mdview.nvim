@@ -50,7 +50,7 @@ M.DEFAULT_MAX_MATCHES = 500
 --- have the read API (`spotlights()` arrived with the SpotlightChanged event).
 ---@return table|nil
 function M.plugin()
-  local ok, spotlight = pcall(require, "spotlight")
+  local ok, spotlight = pcall(require, "spotlight") ---@type boolean, any
   if not ok or type(spotlight) ~= "table" then
     return nil
   end

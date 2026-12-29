@@ -127,7 +127,7 @@ function M.add(code)
         max
       )
   end
-  local key = M.key_for(code, main)
+  local key = M.key_for(code, main) --[[@as string]] -- `code` and `main` were checked above
   rooms[#rooms + 1] = { code = code, key = key }
   return key, nil
 end

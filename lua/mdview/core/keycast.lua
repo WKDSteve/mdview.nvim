@@ -35,7 +35,16 @@ M.IDLE_MS = 1500
 --- The width of the line, in display columns.
 M.WIDTH = 60
 
----@type Ui.Screenkey.Subscription|nil
+---@alias Mdview.Keycast.Scope "normal"|"insert_protected"|"all"
+
+---What mdview uses of the handle `ui.screenkey.subscribe` returns (ui.nvim is optional, so its types are not known here).
+---@class Mdview.Keycast.Subscription
+---@field active? fun(self: Mdview.Keycast.Subscription): boolean
+---@field text fun(self: Mdview.Keycast.Subscription, width: integer, opts?: { join_chars?: boolean }): string
+---@field clear fun(self: Mdview.Keycast.Subscription)
+---@field unsubscribe fun(self: Mdview.Keycast.Subscription)
+
+---@type Mdview.Keycast.Subscription|nil
 local sub = nil
 --- Whether a session runs (between the autocmds' attach and teardown).
 local session = false
@@ -80,7 +89,7 @@ function M.in_session()
 end
 
 ---@internal
----@return Ui.Screenkey.Scope
+---@return Mdview.Keycast.Scope
 local function scope()
   local browser = require("mdview.config.browser").defaults
   local s = type(browser.keycast) == "table" and browser.keycast.scope or nil
@@ -97,7 +106,7 @@ local function scope()
     )
     return "normal"
   end
-  return s
+  return s --[[@as Mdview.Keycast.Scope]]
 end
 
 ---@internal
@@ -174,7 +183,7 @@ end
 --- One key arrived: send the line once the batch window is over, and start the
 --- line over after a pause. One timer for the pause, restarted per key (no new
 --- handle per keystroke).
----@param s Ui.Screenkey.Subscription
+---@param s Mdview.Keycast.Subscription
 ---@return nil
 local function on_key(_, s)
   if not pending then

@@ -52,7 +52,7 @@ local function marker_after_off()
   end
   local default = require("mdview.config.DEFAULTS").browser.cursor_marker
   if default ~= "caret" then
-    return default
+    return default --[[@as "line"|"block"|"section"|"off"]]
   end
   return "line"
 end
@@ -98,7 +98,7 @@ function M.run(action)
 
   if on then
     if browser.cursor_marker ~= "caret" then
-      prev_marker = browser.cursor_marker
+      prev_marker = browser.cursor_marker --[[@as "line"|"block"|"section"|"off"]]
     end
     browser.cursor_marker = "caret"
   else

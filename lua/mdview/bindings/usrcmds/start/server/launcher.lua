@@ -306,7 +306,7 @@ function M.start(opts)
         notify("[mdview] the file to preview was closed while the server started", vim.log.levels.WARN)
         return
       end
-      local key = normalize.path(api.nvim_buf_get_name(buf))
+      local key = normalize.path(api.nvim_buf_get_name(buf)) --[[@as string]]
 
       -- Shared relay with a tab already open (another instance's): follow
       -- that tab instead of opening a second one -- this instance takes it

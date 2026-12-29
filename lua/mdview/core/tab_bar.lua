@@ -295,7 +295,7 @@ local function move_in_tabline(tab, buf, before)
   if not from then
     return false
   end
-  local at = #rest + 1
+  local at = #rest + 1 ---@type integer|nil
   if before then
     at = nil
     for i, b in ipairs(rest) do
@@ -308,7 +308,7 @@ local function move_in_tabline(tab, buf, before)
       return false
     end
   end
-  table.insert(rest, at, buf)
+  table.insert(rest, at --[[@as integer]], buf)
   if vim.deep_equal(rest, list) then
     return false
   end
@@ -373,7 +373,9 @@ function M.move(buf, before, tab)
   table.insert(all, at, buf)
   order = all
   if move_in_tabline(tab, buf, before) then
-    pcall(vim.cmd, "redrawtabline")
+    pcall(function()
+      vim.cmd("redrawtabline")
+    end)
     if tab == current then
       -- What ui.nvim's own movers announce (its tabufline state), so a host
       -- that keeps an order of its own over the tabline can set it again.

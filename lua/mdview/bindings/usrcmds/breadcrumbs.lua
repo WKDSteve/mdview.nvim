@@ -48,7 +48,7 @@ local function show_in_scratch(lines)
       vim.cmd("botright new")
       vim.api.nvim_win_set_buf(0, existing)
     else
-      vim.api.nvim_set_current_tabpage(tabpage)
+      vim.api.nvim_set_current_tabpage(tabpage --[[@as integer]])
       vim.api.nvim_set_current_win(win)
     end
     vim.bo[existing].modifiable = true

@@ -33,7 +33,7 @@ local VERSION = 1
 --- color_my_ascii's public API, or nil when the plugin isn't installed.
 ---@return table|nil fences, table|nil highlight
 local function api()
-  local ok, cma = pcall(require, "color_my_ascii")
+  local ok, cma = pcall(require, "color_my_ascii") ---@type boolean, any
   if not ok or type(cma) ~= "table" then
     return nil, nil
   end

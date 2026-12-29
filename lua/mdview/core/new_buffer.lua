@@ -66,7 +66,7 @@ end
 ---@return mdview.NewBufferWhere|nil where
 function M.parse(href)
   local where, rest = split(href)
-  if not where then
+  if not where or not rest then
     return nil
   end
   local a, b, doc = rest:match("^(%d+):(%d+):(.*)$")
@@ -135,7 +135,9 @@ function M.open(lines, source, where)
   if where ~= "tab" then
     pcall(require("mdview.core.target_win").focus)
   end
-  local ok, err = pcall(vim.cmd, (where == "tab" and "tab sbuffer " or "buffer ") .. buf)
+  local ok, err = pcall(function()
+    vim.cmd((where == "tab" and "tab sbuffer " or "buffer ") .. buf)
+  end)
   if not ok then
     -- Not shown ('nohidden' and a modified buffer in the window, say): a
     -- buffer nobody sees would only be in the way.

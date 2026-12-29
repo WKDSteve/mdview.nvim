@@ -138,8 +138,9 @@ function M.of(name)
           MDVIEW_MODULE = this_file,
         },
       })
-      :wait(5000)
+      :wait(5000) ---@diagnostic disable-line: param-type-mismatch -- a false positive: a spec sets vim.system = vim.fn.jobstart
   end)
+  ---@cast done vim.SystemCompleted
   local value = ok and done.code == 0 and (done.stdout or ""):match("^nvim_[%x_]+$") or nil
   if not value then
     local why = ok and vim.trim(done.stderr or "") or tostring(done)

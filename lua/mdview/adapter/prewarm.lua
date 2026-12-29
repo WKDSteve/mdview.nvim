@@ -93,12 +93,18 @@ function M.run(path, done)
     return
   end
 
-  local thread, async
+  local thread ---@type uv.luv_thread_t?
+  local async ---@type uv.uv_async_t?
   async = uv.new_async(function()
+    ---@cast async -nil
+    ---@cast thread -nil
     async:close()
     thread:join()
     finish(run, true)
   end)
+  -- luv takes the entry function first when there are no options (`uv.new_thread([options], entry, ...)`); the type
+  -- knows the options form only.
+  ---@diagnostic disable-next-line: param-type-mismatch
   thread = async and uv.new_thread(launch, path, async)
   if not thread then
     if async then

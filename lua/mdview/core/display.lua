@@ -63,7 +63,7 @@ local rooms = {}
 --- The last output per SOURCE PATH, for the hook-only case. The room of the
 --- one preview tab is shared by every document in "reuse" mode, so a cache
 --- keyed by room would hand one document the output of another.
----@type table<string, { n: integer, out: string[] }>
+---@type table<string, { n: integer, inp: string[], out: string[] }>
 local last = {}
 
 --- The last text per source path (before the hook), with the lines it was made
@@ -1004,6 +1004,7 @@ function M.stream(src, lines, on_text)
         push_status(false)
       end,
     }
+    ---@cast lib -nil the hook-only case (no `lang`) returned above
     local ok_start, handle = pcall(lib.translate_markdown, copy(lines), opts, function(ok, res, rinfo)
       -- Exactly once, whatever the translator does: a second call, or a call
       -- after a newer stream took over, changes nothing.
@@ -1101,6 +1102,7 @@ function M.stream(src, lines, on_text)
 
   -- Step 1: a valid text at once, from the cache only (nothing leaves the machine).
   local pre_over = false
+  ---@cast lib -nil the hook-only case (no `lang`) returned above
   local ok_pre, pre = pcall(lib.translate_markdown, copy(lines), {
     target = lang,
     source = browser_cfg().display_lang_source,
