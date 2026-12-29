@@ -103,6 +103,36 @@ describe("adapter.log.append persistent file writes", function()
     end)
   end)
 
+  it("creates the folders of a network share below the share, not on this drive", function()
+    with_clean_overrides(function()
+      -- Nothing is asked of a network: the calls that would are stand-ins.
+      local real = { stat = vim.uv.fs_stat, mkdir = vim.uv.fs_mkdir, open = io.open }
+      local made, opened = {}, nil
+      vim.uv.fs_stat = function()
+        return nil
+      end
+      vim.uv.fs_mkdir = function(path)
+        made[#made + 1] = (path:gsub("/$", ""))
+        return true
+      end
+      -- luacheck: push ignore 122
+      io.open = function(path)
+        opened = path
+        return nil, "stand-in"
+      end
+      -- luacheck: pop
+      local ok, err = pcall(function()
+        log.setup({ file_log = true, file_path = "//server/share/state/mdview/relay.log" })
+        log.append("a line")
+      end)
+      vim.uv.fs_stat, vim.uv.fs_mkdir = real.stat, real.mkdir
+      io.open = real.open -- luacheck: ignore 122
+      assert(ok, err)
+      assert.are.same({ "//server/share/state", "//server/share/state/mdview" }, made)
+      assert.are.equal("//server/share/state/mdview/relay.log", opened)
+    end)
+  end)
+
   it("appends across repeated calls instead of truncating", function()
     with_clean_overrides(function()
       local path = vim.fn.tempname()

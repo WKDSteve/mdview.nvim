@@ -206,6 +206,13 @@ local function ensure_dir(dir)
     end
   end
 
+  -- a network share ("//server/share/path"): the share is the root, neither it nor the server can be created
+  local share = dir:match("^//[^/]+/[^/]+")
+  if share then
+    prefix = share .. "/"
+    parts = { unpack(parts, 3) }
+  end
+
   local cur = prefix
   for i = 1, #parts do
     if cur == "" then
