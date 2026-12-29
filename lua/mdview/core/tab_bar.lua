@@ -665,33 +665,37 @@ end
 ---@param room string
 ---@param buf integer|nil
 ---@param discard boolean
----@return nil
-function M.close_buffer(room, buf, discard)
+---@param quiet? boolean no message about this one (the caller sums up)
+---@return boolean closed
+function M.close_buffer(room, buf, discard, quiet)
   if not (M.enabled("buffer_bar") or M.enabled("group_bar")) then
-    return
+    return false
   end
   local control = require("mdview.adapter.control")
   --- `kind`: "ok", "warn" or "error" (the color of the message in the preview).
   local function tell(message, kind)
+    if quiet then
+      return
+    end
     pcall(control.send, { notice = message, noticeKind = kind }, room)
   end
   if not buf or not api.nvim_buf_is_valid(buf) or not vim.bo[buf].buflisted then
     -- Closed since the list was sent: show the lists as they are now.
     M.push(room)
-    return
+    return false
   end
   local mode = busy()
   if mode then
     require("mdview.core.busy").notice(room, mode, "close it once Neovim is back in Normal mode", function()
-      M.close_buffer(room, buf, discard)
+      M.close_buffer(room, buf, discard, quiet)
     end)
-    return
+    return false
   end
   local name = label(buf)
   if vim.bo[buf].modified and not discard then
     tell(name .. " has unsaved changes: not closed", "warn")
     M.push(room)
-    return
+    return false
   end
   local ok, err = pcall(function()
     for _, win in ipairs(api.nvim_list_wins()) do
@@ -704,9 +708,10 @@ function M.close_buffer(room, buf, discard)
   if not ok then
     tell(name .. " not closed: " .. tostring(err), "error")
     M.push(room)
-    return
+    return false
   end
   tell(discard and (name .. " closed, its changes discarded") or (name .. " closed"), "ok")
+  return true
 end
 
 --- Act on a message of a bar from the preview watching `room`.
@@ -763,6 +768,13 @@ function M.handle(room, href)
         -- A buffer closed since the list was sent: show the lists as they are.
         M.push(room)
       end
+    end
+    return
+  end
+  -- An entry of the right-click menu of a bar or of the file dialog.
+  if arg:sub(1, 3) == "do:" then
+    if M.enabled("buffer_bar") or M.enabled("group_bar") then
+      require("mdview.core.bar_actions").handle(room, arg:sub(4))
     end
     return
   end

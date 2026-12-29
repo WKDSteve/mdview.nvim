@@ -635,6 +635,15 @@ off by default, the group bar on (`browser.group_bar = false` leaves it out):
   that shows it, or `:buffer N` in the tab's current window); a click on the
   number switches to the tab only.
 
+**Right-click** (or the Menu key / Shift+F10) on a buffer of either bar opens a
+menu of what ui.nvim's tabline menu offers: copy the absolute path, the
+relative path or the file name (to Neovim's `+` register), save, rename the
+file (a saved file, never over another), close (this one, the others, those
+left or right, the saved ones; unsaved changes are kept), move and sort by
+name. A file in the file dialog has one too: open it (here, in a tab, in a
+split, in the background) or copy its path or name. Shift + right-click keeps
+the browser's own menu; on a touch screen a long press drags the buffer.
+
 ### Files that belong together: one color
 
 With open files from several places (a few repositories, several folders of

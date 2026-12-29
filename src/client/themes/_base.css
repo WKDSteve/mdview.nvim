@@ -1674,3 +1674,46 @@ body.mdview-tabbar-on #mdview-root {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* The right-click menu of a buffer or a file (render/barMenu). */
+.mdview-bar-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  max-block-size: calc(100dvh - 8px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 40;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+  color: #fff;
+  background: rgb(15, 23, 42);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+.mdview-bar-menu button {
+  flex: none;
+  min-block-size: 24px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  padding: 0.3rem 0.8rem;
+  text-align: start;
+  cursor: pointer;
+}
+.mdview-bar-menu button:hover,
+.mdview-bar-menu button:focus-visible {
+  background: rgba(255, 255, 255, 0.16);
+}
+@media print {
+  .mdview-bar-menu {
+    display: none;
+  }
+}

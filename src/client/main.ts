@@ -66,6 +66,7 @@ import { initBarAnnounce } from './render/barReorder';
 import { installBarSwitch } from './render/barSwitch';
 import { renderSource } from './render/sourceView';
 import { installViewSwitch, type ViewSwitch } from './render/viewSwitch';
+import { installBarMenu } from './render/barMenu';
 import { installCopyMenu } from './render/copyMenu';
 import { newBufferHref } from './render/newBuffer';
 import {
@@ -550,6 +551,8 @@ async function boot() {
   // on by default) to be running.
   installHistory({ navigateTo: (abs: string) => navigateTo(abs) });
   installBarSwitch(href => navigateTo(href));
+  // Right-click on a buffer of a bar or a file of the dialog (render/barMenu).
+  installBarMenu({ send: href => navigateTo(href) });
 
   // Click-to-reveal for private blocks (```private renders to [data-private],
   // blurred by default). Clicking one reveals/re-hides it; :MDViewReveal toggles

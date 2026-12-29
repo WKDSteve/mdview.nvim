@@ -93,6 +93,8 @@ Two additional autocmd modules exist but are intentionally **not** wired up (`bi
 
 ### Event this plugin fires
 
+In the preview, a right-click (or the Menu key / Shift+F10) on a buffer of the buffer or group bar, or on a file of the file dialog, opens a menu (copy paths, save, rename, close, move, sort, open); Shift + right-click keeps the browser's menu. See [`docs/FEATURES/PREVIEW.md`](FEATURES/PREVIEW.md#buffer-bar-and-group-bar).
+
 `User UiTablineReordered` (`data = { bufnr }`): a click-drag in the preview's buffer or group bar moved a buffer in the tabline of the current tab. It is the event ui.nvim's own movers announce, so a host that keeps an order of its own can set it again; mdview also listens to it, to redraw its bars.
 
 ## Keymaps
