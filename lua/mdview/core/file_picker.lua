@@ -517,8 +517,9 @@ function M.resolve(room, rel)
   if not root or not real then
     return nil, "no longer there"
   end
-  local r, p = norm(root), norm(real)
-  if p ~= r and p:sub(1, #r + 1) ~= r:gsub("/$", "") .. "/" then
+  -- The root of a drive ("C:/") has its "/" already.
+  local inside = norm(root):gsub("/$", "") .. "/"
+  if norm(real):sub(1, #inside) ~= inside then
     return nil, "outside " .. vim.fn.fnamemodify(list.cwd, ":~")
   end
   local stat = vim.uv.fs_stat(real)

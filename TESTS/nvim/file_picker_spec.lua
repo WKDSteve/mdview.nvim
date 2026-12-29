@@ -483,6 +483,22 @@ describe("Open… of the bars", function()
     end
   end)
 
+  it("opens a file when the folder listed is the root of the drive", function()
+    local path = write("a.md")
+    local root = path:match("^%a:/") or "/"
+    local rel = path:sub(#root + 1)
+    -- The walk is a stand-in: the real one would list the whole drive.
+    local list = picker.list
+    picker.list = function()
+      return { rel }, false, {}
+    end
+    picker.send(ROOM, root)
+    picker.list = list
+    tab_bar.handle(ROOM, tab_bar.PREFIX .. "open:" .. require("mdview.helper.uri").encode(rel, "rfc2396"))
+    assert.are.same({}, notes)
+    assert.is_true(same_file(vim.api.nvim_buf_get_name(0), path))
+  end)
+
   it("opens nothing a symlink leads out of the cwd to", function()
     local outside = vim.fn.tempname()
     vim.fn.mkdir(outside, "p")
