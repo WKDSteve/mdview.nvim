@@ -43,6 +43,14 @@ local watch_support_cache = {}
 ---@type table<string, string>
 local usage_cache = {}
 
+--- Capability probes whose answer is still out: `M.run` has returned, but the relay is not started yet.
+---@internal
+---@type integer
+local probing = 0
+
+--- How long `M.run_and_wait` waits: the first launch of a binary can take half a minute under an EDR (adapter/prewarm).
+local WAIT_MS = 60000
+
 --- Does `bin` understand --watch?
 ---
 --- Worth checking before spawning: standalone mode needs a relay built with
@@ -76,14 +84,20 @@ local function supports_watch(bin, cb)
     return
   end
 
-  vim.system({ bin, "--mdview-capability-probe" }, { text = true }, function(res)
+  probing = probing + 1
+  local started, err = pcall(vim.system, { bin, "--mdview-capability-probe" }, { text = true }, function(res)
     -- Go's flag package writes the usage listing to stderr; keep both
     -- streams so the probe works regardless of where it lands.
     local out = (res.stdout or "") .. (res.stderr or "")
     vim.schedule(function()
+      probing = probing - 1
       record(out)
     end)
   end)
+  if not started then
+    probing = probing - 1
+    error(err, 0)
+  end
 end
 
 --- The relay binary to use for standalone mode, in precedence order: an explicit
@@ -276,6 +290,18 @@ function M.run(file_arg, no_browser, theme_arg)
     end
     notify(msg, vim.log.levels.INFO)
   end)
+end
+
+--- `M.run`, back only when the relay is started or the reason why not was reported. For a Neovim that quits right after
+--- (scripts/mdview-bg.*): the capability probe answers through the event loop, which a `qa!` would not get to.
+---@param file_arg string|nil
+---@param no_browser boolean|nil
+---@return nil
+function M.run_and_wait(file_arg, no_browser)
+  M.run(file_arg, no_browser)
+  vim.wait(WAIT_MS, function()
+    return probing == 0
+  end, 10)
 end
 
 return M

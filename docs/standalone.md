@@ -101,7 +101,8 @@ Markdown" command.
 Environment: `MDVIEW_PATH` (mdview.nvim checkout, derived from the script by
 default), `LIB_NVIM_PATH` (if lib.nvim isn't next to it),
 `MDVIEW_STANDALONE_BIN` (relay override, same role as `standalone.binary_path`
-above), `NVIM` (binary to use).
+above), `NVIM` (binary to use; the server address Neovim puts there inside a
+`:terminal` is ignored).
 
 The relay binary can also be driven directly, with no Neovim anywhere:
 

@@ -5,8 +5,8 @@
 
 .DESCRIPTION
   Runs a throwaway headless Neovim just long enough to launch `:MDView
-  standalone` — which spawns the relay watching the file on disk and detaches it
-  — then quits. The relay keeps running independently, following the file, until
+  standalone` - which spawns the relay watching the file on disk and detaches it
+  - then quits. The relay keeps running independently, following the file, until
   you kill it or close the preview. Nothing here stays resident.
 
   `nvim +MDView --background file.md` is NOT valid Neovim syntax (`+cmd` takes no
@@ -36,13 +36,16 @@ param(
 	[switch]$NoBrowser
 )
 
+# ASCII only: Windows PowerShell 5.1 reads a file without a BOM in the ANSI code page, where the last byte of a dash
+# is a quote that ends a string.
 $ErrorActionPreference = 'Stop'
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $env:MDVIEW_PATH) {
 	$env:MDVIEW_PATH = Split-Path -Parent $scriptDir
 }
-$nvim = if ($env:NVIM) { $env:NVIM } else { 'nvim' }
+# In a :terminal, Neovim sets $env:NVIM to the address of its server (a pipe): that is no program.
+$nvim = if ($env:NVIM -and $env:NVIM -notlike '\\.\pipe\*') { $env:NVIM } else { 'nvim' }
 
 if (-not (Get-Command $nvim -ErrorAction SilentlyContinue)) {
 	Write-Error "mdview-bg: '$nvim' not found on PATH (set `$env:NVIM to override)"
@@ -55,7 +58,7 @@ if (-not (Test-Path -LiteralPath $File -PathType Leaf)) {
 
 $init = Join-Path $env:MDVIEW_PATH 'scripts/minimal_init.lua'
 if (-not (Test-Path -LiteralPath $init -PathType Leaf)) {
-	Write-Error "mdview-bg: minimal init not found at $init — set `$env:MDVIEW_PATH to your mdview.nvim checkout"
+	Write-Error "mdview-bg: minimal init not found at $init - set `$env:MDVIEW_PATH to your mdview.nvim checkout"
 	exit 1
 }
 
@@ -70,9 +73,9 @@ $target = (Resolve-Path -LiteralPath $File).Path
 # sees.
 $env:MDVIEW_BG_FILE = $target
 $env:MDVIEW_BG_NO_BROWSER = if ($NoBrowser) { '1' } else { '0' }
-$cmd = "lua require('mdview.bindings.usrcmds.standalone').run(vim.env.MDVIEW_BG_FILE, vim.env.MDVIEW_BG_NO_BROWSER == '1')"
+$cmd = "lua require('mdview.bindings.usrcmds.standalone').run_and_wait(vim.env.MDVIEW_BG_FILE, vim.env.MDVIEW_BG_NO_BROWSER == '1')"
 
 # The Neovim launcher is short-lived (it spawns the detached relay and quits),
-# so it runs in the foreground — its output carries the standalone notification,
+# so it runs in the foreground - its output carries the standalone notification,
 # including the preview URL under -NoBrowser.
 & $nvim --headless -u $init -c $cmd -c 'qa!'
