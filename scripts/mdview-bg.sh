@@ -27,6 +27,9 @@ set -eu
 
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 : "${MDVIEW_PATH:=$(dirname -- "$SCRIPT_DIR")}"
+# In a :terminal, Neovim sets $NVIM to the address of its server: that is no program.
+if [ -S "${NVIM:-}" ]; then NVIM=nvim; fi
+case "${NVIM:-}" in '\\.\pipe\'*) NVIM=nvim ;; esac
 : "${NVIM:=nvim}"
 export MDVIEW_PATH
 
@@ -90,5 +93,5 @@ export MDVIEW_BG_NO_BROWSER=$NO_BROWSER
 # so it can run in the foreground — its output carries the standalone
 # notification, incl. the preview URL under --no-browser.
 exec "$NVIM" --headless -u "$INIT" \
-	-c "lua require('mdview.bindings.usrcmds.standalone').run(vim.env.MDVIEW_BG_FILE, vim.env.MDVIEW_BG_NO_BROWSER == '1')" \
+	-c "lua require('mdview.bindings.usrcmds.standalone').run_and_wait(vim.env.MDVIEW_BG_FILE, vim.env.MDVIEW_BG_NO_BROWSER == '1')" \
 	-c "qa!"
