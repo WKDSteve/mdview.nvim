@@ -66,6 +66,53 @@ describe("release download (lib.nvim.net.curl.download_blocking)", function()
     assert.equals(0, fn.filereadable(calls[1].dest))
   end)
 
+  it("does not take a curl or tar of the current folder for an installed one", function()
+    -- `executable()` says yes for it on Windows, and no start of this plugin ever takes that file
+    local lib = "lib.nvim.cross.executable"
+    local real, executable, vim_health = package.loaded[lib], vim.fn.executable, vim.health
+    local health = package.loaded["mdview.health"]
+    local calls = stub(function()
+      return false, "not reached"
+    end)
+    local errors = {}
+    local function none() end
+    package.loaded[lib] = setmetatable({
+      installed = function(name)
+        return name ~= "curl" and name ~= "tar"
+      end,
+    }, { __index = require(lib) })
+    vim.fn.executable = function()
+      return 1
+    end
+    vim.health = {
+      start = none,
+      ok = none,
+      warn = none,
+      info = none,
+      error = function(msg)
+        errors[#errors + 1] = msg
+      end,
+    }
+    package.loaded["mdview.health"] = nil
+    local path, err, report
+    local ran, why = pcall(function()
+      path, err = install.ensure_binary()
+      report = table.concat(require("mdview.diagnostics").collect(), "\n")
+      require("mdview.health").check()
+    end)
+    package.loaded[lib], vim.fn.executable, vim.health = real, executable, vim_health
+    package.loaded["mdview.health"] = health
+    assert.is_true(ran, tostring(why))
+
+    assert.is_nil(path)
+    assert.is_truthy(err:find("curl not found in PATH", 1, true), err)
+    assert.equals(0, #calls)
+    for _, name in ipairs({ "curl", "tar" }) do
+      assert.is_truthy(report:find(name .. ":%s+false"), "the report names " .. name)
+      assert.is_truthy(table.concat(errors, "\n"):find(name .. " not found", 1, true), "checkhealth names " .. name)
+    end
+  end)
+
   it("reports an HTTP 404 and removes the error page curl wrote", function()
     local calls = stub(function(_, dest)
       put(dest, "<html>Not Found</html>")

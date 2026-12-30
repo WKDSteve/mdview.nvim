@@ -110,7 +110,7 @@ local DOWNLOAD_MAX_BYTES = 100 * 1024 * 1024
 ---@param dest string
 ---@return boolean ok, string|nil err
 local function curl_download(url, dest)
-  if fn.executable("curl") ~= 1 then
+  if not require("mdview.utils.is_installed")("curl") then
     return false, "curl not found in PATH; cannot download mdview release assets"
   end
   local ok, resp = require("lib.nvim.net.curl").download_blocking(url, dest, {
