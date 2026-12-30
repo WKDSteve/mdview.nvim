@@ -23,7 +23,7 @@ local info = health.info or health.report_info
 ---@param cmd string
 ---@return boolean
 local function executable(cmd)
-  return vim.fn.executable(cmd) == 1
+  return require("mdview.utils.is_installed")(cmd)
 end
 
 ---@return nil

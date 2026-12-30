@@ -30,7 +30,7 @@ end
 ---@param cmd string
 ---@return boolean
 local function has_exe(cmd)
-  return fn.executable(cmd) == 1
+  return require("mdview.utils.is_installed")(cmd)
 end
 
 -- Synchronous GET to the relay (diagnostics run on demand, a short wait is
