@@ -57,7 +57,10 @@ export function installTaskToggle(
     const box = ev.target as HTMLInputElement | null;
     if (!box || box.dataset.mdviewToggle !== '1') return;
 
-    const line = sourceLineOf(box.closest('[data-sourcepos]'));
+    // Only the box's own item counts. A box without a position of its own (inside a
+    // private block or raw HTML) must not borrow the one of an outer item: that
+    // would tick the outer item.
+    const line = sourceLineOf(box.parentElement);
     if (line === null) {
       // Can't map it back to the source — undo the visual change so the tab
       // doesn't drift out of sync with the document it mirrors.

@@ -178,6 +178,10 @@ var markerCases = []struct {
 	{"\f- [ ] a", true, ""},
 	{"-\v[ ] a", true, ""},
 	{"\u00a0- [ ] a", true, ""},
+	{"- [ ]\ta", true, "- [x]\ta"},
+	{"1. [ ](url)", true, ""},
+	{"1. [x]: /u", false, ""},
+	{"> - [ ]a", true, ""},
 	{"1. a", true, ""},
 	{"> quoted", true, ""},
 }
@@ -213,6 +217,19 @@ func TestToggleCheckboxIf_RenderedLineOfOrderedAndQuotedItems(t *testing.T) {
 		}
 		if got := read(t, path); got != line+"\n" {
 			t.Errorf("got %q, want %q", got, line+"\n")
+		}
+	}
+}
+
+func TestToggleCheckboxIf_LooksPastAByteOrderMark(t *testing.T) {
+	// The browser's text may or may not carry the mark.
+	for _, expected := range []string{"1. [ ] a", "\ufeff1. [ ] a"} {
+		path := writeTemp(t, "\ufeff1. [ ] a\r\n")
+		if err := ToggleCheckboxIf(path, 1, true, expected); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := read(t, path), "\ufeff1. [x] a\r\n"; got != want {
+			t.Errorf("got %q, want %q", got, want)
 		}
 	}
 }

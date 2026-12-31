@@ -189,3 +189,24 @@ describe('task boxes in ordered lists and quotes', () => {
     ]);
   });
 });
+
+describe('a box in content without positions inside an item', () => {
+  it('is reverted instead of ticking the outer item', () => {
+    // A private block or raw HTML in a list item: its own li has no position.
+    const root = setup(`
+      <ol data-sourcepos="1:1-5:6">
+        <li data-sourcepos="1:1-5:6"><input type="checkbox" disabled> outer
+          <div data-private><ul><li><input type="checkbox" disabled> inner</li></ul></div>
+        </li>
+      </ol>`);
+    enableTaskCheckboxes(root);
+    const send = vi.fn();
+    installTaskToggle(root, send);
+
+    const inner = root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1];
+    inner.click();
+
+    expect(send).not.toHaveBeenCalled();
+    expect(inner.checked).toBe(false);
+  });
+});

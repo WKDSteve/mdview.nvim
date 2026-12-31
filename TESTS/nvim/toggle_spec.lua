@@ -125,6 +125,10 @@ local CASES = {
   { "\f- [ ] a", true, false },
   { "-\v[ ] a", true, false },
   { "\194\160- [ ] a", true, false },
+  { "- [ ]\ta", true, "- [x]\ta" },
+  { "1. [ ](url)", true, false },
+  { "1. [x]: /u", false, false },
+  { "> - [ ]a", true, false },
   { "1. a", true, false },
   { "> quoted", true, false },
 }

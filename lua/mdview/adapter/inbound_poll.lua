@@ -595,6 +595,7 @@ end
 -- including "[", the state (" ", "x" or "X"), and everything from "]" on. Nil for
 -- any other line. In front of the box: indent, any number of block quote ">",
 -- then a bullet (-, * or +) or a number of up to nine digits with "." or ")".
+-- After "]" comes a blank or the end of the line.
 -- Lines are accepted exactly as by `taskMarker` in
 -- native/server/internal/source/toggle.go (a Lua pattern has no alternation or
 -- group repetition, hence the steps). Blanks are spaces and tabs only, as in
@@ -618,7 +619,8 @@ local function split_task_line(s)
     box = after
   end
   local state, post = s:match("^([ xX])(%].*)$", box)
-  if not state then
+  -- as comrak: a blank or the end of the line follows, else it is a link or text
+  if not state or not (post == "]" or post:match("^%][ \t\v\f]")) then
     return nil
   end
   return s:sub(1, box - 1), state, post

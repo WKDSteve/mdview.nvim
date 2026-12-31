@@ -9,15 +9,19 @@ import (
 // taskMarker matches a GFM task-list item's checkbox marker at the start of a
 // line: optional indent, any number of block quote ">", a bullet (-, * or +) or
 // a number of up to nine digits with "." or ")", at least one blank, then "[ ]" /
-// "[x]" / "[X]". The three capture groups are (everything up to and including the
+// "[x]" / "[X]" and a blank or the end of the line (as comrak, else it is a link
+// or text). The three capture groups are (everything up to and including the
 // opening bracket), (the state char), (everything from the closing bracket on),
 // so flipping is a single-character rewrite that preserves indentation, markers
 // and the item text exactly. It is matched against a line without its trailing
 // "\r". Blanks are spaces and tabs only, as in CommonMark.
 //
 // Neovim accepts exactly the same lines (`split_task_line` in
-// lua/mdview/adapter/inbound_poll.lua); the two tests share one case list.
-var taskMarker = regexp.MustCompile(`^((?:[ \t]*>)*[ \t]*(?:[-*+]|[0-9]{1,9}[.)])[ \t]+\[)([ xX])(\].*)$`)
+// lua/mdview/adapter/inbound_poll.lua); each test holds a copy of one case list.
+var taskMarker = regexp.MustCompile(`^((?:[ \t]*>)*[ \t]*(?:[-*+]|[0-9]{1,9}[.)])[ \t]+\[)([ xX])(\](?:[ \t\v\f].*)?)$`)
+
+// utf8BOM is the byte order mark some editors put in front of a file.
+const utf8BOM = "\ufeff"
 
 // sameTaskLine reports whether two lines are the same line apart from the state
 // of their task marker. The browser's `expected` was rendered before an earlier
@@ -72,6 +76,13 @@ func ToggleCheckboxIf(path string, line int, checked bool, expected string) erro
 	}
 
 	text := strings.TrimSuffix(lines[line-1], "\r")
+	eol := lines[line-1][len(text):]
+	// Neovim reads a byte order mark away, so the relay has to look past it too.
+	mark := ""
+	if line == 1 && strings.HasPrefix(text, utf8BOM) {
+		mark, text = utf8BOM, text[len(utf8BOM):]
+		expected = strings.TrimPrefix(expected, utf8BOM)
+	}
 	if expected != "" && !sameTaskLine(text, strings.TrimSuffix(expected, "\r")) {
 		return ErrStale
 	}
@@ -89,7 +100,7 @@ func ToggleCheckboxIf(path string, line int, checked bool, expected string) erro
 	if m[2] == want {
 		return nil // already in the requested state; no write
 	}
-	lines[line-1] = m[1] + want + m[3] + strings.TrimPrefix(lines[line-1], text)
+	lines[line-1] = mark + m[1] + want + m[3] + eol
 
 	return writeThrough(target, []byte(strings.Join(lines, "\n")), content, perm)
 }
