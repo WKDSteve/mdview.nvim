@@ -845,7 +845,8 @@ seconds; after that the button only says it has expired.
 
 ## Task-list checkbox sync
 
-Ticking a GFM task-list checkbox (`- [ ]` / `- [x]`) in the preview writes the
+Ticking a GFM task-list checkbox (`- [ ]` / `- [x]`, also in a numbered list
+such as `1. [ ]` or `1) [ ]` and inside block quotes, `> - [ ]`) in the preview writes the
 change back to the source, so it persists instead of reverting on the next
 re-render. comrak already emits the checkbox with `data-sourcepos` on its list
 item, so the client knows the exact source line; on toggle it POSTs
@@ -859,7 +860,7 @@ who owns the document:
   clobber, so the toggle is queued and Neovim drains it (via the same inbound
   poller as click-to-navigate) and edits the buffer itself, then pushes.
 
-Only the one marker character changes — indentation, bullet style (`-`/`*`/`+`),
+Only the one marker character changes — indentation, quote and list markers,
 line ending and the item text are all preserved. A line that no longer holds a
 task marker (a re-render racing a rapid edit) is left untouched rather than
 corrupted.

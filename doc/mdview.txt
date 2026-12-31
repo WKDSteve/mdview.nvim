@@ -313,11 +313,12 @@ scroll_sync_mode / scroll_sync_top_offset ~
   (the same relative height as the cursor in the Neovim window).
 
 sync_checkboxes ~
-  When `true` (default), ticking a GFM task-list checkbox (`- [ ]` / `- [x]`)
+  When `true` (default), ticking a GFM task-list checkbox (`- [ ]` / `- [x]`,
+  also `1. [ ]`, `1) [ ]` and `> - [ ]`)
   in the preview writes the change back to the source: |:MDView-standalone|
   rewrites the file in the relay, |:MDView-start| edits the buffer (polled via
   the browser->Neovim bridge, since Neovim has no WebSocket client). Only the
-  one marker character changes — indentation, bullet style and text are
+  one marker character changes — indentation, markers and text are
   preserved. Set `false` to render checkboxes read-only (in start mode the
   poll keeps running while another feature needs it, such as
   `experimental.click_navigate`).

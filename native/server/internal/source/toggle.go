@@ -7,13 +7,17 @@ import (
 )
 
 // taskMarker matches a GFM task-list item's checkbox marker at the start of a
-// line: optional indent, a bullet (-, * or +), a space, then "[ ]" / "[x]" /
-// "[X]". The three capture groups are (everything up to and including the
+// line: optional indent, any number of block quote ">", a bullet (-, * or +) or
+// a number of up to nine digits with "." or ")", at least one blank, then "[ ]" /
+// "[x]" / "[X]". The three capture groups are (everything up to and including the
 // opening bracket), (the state char), (everything from the closing bracket on),
-// so flipping is a single-character rewrite that preserves indentation, bullet
-// style and the item text exactly. It is matched against a line without its
-// trailing "\r".
-var taskMarker = regexp.MustCompile(`^(\s*[-*+] \[)([ xX])(\].*)$`)
+// so flipping is a single-character rewrite that preserves indentation, markers
+// and the item text exactly. It is matched against a line without its trailing
+// "\r". Blanks are spaces and tabs only, as in CommonMark.
+//
+// Neovim accepts exactly the same lines (`split_task_line` in
+// lua/mdview/adapter/inbound_poll.lua); the two tests share one case list.
+var taskMarker = regexp.MustCompile(`^((?:[ \t]*>)*[ \t]*(?:[-*+]|[0-9]{1,9}[.)])[ \t]+\[)([ xX])(\].*)$`)
 
 // sameTaskLine reports whether two lines are the same line apart from the state
 // of their task marker. The browser's `expected` was rendered before an earlier

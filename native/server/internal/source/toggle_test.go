@@ -137,3 +137,82 @@ func TestToggleCheckboxIf_DifferentTextIsStillStale(t *testing.T) {
 		t.Fatalf("got %v, want ErrStale", err)
 	}
 }
+
+// The same cases as CASES in TESTS/nvim/toggle_spec.lua: the relay and Neovim
+// must accept the same lines. want "" = refused.
+var markerCases = []struct {
+	line    string
+	checked bool
+	want    string
+}{
+	{"1. [ ] a", true, "1. [x] a"},
+	{"1) [ ] a", true, "1) [x] a"},
+	{"007. [x] a", false, "007. [ ] a"},
+	{"123456789. [ ] a", true, "123456789. [x] a"},
+	{"> - [ ] a", true, "> - [x] a"},
+	{">- [ ] a", true, ">- [x] a"},
+	{"> > 1) [x] a", false, "> > 1) [ ] a"},
+	{"  >\t> * [X] a", false, "  >\t> * [ ] a"},
+	{"\t+ [ ] a", true, "\t+ [x] a"},
+	{"-\t[ ] a", true, "-\t[x] a"},
+	{"1.  [ ] a", true, "1.  [x] a"},
+	{"- [ ]", true, "- [x]"},
+	{"1. [ ] Äpfel – [ ] Größe", true, "1. [x] Äpfel – [ ] Größe"},
+	{"> - [ ] a\r", true, "> - [x] a\r"},
+	{"1. [x] a\r", false, "1. [ ] a\r"},
+	{"1234567890. [ ] a", true, ""},
+	{"1.[ ] a", true, ""},
+	{"-[ ] a", true, ""},
+	{"1 [ ] a", true, ""},
+	{"a. [ ] a", true, ""},
+	{"[ ] a", true, ""},
+	{"> [ ] a", true, ""},
+	{"- a [ ] b", true, ""},
+	{"1. a [ ] b", true, ""},
+	{"- [] a", true, ""},
+	{"- [y] a", true, ""},
+	{"- [  ] a", true, ""},
+	{"- 1. [ ] a", true, ""},
+	{"- - [ ] a", true, ""},
+	{"- > [ ] a", true, ""},
+	{"\f- [ ] a", true, ""},
+	{"-\v[ ] a", true, ""},
+	{"\u00a0- [ ] a", true, ""},
+	{"1. a", true, ""},
+	{"> quoted", true, ""},
+}
+
+func TestToggleCheckbox_AcceptedLines(t *testing.T) {
+	for _, c := range markerCases {
+		want := c.want
+		if want == "" {
+			want = c.line
+		}
+		path := writeTemp(t, c.line+"\n")
+		if err := ToggleCheckbox(path, 1, c.checked); err != nil {
+			t.Fatal(err)
+		}
+		if got := read(t, path); got != want+"\n" {
+			t.Errorf("%q: got %q, want %q", c.line, got, want+"\n")
+		}
+	}
+}
+
+func TestToggleCheckboxIf_RenderedLineOfOrderedAndQuotedItems(t *testing.T) {
+	// Tick and an immediate untick, both against the rendered text.
+	for _, line := range []string{"1. [ ] a", "> - [ ] a"} {
+		path := writeTemp(t, line+"\n")
+		if err := ToggleCheckboxIf(path, 1, true, line); err != nil {
+			t.Fatal(err)
+		}
+		if read(t, path) == line+"\n" {
+			t.Errorf("%q was not ticked", line)
+		}
+		if err := ToggleCheckboxIf(path, 1, false, line); err != nil {
+			t.Fatalf("%q: the untick must not be stale: %v", line, err)
+		}
+		if got := read(t, path); got != line+"\n" {
+			t.Errorf("got %q, want %q", got, line+"\n")
+		}
+	}
+}

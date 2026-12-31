@@ -591,13 +591,46 @@ end
 
 -- ---- task-list checkbox toggle (browser -> nvim buffer) --------------------
 
+-- Split a task-list line around the state of its checkbox: everything up to and
+-- including "[", the state (" ", "x" or "X"), and everything from "]" on. Nil for
+-- any other line. In front of the box: indent, any number of block quote ">",
+-- then a bullet (-, * or +) or a number of up to nine digits with "." or ")".
+-- Lines are accepted exactly as by `taskMarker` in
+-- native/server/internal/source/toggle.go (a Lua pattern has no alternation or
+-- group repetition, hence the steps). Blanks are spaces and tabs only, as in
+-- CommonMark; "%s" would take more than the relay does.
+---@internal
+---@param s string
+---@return string|nil pre
+---@return string|nil state
+---@return string|nil post
+local function split_task_line(s)
+  local pos = s:match("^[ \t]*()")
+  while s:sub(pos, pos) == ">" do
+    pos = s:match("^>[ \t]*()", pos)
+  end
+  local box = s:match("^[-*+][ \t]+%[()", pos)
+  if not box then
+    local digits, after = s:match("^(%d+)[.)][ \t]+%[()", pos)
+    if not digits or #digits > 9 then
+      return nil
+    end
+    box = after
+  end
+  local state, post = s:match("^([ xX])(%].*)$", box)
+  if not state then
+    return nil
+  end
+  return s:sub(1, box - 1), state, post
+end
+
 -- The line with its task marker state neutralised ("[ ]", "[x]", "[X]" alike):
 -- a double click sends tick and untick against the same rendered text.
 ---@internal
 ---@param s string
 ---@return string
 local function neutral_marker(s)
-  local pre, post = s:match("^(%s*[-*+] %[)[ xX](%].*)$")
+  local pre, _, post = split_task_line(s)
   if pre then
     return pre .. " " .. post
   end
@@ -654,17 +687,18 @@ local function handle_toggle(key, line, checked, doc, expected)
       else
         -- Under a display language the browser rendered a translated text, so
         -- only the part a translation leaves alone can be compared: the indent
-        -- and the bullet in front of the marker. (So equal neighbours cannot be
-        -- told apart, and a transform that rewrites the bullet or the indent
-        -- makes the tick be refused: the text it shows is not the buffer's.)
-        local want_pre = want_line:match("^(%s*[-*+] %[)[ xX]%]")
-        if want_pre and want_pre ~= cur:match("^(%s*[-*+] %[)") then
+        -- and the quote and list markers in front of the box. (So equal
+        -- neighbours cannot be told apart, and a transform that rewrites those
+        -- markers or the indent makes the tick be refused: the text it shows is
+        -- not the buffer's.)
+        local want_pre = split_task_line(want_line)
+        if want_pre and want_pre ~= split_task_line(cur) then
           refuse(key, buf, what, "the lines changed in the buffer")
           return
         end
       end
     end
-    local pre, state, post = cur:match("^(%s*[-*+] %[)([ xX])(%].*)$")
+    local pre, state, post = split_task_line(cur)
     if not pre then
       -- not a checkbox line; don't corrupt it
       refuse(key, buf, what, "that line is no longer a checkbox")

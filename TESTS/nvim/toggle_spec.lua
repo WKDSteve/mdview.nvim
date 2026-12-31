@@ -87,3 +87,97 @@ describe("inbound_poll._handle_toggle", function()
     assert.are.equal("- [x] alpha", line(3))
   end)
 end)
+
+-- The same cases as `markerCases` in native/server/internal/source/toggle_test.go:
+-- the relay and Neovim must accept the same lines. { line, checked, result },
+-- result false = refused.
+local CASES = {
+  { "1. [ ] a", true, "1. [x] a" },
+  { "1) [ ] a", true, "1) [x] a" },
+  { "007. [x] a", false, "007. [ ] a" },
+  { "123456789. [ ] a", true, "123456789. [x] a" },
+  { "> - [ ] a", true, "> - [x] a" },
+  { ">- [ ] a", true, ">- [x] a" },
+  { "> > 1) [x] a", false, "> > 1) [ ] a" },
+  { "  >\t> * [X] a", false, "  >\t> * [ ] a" },
+  { "\t+ [ ] a", true, "\t+ [x] a" },
+  { "-\t[ ] a", true, "-\t[x] a" },
+  { "1.  [ ] a", true, "1.  [x] a" },
+  { "- [ ]", true, "- [x]" },
+  { "1. [ ] Äpfel – [ ] Größe", true, "1. [x] Äpfel – [ ] Größe" },
+  { "> - [ ] a\r", true, "> - [x] a\r" },
+  { "1. [x] a\r", false, "1. [ ] a\r" },
+  { "1234567890. [ ] a", true, false },
+  { "1.[ ] a", true, false },
+  { "-[ ] a", true, false },
+  { "1 [ ] a", true, false },
+  { "a. [ ] a", true, false },
+  { "[ ] a", true, false },
+  { "> [ ] a", true, false },
+  { "- a [ ] b", true, false },
+  { "1. a [ ] b", true, false },
+  { "- [] a", true, false },
+  { "- [y] a", true, false },
+  { "- [  ] a", true, false },
+  { "- 1. [ ] a", true, false },
+  { "- - [ ] a", true, false },
+  { "- > [ ] a", true, false },
+  { "\f- [ ] a", true, false },
+  { "-\v[ ] a", true, false },
+  { "\194\160- [ ] a", true, false },
+  { "1. a", true, false },
+  { "> quoted", true, false },
+}
+
+describe("inbound_poll._handle_toggle, parity with the relay", function()
+  local display = require("mdview.core.display")
+  local active_orig = display.active
+
+  before_each(function()
+    live._last_doc[KEY] = KEY
+    ws.send_content = function() end
+    ws.send_doc = function() end
+    ws.send_control = function() end
+  end)
+
+  after_each(function()
+    live._last_doc[KEY] = nil
+    display.active = active_orig
+    ws.send_content, ws.send_doc, ws.send_control = ws_orig.content, ws_orig.doc, ws_orig.control
+  end)
+
+  local function set(text)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { text })
+  end
+
+  for _, case in ipairs(CASES) do
+    local text, checked, result = case[1], case[2], case[3]
+    it((result and "toggles " or "refuses ") .. vim.inspect(text), function()
+      set(text)
+      inbound._handle_toggle(KEY, 1, checked)
+      assert.are.equal(result or text, line(1))
+    end)
+  end
+
+  -- what the browser sends along: the line as rendered, without its "\\r"
+  it("accepts the rendered line for a tick and an immediate untick", function()
+    for _, text in ipairs({ "1. [ ] a", "> - [ ] a" }) do
+      set(text)
+      inbound._handle_toggle(KEY, 1, true, KEY, text)
+      assert.are_not.equal(text, line(1))
+      inbound._handle_toggle(KEY, 1, false, KEY, text)
+      assert.are.equal(text, line(1))
+    end
+  end)
+
+  it("under a display language compares the markers in front of the box", function()
+    display.active = function()
+      return true
+    end
+    set("> 2. [ ] zweite")
+    inbound._handle_toggle(KEY, 1, true, KEY, "> 1. [ ] first")
+    assert.are.equal("> 2. [ ] zweite", line(1))
+    inbound._handle_toggle(KEY, 1, true, KEY, "> 2. [ ] second")
+    assert.are.equal("> 2. [x] zweite", line(1))
+  end)
+end)
