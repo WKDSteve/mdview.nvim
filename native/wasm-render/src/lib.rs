@@ -563,6 +563,20 @@ mod tests {
         assert!(!html.contains("<br"), "{html}");
     }
 
+    // The client finds the source line of a ticked box on the closest element with a
+    // position (taskToggle.ts). TESTS/client/taskToggle.dom.test.ts holds this HTML.
+    #[test]
+    fn a_task_box_in_an_ordered_list_or_quote_sits_in_an_item_of_its_line() {
+        let html = render_markdown("1. [ ] one\n2) [x] two\n\n> - [ ] quoted\n", false);
+        for item in [
+            r#"<li data-sourcepos="1:1-1:10"><input type="checkbox" disabled=""> one</li>"#,
+            r#"<li data-sourcepos="2:1-3:0"><input type="checkbox" checked="" disabled=""> two</li>"#,
+            r#"<li data-sourcepos="4:3-4:14"><input type="checkbox" disabled=""> quoted</li>"#,
+        ] {
+            assert!(html.contains(item), "missing {item} in {html}");
+        }
+    }
+
     #[test]
     fn renders_headings_and_paragraphs() {
         let html = render_markdown("# Title\n\nHello world.", false);

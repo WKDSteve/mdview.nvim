@@ -7,7 +7,11 @@
 // reverted rather than sent.
 
 import { describe, it, expect, vi } from 'vitest';
-import { sourceLineOf, enableTaskCheckboxes, installTaskToggle } from '../../src/client/render/taskToggle';
+import {
+  sourceLineOf,
+  enableTaskCheckboxes,
+  installTaskToggle,
+} from '../../src/client/render/taskToggle';
 
 // The exact shape comrak emits for "- [ ] alpha" / "- [x] beta", with
 // data-sourcepos on the <li>.
@@ -16,6 +20,21 @@ const TASK_HTML = `
     <li data-sourcepos="3:1-3:11"><input type="checkbox" disabled> alpha</li>
     <li data-sourcepos="4:1-4:10"><input type="checkbox" checked disabled> beta</li>
   </ul>`;
+
+// What the renderer emits for "1. [ ] one\n2) [x] two\n\n> - [ ] quoted\n" (asserted in
+// native/wasm-render/src/lib.rs): ordered lists and a list inside a quote.
+const ORDERED_AND_QUOTED_HTML = `
+<ol data-sourcepos="1:1-1:10">
+<li data-sourcepos="1:1-1:10"><input type="checkbox" disabled=""> one</li>
+</ol>
+<ol data-sourcepos="2:1-3:0" start="2">
+<li data-sourcepos="2:1-3:0"><input type="checkbox" checked="" disabled=""> two</li>
+</ol>
+<blockquote data-sourcepos="4:1-4:14">
+<ul data-sourcepos="4:3-4:14">
+<li data-sourcepos="4:3-4:14"><input type="checkbox" disabled=""> quoted</li>
+</ul>
+</blockquote>`;
 
 function setup(html: string) {
   const root = document.createElement('div');
@@ -46,7 +65,7 @@ describe('enableTaskCheckboxes', () => {
     enableTaskCheckboxes(root);
     const boxes = root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
     expect(boxes.length).toBe(2);
-    boxes.forEach((b) => {
+    boxes.forEach(b => {
       expect(b.disabled).toBe(false);
       expect(b.dataset.mdviewToggle).toBe('1');
     });
@@ -150,5 +169,23 @@ describe('installTaskToggle, a refused toggle', () => {
     root.innerHTML = '';
     await flush();
     expect(box.checked).toBe(true);
+  });
+});
+
+describe('task boxes in ordered lists and quotes', () => {
+  it('sends the line of each box', () => {
+    const root = setup(ORDERED_AND_QUOTED_HTML);
+    enableTaskCheckboxes(root);
+    const send = vi.fn();
+    installTaskToggle(root, send);
+
+    for (const box of root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))
+      box.click();
+
+    expect(send.mock.calls).toEqual([
+      [1, true],
+      [2, false],
+      [4, true],
+    ]);
   });
 });
