@@ -265,7 +265,7 @@ ft_pattern ~
   extensions: `*.markdown`, not `.markdown`.
 
 live_push_throttle_ms ~
-  Minimum time between full-buffer pushes on TextChanged/TextChangedI; edits
+  Minimum time between full pushes of one buffer on TextChanged/TextChangedI; edits
   inside the window end in one trailing push. The push on |:write| is never
   throttled.
 
@@ -1227,6 +1227,7 @@ breadcrumbs) share one autocmd, `bindings/autocmds/enter_hub.lua`.
   CursorMoved, CursorMovedI,       Record session breadcrumbs (gated behind
   BufEnter                         `breadcrumbs`).
   BufEnter                        Apply `browser.behavior` on a buffer switch.
+  BufDelete, BufWipeout           Drop the waiting preview push of a deleted buffer.
   BufFilePost                     Announce a renamed document to the preview.
   ModeChanged, CursorMoved        Mirror the visual selection (gated behind
                                    `browser.selection_sync`).

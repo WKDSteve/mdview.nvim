@@ -49,9 +49,10 @@ push rather than one per keystroke.
 Important, and easy to get wrong: unlike the scroll-sync throttle, which simply
 drops a ping, **nothing may be discarded** here — a swallowed push leaves a
 preview permanently out of step with the buffer. So a push inside the throttle
-window is *deferred*, not dropped.
+window is *deferred*, not dropped. Every buffer has a throttle of its own: an edit
+in a second buffer inside the window must not replace the waiting push of the first.
 
-- **Module:** `lua/mdview/bindings/autocmds/live_push.lua` (`pending_timer`, `cancel_pending`)
+- **Module:** `lua/mdview/bindings/autocmds/live_push.lua` (`push_throttles`, `cancel_pending`)
 - **Config:** `live_push_throttle_ms`; `BufWritePost` is never throttled.
 
 ## Ordered lanes per room

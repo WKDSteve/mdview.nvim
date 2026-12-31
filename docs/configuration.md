@@ -30,7 +30,7 @@ Partial nested overrides merge recursively — `{ browser = { browser = "firefox
 | `install.repo` / `install.version` | `"WKDSteve/mdview.nvim"` / the plugin's pinned release | Where the relay binary and client bundle are downloaded from. |
 | `browser.open_url` | `nil` | A fixed URL to open instead of the computed one with key and token. |
 | `browser.browser_args` | `nil` | Extra command line arguments for the browser (isolated mode only). |
-| `live_push_throttle_ms` | `150` | Minimum time between full-buffer pushes on `TextChanged`/`TextChangedI` (each sends the whole buffer to the relay). A push inside the window is deferred to a single trailing push rather than dropped, so the latest content is never lost, just delayed by at most this long. `BufWritePost`'s save-triggered full push is never throttled. |
+| `live_push_throttle_ms` | `150` | Minimum time between full pushes of one buffer on `TextChanged`/`TextChangedI` (each sends the whole buffer to the relay). A push inside the window is deferred to a single trailing push rather than dropped, so the latest content is never lost, just delayed by at most this long. `BufWritePost`'s save-triggered full push is never throttled. |
 | `scroll_sync` | `true` | Sync the nvim cursor position to the browser scroll position (line-accurate via comrak sourcepos). |
 | `scroll_sync_mode` | `"top"` | Where the cursor line lands in the browser viewport: `"top"` (near the top; `scroll_sync_top_offset` = fraction down, `0` = glued to top) or `"cursor"` (mirror — same relative height as the cursor in the nvim window). |
 | `open_preview_tab` | `false` | Render into a read-only Neovim tab (Treesitter-highlighted) instead of the browser. |

@@ -90,8 +90,8 @@ follows: what Neovim itself shows for the buffer is unchanged.
 `TextChanged`/`TextChangedI` push the full buffer to the relay so the preview
 follows every edit, not just saves; `BufWritePost` does the same on save.
 Edits are throttled — a push inside `live_push_throttle_ms` is deferred to a
-single trailing push rather than dropped or sent per keystroke — but the
-save-triggered push is never throttled, so `:w` always reaches the browser
+single trailing push rather than dropped or sent per keystroke, for each buffer
+on its own — but the save-triggered push is never throttled, so `:w` always reaches the browser
 immediately.
 
 - **Module:** `lua/mdview/bindings/autocmds/live_push.lua`

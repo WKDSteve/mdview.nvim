@@ -1,7 +1,8 @@
 ---@module 'tests.nvim.live_push_throttle_spec'
 -- TextChanged pushes go through lib.nvim.patterns.throttle: the first one runs
--- at once, a burst collapses into ONE trailing push with the latest buffer,
--- and teardown drops a pending trailing push.
+-- at once, a burst in one buffer collapses into ONE trailing push of that buffer
+-- (an edit in another buffer does not replace it), and teardown or the end of the
+-- buffer drops a pending trailing push.
 
 ---@diagnostic disable: undefined-global
 
@@ -60,21 +61,66 @@ describe("live_push TextChanged throttle", function()
   end)
 
   it("pushes the first change at once and collapses a burst into one trailing push", function()
-    local a, b = md_buffer("throttle_a.md"), md_buffer("throttle_b.md")
-    pushed = {} -- creating the buffers may push through other autocmds
+    local a = md_buffer("throttle_a.md")
+    pushed = {} -- creating the buffer may push through other autocmds
     text_changed(a)
     assert.are.same({ a }, pushed)
     text_changed(a)
-    text_changed(b)
+    text_changed(a)
     assert.are.same({ a }, pushed, "inside the window nothing more runs yet")
     vim.wait(1000, function()
       return #pushed >= 2
     end, 5)
-    assert.are.same({ a, b }, pushed, "one trailing push carries the latest buffer")
+    assert.are.same({ a, a }, pushed, "one trailing push")
     vim.wait(150, function()
       return false
     end, 10)
     assert.are.equal(2, #pushed, "no further push without further edits")
+  end)
+
+  it("an edit in another buffer inside the window keeps the waiting push", function()
+    local a, b = md_buffer("throttle_e.md"), md_buffer("throttle_f.md")
+    pushed = {}
+    text_changed(a)
+    text_changed(a) -- the last edit of a, waits for the window to end
+    text_changed(b)
+    assert.are.same({ a, b }, pushed, "b has a window of its own")
+    text_changed(b)
+    vim.wait(1000, function()
+      return #pushed >= 4
+    end, 5)
+    assert.are.same({ a, b, a, b }, pushed, "the last edit of both buffers is pushed")
+  end)
+
+  it("a changed window does not lose what waits in another buffer", function()
+    local a, b = md_buffer("throttle_g.md"), md_buffer("throttle_h.md")
+    pushed = {}
+    text_changed(a)
+    text_changed(a)
+    defaults.live_push_throttle_ms = 5000
+    text_changed(b)
+    assert.are.same({ a, a, b }, pushed)
+  end)
+
+  it("drops the timer and the waiting push of a deleted buffer", function()
+    for _, cmd in ipairs({ "bdelete", "bwipeout" }) do
+      local a, b = md_buffer("throttle_i.md"), md_buffer("throttle_j.md")
+      vim.fn.bufload(a)
+      pushed = {}
+      text_changed(a)
+      text_changed(a)
+      text_changed(b)
+      text_changed(b)
+      vim.cmd(cmd .. "! " .. a)
+      vim.wait(200, function()
+        return false
+      end, 10)
+      assert.are.same({ a, b, b }, pushed, cmd .. ": only the buffer that is still there")
+      live._cancel_pending()
+      for _, buf in ipairs({ a, b }) do
+        pcall(vim.api.nvim_buf_delete, buf, { force = true })
+      end
+    end
   end)
 
   it("follows a changed live_push_throttle_ms without a re-attach", function()

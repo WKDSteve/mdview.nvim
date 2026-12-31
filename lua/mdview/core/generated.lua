@@ -229,10 +229,9 @@ end
 --- Push the view through a throttle of its own: at once, or as the one trailing
 --- push of the window (`live_push_throttle_ms`), like a text change of a file.
 ---
---- Its own, not live_push's: that one throttle keeps only the *latest* argument
---- for its trailing push, so a refresh of a view landing in the window of a
---- person typing in a file would replace the file's last edit, which then never
---- reaches the preview.
+--- Its own, not one of live_push's (one per file buffer): a throttle keeps only
+--- the *latest* call for its trailing push, and this one goes through `push_now`
+--- of the view and ends with it.
 ---@internal
 ---@param bufnr integer
 ---@return nil

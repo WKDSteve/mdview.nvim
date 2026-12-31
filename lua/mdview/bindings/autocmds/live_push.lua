@@ -116,11 +116,14 @@ end
 -- trigger a resync. So `lib.nvim.patterns.throttle` runs the first push at once
 -- and defers the rest of the window to a single trailing push with the latest
 -- buffer, guaranteeing the latest content is eventually sent no more than
--- `live_push_throttle_ms` after it was made. The throttle's window is fixed at
--- creation, so it is rebuilt when the configured value changes (the option used
--- to be read on every keystroke).
----@type Lib.Patterns.Throttle.Handle|nil
-local push_throttle = nil
+-- `live_push_throttle_ms` after it was made. One throttle per buffer: it keeps
+-- only the latest call, so with a shared one an edit in another buffer inside
+-- the window replaced the waiting push, and the tab of the first buffer never
+-- got its last edit. The throttle's window is fixed at creation, so all of them
+-- are rebuilt when the configured value changes (the option used to be read on
+-- every keystroke).
+---@type table<integer, Lib.Patterns.Throttle.Handle>
+local push_throttles = {}
 ---@type integer|nil
 local push_throttle_ms = nil
 
@@ -158,9 +161,10 @@ end
 ---@internal
 ---@return nil
 local function cancel_pending()
-  if push_throttle then
-    push_throttle.cancel()
+  for _, throttle in pairs(push_throttles) do
+    throttle.cancel()
   end
+  push_throttles = {}
 end
 M._cancel_pending = cancel_pending -- exposed for teardown (bindings/autocmds/init.lua) and tests
 
@@ -302,19 +306,31 @@ function M.attach(group)
     end)
   end
 
-  local function throttle_for_config()
+  ---@internal
+  ---@param bufnr integer
+  ---@return Lib.Patterns.Throttle.Handle
+  local function throttle_for(bufnr)
     local ms = defaults.live_push_throttle_ms or 150
-    if push_throttle == nil or ms ~= push_throttle_ms then
-      cancel_pending()
-      push_throttle = require("lib.nvim.patterns.throttle").new(push_now, ms)
+    if ms ~= push_throttle_ms then
+      -- What waits in the old window goes out now: the edit that finds the new
+      -- value may be one of another buffer.
+      local old = push_throttles
+      push_throttles = {}
       push_throttle_ms = ms
+      for _, throttle in pairs(old) do
+        throttle.flush()
+      end
     end
-    return push_throttle
+    local throttle = push_throttles[bufnr]
+    if not throttle then
+      throttle = require("lib.nvim.patterns.throttle").new(push_now, ms)
+      push_throttles[bufnr] = throttle
+    end
+    return throttle
   end
-  throttle_for_config()
 
   local function on_text_changed(args)
-    throttle_for_config().call(args.buf)
+    throttle_for(args.buf).call(args.buf)
   end
 
   local opts_a = {
@@ -325,6 +341,22 @@ function M.attach(group)
     opts_a.group = group
   end
   autocmd.create({ "TextChanged", "TextChangedI" }, on_text_changed, opts_a)
+
+  -- A buffer that is gone has nothing left to push: drop its throttle and the
+  -- timer in it. Not on BufUnload, which `:edit` fires as well: there the waiting
+  -- push still brings the reloaded text.
+  local function on_gone(args)
+    local throttle = push_throttles[args.buf]
+    if throttle then
+      push_throttles[args.buf] = nil
+      throttle.cancel()
+    end
+  end
+  local opts_gone = { desc = "[mdview] Drop the waiting preview push of a deleted buffer" }
+  if group then
+    opts_gone.group = group
+  end
+  autocmd.create({ "BufDelete", "BufWipeout" }, on_gone, opts_gone)
 
   local function on_write(args)
     -- The save after a write-back: the preview already shows this text, and a
