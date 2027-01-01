@@ -22,11 +22,34 @@ builds:
     ldflags:
       - -s -w
 
+  # The local app: the same program with the client bundle inside. Needs
+  # client.zip (`npm run build && npm run build:app -- --pack`) before.
+  - id: mdview
+    main: .
+    binary: mdview
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    env:
+      - CGO_ENABLED=0
+    tags:
+      - embedclient
+    ldflags:
+      - -s -w{{ if eq .Os "windows" }} -H=windowsgui{{ end }}
+
 archives:
   - id: mdview-server-archive
     ids: [mdview-server]
     formats: [binary]
     name_template: "mdview-server_{{ .Os }}_{{ .Arch }}"
+  - id: mdview-archive
+    ids: [mdview]
+    formats: [binary]
+    name_template: "mdview_{{ .Os }}_{{ .Arch }}"
 
 checksum:
   name_template: "checksums.txt"

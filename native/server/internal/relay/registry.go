@@ -75,6 +75,18 @@ func (r *Registry) DocDir(key string) (string, bool) {
 	return dir, ok
 }
 
+// Clear forgets what key's room shows (content, document, its folder, the
+// fence highlights): a tab that joins later is not seeded with it. The tabs in
+// the room stay in it.
+func (r *Registry) Clear(key string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.last, key)
+	delete(r.docs, key)
+	delete(r.docDirs, key)
+	delete(r.spans, key)
+}
+
 // Join adds c to the room for key, without seeding it. A transport that wants
 // the current state delivered uses JoinAndSeed instead: calling Join and then
 // LastPayload/LastSpans/LastSpotlight leaves a window in which a broadcast

@@ -11,6 +11,10 @@ right default — but sometimes you want a preview that *stays*.
 | `:MDView start` | ✗ | ✓ | ✓ |
 | `:MDView standalone` | ✓ | ✗ (file on disk) | ✗ |
 
+Without Neovim at all, mdview can also be a small app: a start page, several
+files and folders, every control in the browser. See
+[The local app](#the-local-app--mdview-without-neovim).
+
 The rule of thumb: **`start` while you're editing the document, `standalone`
 when you just want it rendered and kept open.**
 
@@ -112,6 +116,56 @@ mdview-server --watch README.md --web-root <client-bundle-dir>
 
 ---
 
+## The local app — mdview without Neovim
+
+```sh
+mdview                      # the start page
+mdview README.md notes/     # files and folders, as many as you like
+```
+
+One program, nothing else to install. It opens your browser with the
+[controls around the document](FEATURES/PREVIEW.md#all-controls-in-the-browser):
+open files in the bar, folders in the side bar, outline, options, `Ctrl+K`. The
+start page lists what you opened last. What needs Neovim (cursor, selection,
+spotlights, translation, ...) is not shown.
+
+- **Files** are read as saved and followed live. Ticking a box, filling in a
+  field and, with *Edit* switched on, a changed block are written to the file at once.
+- **It reads and writes only what you opened**: a file, or a folder with what is
+  in it. Opening a file does not open its folder, so links to other documents and
+  pictures next to it work after *Open the folder of this document*. A link that
+  leads out of an opened folder is refused, symbolic links included. Hidden
+  folders and `node_modules` are not listed.
+- **Kinds**: `.md`, `.markdown`, `.mdx`, `.txt`. A file cannot be dropped onto the
+  page: a browser does not say where it lies.
+- **Settings and recent files** are in `mdview/app.json` in your config folder
+  (`~/.config`, `%AppData%`, `~/Library/Application Support`), not in `setup()`.
+  `--config-dir` names another folder.
+- **A second start** opens a new tab in the running app. Ten minutes after the
+  last tab was closed (`--idle-timeout <seconds>`) it ends; *Stop mdview* in the
+  Session panel ends it at once.
+
+### Get it
+
+Each release after v0.4.21 has it as `mdview_<system>_<architecture>` (with
+`.exe` on Windows); `checksums.txt` has its checksum. Or build it:
+`npm run build && npm run build:app` writes `native/server/mdview[.exe]`.
+
+### In the start menu (Windows, Linux)
+
+```sh
+mdview --install       # one entry; on Linux also under "Open with" for Markdown
+mdview --uninstall     # takes it away, your settings stay
+```
+
+Put the program where it should stay first: the entry points at it. Nothing
+starts with the system.
+
+The relay of the plugin can do the same, with the client bundle next to it:
+`mdview-server --app --web-root <client-bundle-dir>`.
+
+---
+
 ## Serverless: `:MDView preview-tab`
 
 Worth naming here since it answers a related question — a preview with **no
@@ -133,7 +187,8 @@ in the loop, or on a machine with no GUI.
 Editing the document right now? Plain `:MDView start`. Want the rendered
 document kept open regardless of what happens to your editor — a reference doc
 that follows the file? `:MDView standalone`, from inside Neovim or via
-`scripts/mdview-bg.*` from a shell. No browser available at all? `:MDView
+`scripts/mdview-bg.*` from a shell. Reading and editing Markdown without Neovim?
+`mdview`, the local app. No browser available at all? `:MDView
 preview-tab`.
 
 See also: [commands.md](commands.md) for the full command reference,

@@ -49,10 +49,26 @@ const maxFileBytes = 32 << 20
 // the path is briefly absent. Treating that as fatal would kill a standalone
 // preview on the user's very first save.
 func Watch(b Broadcaster, key, path string, interval time.Duration, stop <-chan struct{}) {
+	WatchIf(b, key, path, interval, stop, nil)
+}
+
+// WatchIf is Watch with a question before every read: a path that may answers
+// an error for is not read (the folder was closed, or a link now leads
+// somewhere else). A nil may never refuses.
+func WatchIf(b Broadcaster, key, path string, interval time.Duration, stop <-chan struct{}, may func(path string) error) {
 	if interval <= 0 {
 		interval = DefaultInterval
 	}
-	w := &watcher{b: b, key: key, path: path, read: readCapped, interval: interval, now: time.Now}
+	read := readCapped
+	if may != nil {
+		read = func(path string) ([]byte, error) {
+			if err := may(path); err != nil {
+				return nil, err
+			}
+			return readCapped(path)
+		}
+	}
+	w := &watcher{b: b, key: key, path: path, read: read, interval: interval, now: time.Now}
 	w.poll()
 
 	ticker := time.NewTicker(interval)
@@ -144,6 +160,9 @@ func (w *watcher) poll() {
 	w.last, w.hasLast = content, true
 	w.b.Broadcast(w.key, content)
 }
+
+// Read is the content of path as Watch reads it.
+func Read(path string) ([]byte, error) { return readCapped(path) }
 
 // readCapped reads path, refusing anything past maxFileBytes rather than
 // loading an arbitrarily large file into memory.

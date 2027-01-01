@@ -3,6 +3,9 @@ native/wasm-render/target/
 native/wasm-render/pkg/
 src/client/wasm-render/
 native/server/mdview-server
+native/server/mdview
+native/server/mdview.exe
+native/server/client.zip
 native/server/mdview-server.exe
 native/server/mdview-server.new*
 native/server/mdview-server.old*

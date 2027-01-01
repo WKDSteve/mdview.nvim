@@ -88,20 +88,29 @@ export function createOptions(send: Send): OptionsWindow {
     }
     shown = key;
     rows = [];
-    const buttons = [...GROUPS, { id: LOCKED, label: 'Only in the config' }].map(entry => {
-      const node = button({
-        text: entry.label,
-        class: 'mdf-group',
-        onClick: () => {
-          group = entry.id;
-          input.value = '';
-          draw();
-          pane.scrollTop = 0;
-        },
+    // The local app has fewer groups, and no config.
+    const used = (id: string): boolean =>
+      settings.items.length === 0 ||
+      (id === LOCKED
+        ? settings.locked.length > 0
+        : id === group || settings.items.some(item => item.group === id));
+    const all = [...GROUPS, { id: LOCKED, label: 'Only in the config' }];
+    const buttons = all
+      .filter(entry => used(entry.id))
+      .map(entry => {
+        const node = button({
+          text: entry.label,
+          class: 'mdf-group',
+          onClick: () => {
+            group = entry.id;
+            input.value = '';
+            draw();
+            pane.scrollTop = 0;
+          },
+        });
+        if (!query && entry.id === group) node.setAttribute('aria-current', 'true');
+        return node;
       });
-      if (!query && entry.id === group) node.setAttribute('aria-current', 'true');
-      return node;
-    });
     const at = Array.from(groups.children).indexOf(document.activeElement as Element);
     groups.replaceChildren(...buttons);
     if (at >= 0) buttons[at]?.focus({ preventScroll: true });

@@ -47,7 +47,7 @@ export function neovimCommands(settings: Settings, send: Send): Command[] {
       { label: action.label, command: action.command, run: () => send(runHref(action.id)) },
       ...action.args.map(arg => ({
         label: `${action.label}: ${valueText(action.id, arg)}`,
-        command: `${action.command} ${arg}`,
+        command: action.command && `${action.command} ${arg}`,
         run: () => send(runHref(action.id, arg)),
       })),
     ]),

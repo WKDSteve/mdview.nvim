@@ -20,6 +20,7 @@ import {
   type FilePlaces,
   type OpenFiles,
 } from './filePicker';
+import { parseApp, parseBrowse, type AppState, type Browse } from './appState';
 import { parseSettings, type Settings } from './settings';
 import { toastKind, type ToastKind } from './toast';
 
@@ -79,6 +80,10 @@ export interface ControlMessage {
   controls?: boolean;
   /** What the page may switch in Neovim (render/settings). */
   settings?: Settings;
+  /** The local app: start page, open folders, recent files (render/appState). */
+  app?: AppState;
+  /** The local app: one folder in its dialog. */
+  browse?: Browse;
 }
 
 export const MAX_NOTICE_LENGTH = 200;
@@ -174,5 +179,9 @@ export function parseControl(json: string): ControlMessage | null {
   if (typeof raw.controls === 'boolean') msg.controls = raw.controls;
   const settings = parseSettings(raw.settings);
   if (settings !== undefined) msg.settings = settings;
+  const app = parseApp(raw.app);
+  if (app !== undefined) msg.app = app;
+  const browse = parseBrowse(raw.browse);
+  if (browse !== undefined) msg.browse = browse;
   return msg;
 }

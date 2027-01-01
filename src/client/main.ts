@@ -80,10 +80,11 @@ import {
   dispatchOverlayControl,
   parseKeycast,
 } from './render/overlays';
-import { currentDocument, installHistory, onDocChange } from './render/history';
+import { currentDocument, forgetDocument, installHistory, onDocChange } from './render/history';
 import { readEditState, writeEditState } from './render/editState';
 import { createRenderGate } from './render/renderGate';
 import { createScrollFollower, parseCursorFields } from './render/scrollFollow';
+import { copiedPath, helloHref, newTabQuery, splitPath, type AppState } from './render/appState';
 import { parseControl, type ControlMessage } from './render/controlMessage';
 import { setHref } from './render/settings';
 import { WRITE_BACK_MESSAGES, postJson, writeBackUrl } from './render/writeBack';
@@ -100,6 +101,7 @@ import {
 } from './render/tabBar';
 import { noteInDialog, showFiles, updateOpenFiles, updatePlaces } from './render/filePicker';
 import { highlight, parseHighlighter } from './highlight';
+import type { AppView } from './app';
 import type { Frame } from './frame';
 import init, { render_markdown, private_line_ranges } from './wasm-render/mdview_wasm_render.js';
 
@@ -178,6 +180,14 @@ function applyScrollPing(container: HTMLElement, message: string): void {
 async function boot() {
   const params = new URLSearchParams(window.location.search);
   applyLiveParams(params);
+  // The local app (?app=1, the relay's --app mode): the relay answers in the
+  // place of Neovim, and the controls around the document are always there.
+  const isApp = params.get('app') === '1';
+  if (isApp) {
+    params.set('nav', '1');
+    params.set('controls', '1');
+    document.body.classList.add('mdview-app');
+  }
 
   // Theme is purely cosmetic — load it fire-and-forget so a slow/failing
   // stylesheet fetch can never block the WASM init or the WebSocket
@@ -333,6 +343,10 @@ async function boot() {
   // by Back/Forward). Neovim resolves relative paths against the source doc and
   // opens absolute paths directly.
   const navigateTo = (target: string, intent: LinkIntent = 'same'): void => {
+    if (isApp && intent === 'new') {
+      window.open(newTabQuery(params, target), '_blank', 'noopener');
+      return;
+    }
     const extra = intent === 'new' ? '&intent=new' : '';
     try {
       void fetch(`/nav?token=${encodeURIComponent(token)}&key=${encodeURIComponent(key)}${extra}`, {
@@ -524,7 +538,20 @@ async function boot() {
   installHistory({ navigateTo: (abs: string) => navigateTo(abs) });
   installBarSwitch(href => navigateTo(href));
   // Right-click on a buffer of a bar or a file of the dialog (render/barMenu).
-  installBarMenu({ send: href => navigateTo(href) });
+  installBarMenu({
+    send: href => {
+      const copied = appState && copiedPath(href, appState);
+      if (copied === null) navigateTo(href);
+      else {
+        navigator.clipboard.writeText(copied).then(
+          () => showToast(`Copied: ${copied}`, document, 'ok'),
+          () => showToast('The browser did not allow copying'),
+        );
+      }
+    },
+    // A change is in the file at once: nothing to save.
+    without: isApp ? ['Save', 'Rename file…', 'Close saved'] : undefined,
+  });
 
   // Click-to-reveal for private blocks (```private renders to [data-private],
   // blurred by default). Clicking one reveals/re-hides it; :MDViewReveal toggles
@@ -544,7 +571,7 @@ async function boot() {
       notify: (message, ok) => showToast(message, document, ok ? 'ok' : 'error'),
       // "Open in a new Neovim buffer / tab" goes through /nav (render/newBuffer.ts).
       newBuffer:
-        params.get('nav') === '1'
+        params.get('nav') === '1' && !isApp
           ? (lines, where) => navigateTo(newBufferHref(lines, currentDocument(), where))
           : undefined,
     });
@@ -557,7 +584,18 @@ async function boot() {
   let frame: Frame | null = null;
   let frameLoading = false;
   const forFrame: Pick<ControlMessage, 'groups' | 'buffers'> = {};
-  const controlsButton = container ? installControlsButton(() => askControls(true)) : null;
+  // The local app: what it last said, and its start page and dialog.
+  let appState: AppState | null = null;
+  const appView: Promise<AppView> | null =
+    isApp && container
+      ? import('./app').then(({ createApp }) => createApp(container, href => navigateTo(href)))
+      : null;
+  const withApp = (use: (view: AppView) => void): void => {
+    appView?.then(use).catch(err => clientLog(`app failed: ${String(err)}`));
+  };
+  const atStart = (): boolean => appState?.start === true;
+  const controlsButton =
+    container && !isApp ? installControlsButton(() => askControls(true)) : null;
   const showControls = (on: boolean): void => {
     controlsOn = on;
     controlsButton?.setHidden(on);
@@ -572,12 +610,14 @@ async function boot() {
             container,
             send: href => navigateTo(href),
             text: currentText,
-            document: () => shownPath(currentDocument(), key),
-            hide: () => askControls(false),
+            document: () => (isApp ? (currentDocument() ?? '') : shownPath(currentDocument(), key)),
+            hide: isApp ? undefined : () => askControls(false),
+            app: isApp ? { choose: what => withApp(view => view.choose(what)) } : undefined,
           });
           if (forFrame.groups !== undefined) frame.groups(forFrame.groups);
           if (forFrame.buffers !== undefined) frame.buffers(forFrame.buffers);
           if (controlsOn) frame.show();
+          if (appState) frame.app(appState);
         })
         .catch(err => {
           clientLog(`controls failed: ${String(err)}`);
@@ -683,6 +723,11 @@ async function boot() {
   // else (built via DOM APIs, not innerHTML — see render/plainText.ts).
   const renderNow = (text: string): void => {
     if (!container) return;
+    if (atStart()) {
+      // Shown when the start page goes.
+      lastText = text;
+      return;
+    }
     const docPath = shownPath(currentDocument(), key);
     const docIsMarkdown = isMarkdownPath(docPath);
     // The marker of a picture comes before the ping that names it: keep the
@@ -804,6 +849,29 @@ async function boot() {
         console.error('[mdview] fence spans failed', err);
       }
     })();
+  };
+
+  const applyApp = (state: AppState): void => {
+    if (!isApp || !container) return;
+    const was = atStart();
+    if (state.start && !was) {
+      blockEditor?.cancel();
+      lightbox.close();
+      lastText = '';
+      forgetDocument();
+    }
+    appState = state;
+    document.body.classList.toggle('mdview-at-start', state.start);
+    if (state.start) {
+      withApp(view => {
+        if (appState?.start) view.start(appState);
+      });
+      if (!was) container.scrollTop = 0;
+    } else if (was) renderDocument(currentText());
+    const name = splitPath(currentDocument() ?? '').name;
+    document.title = name ? `${name} · mdview` : 'mdview';
+    frame?.rendered();
+    frame?.app(state);
   };
 
   // Apply a live control update (:MDViewCursor / :MDViewZoom). Best-effort: a
@@ -928,6 +996,9 @@ async function boot() {
     if (msg.groups !== undefined) {
       applyGroups(msg.groups, href => navigateTo(href), document, msg.caseDir ?? false);
       controlsButton?.place();
+      if (isApp) {
+        document.getElementById('mdview-groupbar')?.setAttribute('aria-label', 'Open files');
+      }
       forFrame.groups = msg.groups;
       frame?.groups(msg.groups);
     }
@@ -935,6 +1006,9 @@ async function boot() {
       forFrame.buffers = msg.buffers;
       frame?.buffers(msg.buffers);
     }
+    if (msg.app) applyApp(msg.app);
+    const folder = msg.browse;
+    if (folder) withApp(view => view.browse(folder));
     if (msg.settings) frame?.settings(msg.settings);
     if (msg.controls !== undefined && msg.controls !== controlsOn) showControls(msg.controls);
     // The answer to "Open…" of those bars: a pick asks Neovim to open the file.
@@ -1045,6 +1119,13 @@ async function boot() {
       const stopped = (): void => {
         showSessionNote('mdview session stopped — you can close this tab.');
       };
+      if (isApp) {
+        void transport.close();
+        window.close();
+        appState = null;
+        showSessionNote('mdview has stopped. Start it again to go on.');
+        return;
+      }
       // A tab of its own for one linked document is not taken over.
       if (params.get('reuse') === '0' || /^tab\d*:/.test(key)) {
         clientLog('close signal received; closing tab');
@@ -1162,6 +1243,18 @@ async function boot() {
   });
   if (askForTabs) navigateTo(TAB_REFRESH_HREF);
   if (params.get('controls') === '1') showControls(true);
+  if (isApp) {
+    const from = params.get('from');
+    const link = params.get('link');
+    if (from !== null || link !== null) {
+      // Followed once: a reload stays where the tab is by then.
+      const url = new URL(location.href);
+      url.searchParams.delete('from');
+      url.searchParams.delete('link');
+      history.replaceState(history.state, '', url);
+    }
+    navigateTo(helloHref(from, link));
+  }
 }
 
 boot().catch(err => console.error('[mdview] boot failed:', err));

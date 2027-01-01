@@ -125,7 +125,7 @@ says what each one answers.
 ### What it does
 
 - [Features](docs/FEATURES/README.md) — the full catalog, then per-theme depth: [preview](docs/FEATURES/PREVIEW.md), [rendering](docs/FEATURES/RENDERING.md), [operations](docs/FEATURES/OPERATIONS.md), [security](docs/FEATURES/SECURITY.md), and [the machinery underneath](docs/FEATURES/MACHINERY.md).
-- [Standalone](docs/standalone.md) — a preview that outlives `:qa`, or runs with no Neovim at all.
+- [Standalone](docs/standalone.md) — a preview that outlives `:qa`, and the local app: mdview in the browser with no Neovim at all.
 - [Companion plugins](docs/companion-plugins.md) — which optional plugins pair with the live preview, and what each adds.
 
 ### Under the hood

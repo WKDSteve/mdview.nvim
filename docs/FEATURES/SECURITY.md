@@ -51,6 +51,24 @@ diagnostics) go to their default place; the page cannot name another one.
 
 - **Module:** `lua/mdview/core/settings.lua`
 
+## The local app reads only what was opened
+
+[`mdview` without Neovim](../standalone.md#the-local-app--mdview-without-neovim)
+has the same loopback bind, token and Origin check; the routes Neovim uses to
+push content do not exist there. A link, Back and Forward, a picture and a hover
+reach only open files and opened folders. Paths are compared with every symbolic
+link and junction followed, and checked again before each read and write, so a
+link that appears later does not lead out either. What is refused looks the same
+whether it exists or not. Writing goes only to an open document, and only while
+its switch (boxes, fields, Edit) is on.
+
+The dialog that chooses a file lists the names in any folder you can read, since a
+browser gives a page no path. It answers only with the session token. The token
+of a running app is in `mdview/running.json` in your config folder, readable by
+you alone, so that a second start finds it; it is removed at the end.
+
+- **Module:** `native/server/app.go`, `app_files.go`, `app_start.go`
+
 ## Release downloads are checksummed, bounded, and never trusted half-written
 
 `:MDView start` bootstraps the platform-matching `mdview-server` binary and

@@ -1,0 +1,174 @@
+/* The start page and the "Open" dialog of the local app (app/index.ts). The
+   colors come from the theme of the document. Ids, so that this file wins over
+   the theme in whatever order the two arrive. */
+#mda-start,
+#mda-dialog {
+  --mda-line: color-mix(in srgb, var(--md-fg) 20%, var(--md-bg));
+  --mda-edge: color-mix(in srgb, var(--md-fg) 58%, var(--md-bg));
+  --mda-muted: color-mix(in srgb, var(--md-fg) 80%, var(--md-bg));
+  --mda-hover: color-mix(in srgb, var(--md-fg) 9%, var(--md-bg));
+}
+.mdview-at-start :is(#mdf-docbar, #mdf-outline) {
+  display: none;
+}
+/* One group and no Neovim tab behind it: its number says nothing. */
+.mdview-app #mdview-groupbar .mdview-tabgroup-nr,
+.mdview-at-start #mdview-groupbar .mdview-tabgroup:not(:has(.mdview-bufitem)) {
+  display: none;
+}
+#mda-start {
+  max-inline-size: 44rem;
+  margin: 0 auto;
+  padding-block: 1.5rem;
+}
+#mda-start h1 {
+  margin: 0 0 1.25rem;
+  border: 0;
+  font-size: 1.9em;
+  line-height: 1.2;
+}
+#mda-start h2 {
+  margin: 1.75rem 0 0.4rem;
+  border: 0;
+  font-size: 1.1em;
+}
+#mda-start p {
+  margin: 0.4rem 0;
+  color: var(--mda-muted);
+}
+.mda-open,
+.mda-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#mda-start ul,
+#mda-dialog ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#mda-start li,
+#mda-dialog li {
+  margin: 0;
+}
+#mda-start button,
+#mda-dialog button {
+  box-sizing: border-box;
+  min-block-size: 36px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+#mda-start .mdf-button,
+#mda-dialog :is(.mda-primary, .mda-plain, .mda-path button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
+  border: 1px solid var(--mda-edge);
+  border-radius: 7px;
+  background: var(--md-bg);
+}
+#mda-start .mdf-button {
+  min-block-size: 42px;
+}
+#mda-start .mda-entry,
+#mda-dialog .mda-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  inline-size: 100%;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  text-align: start;
+}
+#mda-start .mda-entry span,
+#mda-dialog .mda-row span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+#mda-start .mda-entry b {
+  display: block;
+  font-weight: 600;
+}
+#mda-start .mda-entry small {
+  color: var(--mda-muted);
+  font-size: 0.85em;
+}
+#mda-start button:hover,
+#mda-dialog button:hover {
+  background: var(--mda-hover);
+}
+#mda-start :focus-visible,
+#mda-dialog :focus-visible {
+  outline: 2px solid var(--md-link);
+  outline-offset: -2px;
+}
+#mda-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  inline-size: min(40rem, 100% - 24px);
+  block-size: min(38rem, 100% - 24px);
+  padding: 16px;
+  border: 1px solid var(--mda-edge);
+  border-radius: 12px;
+  background: var(--md-bg);
+  color: var(--md-fg);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 30%);
+  overscroll-behavior: contain;
+  font:
+    15px/1.45 system-ui,
+    sans-serif;
+}
+#mda-dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+#mda-dialog h1 {
+  margin: 0;
+  border: 0;
+  font-size: 18px;
+}
+#mda-dialog p {
+  margin: 0;
+  color: var(--mda-muted);
+  font-size: 13px;
+}
+.mda-path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mda-path label {
+  flex: none;
+  inline-size: 3.5rem;
+}
+#mda-dialog input {
+  flex: 1;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: 36px;
+  padding: 2px 8px;
+  border: 1px solid var(--mda-edge);
+  border-radius: 7px;
+  background: var(--md-bg);
+  color: inherit;
+  font: inherit;
+}
+#mda-dialog .mda-list {
+  flex: 1;
+  overflow-y: auto;
+  min-block-size: 0;
+  border-block: 1px solid var(--mda-line);
+  padding-block: 4px;
+}
+@media (pointer: coarse) {
+  #mda-start button,
+  #mda-dialog :is(button, input) {
+    min-block-size: 44px;
+  }
+}

@@ -14,7 +14,7 @@ const randomPort = () => 43500 + Math.floor(Math.random() * 400);
 
 /**
  * @param {{ name: string, exe: string, args: string[], script?: string, nextPort?: () => number, tries?: number, timeoutMs?: number }} o
- * @returns {Promise<{ port: number, base: string, stdout: import('node:stream').Readable, kill: () => void }>}
+ * @returns {Promise<{ port: number, base: string, stdout: import('node:stream').Readable, kill: () => void, expectEnd: () => void }>}
  */
 export async function startRelay({
   name,
@@ -69,7 +69,17 @@ export async function startRelay({
         child.kill();
       };
       process.once('exit', kill); // a script that throws leaves no relay behind
-      return { port, base: `http://127.0.0.1:${port}`, stdout: child.stdout, kill };
+      // For a script that has the relay end by itself: that is then no failure.
+      const expectEnd = () => {
+        ours = true;
+      };
+      return {
+        port,
+        base: `http://127.0.0.1:${port}`,
+        stdout: child.stdout,
+        kill,
+        expectEnd,
+      };
     }
 
     child.kill();

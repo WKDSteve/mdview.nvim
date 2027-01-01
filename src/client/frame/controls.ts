@@ -208,7 +208,8 @@ function refocus(origin: HTMLElement, parts: Node[]): void {
 
 /** The button of an action; one that takes an argument has a list next to it. */
 export function actionRow(action: SettingAction, send: Send): HTMLElement {
-  const title = `:MDView ${action.command}${action.inNvim ? ' (shown in Neovim)' : ''}`;
+  const title =
+    action.command && `:MDView ${action.command}${action.inNvim ? ' (shown in Neovim)' : ''}`;
   if (action.args.length === 0) {
     return button({ text: action.label, title, onClick: () => send(runHref(action.id)) });
   }

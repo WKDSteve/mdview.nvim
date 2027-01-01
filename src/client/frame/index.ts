@@ -28,6 +28,14 @@ import {
   type BufEntry,
   type GroupEntry,
 } from '../render/tabBar';
+import {
+  closeFolderHref,
+  joinPath,
+  openPathHref,
+  splitPath,
+  type AppState,
+} from '../render/appState';
+import { match } from '../render/filePicker';
 import { PANELS, readArrangement, writeArrangement, type PanelId } from './arrangement';
 import { neovimCommands, type Command } from './commands';
 import { actionRow, settingRow, valueText, type Row } from './controls';
@@ -43,8 +51,10 @@ export interface FrameDeps {
   /** The source of the document on screen. */
   text: () => string;
   document: () => string;
-  /** Back to the plain preview. */
-  hide: () => void;
+  /** Back to the plain preview; the local app has none. */
+  hide?: () => void;
+  /** The local app: no Neovim behind the page. */
+  app?: { choose: (what: 'file' | 'folder') => void };
 }
 
 export interface Frame {
@@ -53,6 +63,8 @@ export interface Frame {
   settings(settings: Settings): void;
   groups(groups: GroupEntry[] | false): void;
   buffers(buffers: BufEntry[] | false): void;
+  /** The local app: its open folders. */
+  app(state: AppState): void;
   /** The document was rendered again, or is another one. */
   rendered(): void;
   /** The session ended: nobody answers any more. */
@@ -89,6 +101,13 @@ const NOT_IN_PANEL = new Set([
   'scroll_sync_top_offset',
 ]);
 
+/** The panels that hold something without Neovim. */
+const APP_PANELS: readonly PanelId[] = ['files', 'view', 'write', 'session'];
+/** From this many files on a list has a search. */
+const SEARCH_FROM = 12;
+/** At most this many files of a folder are listed; the search narrows the rest. */
+const MAX_LISTED = 300;
+
 type Answer = 'asking' | 'yes' | 'no' | 'ended';
 const ANSWER_TEXT: Record<Answer, string> = {
   asking: 'Asking Neovim…',
@@ -96,16 +115,27 @@ const ANSWER_TEXT: Record<Answer, string> = {
   no: 'Neovim does not answer',
   ended: 'The session has ended',
 };
+const APP_ANSWER_TEXT: Record<Answer, string> = {
+  asking: 'Asking mdview…',
+  yes: 'mdview is running',
+  no: 'mdview does not answer',
+  ended: 'mdview has stopped',
+};
 
 export function createFrame(deps: FrameDeps): Frame {
   const { container } = deps;
+  const panels = deps.app ? APP_PANELS : PANELS;
+  const answerText = deps.app ? APP_ANSWER_TEXT : ANSWER_TEXT;
   const arrangement = readArrangement();
+  if (!panels.includes(arrangement.panel)) arrangement.panel = 'view';
   let shown = false;
   let known: Settings | null = null;
   let answer: Answer = 'asking';
   let waiting: ReturnType<typeof setTimeout> | undefined;
   let groups: GroupEntry[] = [];
   let buffers: BufEntry[] = [];
+  let app: AppState | null = null;
+  let fileQuery = '';
   let sideOpen = false;
   let outlineOpen = false;
 
@@ -189,13 +219,18 @@ export function createFrame(deps: FrameDeps): Frame {
     wideSwitch,
   );
 
+  const openFile = (): void => (deps.app ? deps.app.choose('file') : send(FILES_HREF));
+
   function pageCommands(): Command[] {
     const open = (panel: PanelId) => () => showSide(true, panel);
     return [
-      { label: 'Open a file', run: () => send(FILES_HREF) },
+      { label: 'Open a file', run: openFile },
+      ...(deps.app ? [{ label: 'Open a folder', run: () => deps.app?.choose('folder') }] : []),
       { label: 'Open the options', run: () => options.toggle() },
-      { label: 'Hide all controls', command: 'controls off', run: deps.hide },
-      ...PANELS.map(id => ({ label: `Side bar: ${PANEL[id].label}`, run: open(id) })),
+      ...(deps.hide
+        ? [{ label: 'Hide all controls', command: 'controls off', run: deps.hide }]
+        : []),
+      ...panels.map(id => ({ label: `Side bar: ${PANEL[id].label}`, run: open(id) })),
       {
         label: 'Outline of this page',
         state: outlineOpen ? 'on' : 'off',
@@ -221,7 +256,12 @@ export function createFrame(deps: FrameDeps): Frame {
     search.append(el('kbd', { 'aria-hidden': 'true' }, 'Ctrl K'));
     refill(head, [
       el('span', { class: 'mdf-brand' }, el('i', { 'aria-hidden': 'true' }, 'M↓'), 'mdview'),
-      el('div', { class: 'mdf-path' }, folder && el('span', {}, `${folder} / `), el('b', {}, name)),
+      el(
+        'div',
+        { class: 'mdf-path' },
+        folder && el('span', {}, `${folder} / `),
+        el('b', {}, name || 'Start'),
+      ),
       search,
       button({
         icon: 'options',
@@ -229,19 +269,20 @@ export function createFrame(deps: FrameDeps): Frame {
         class: 'mdf-icon-button',
         onClick: () => options.toggle(),
       }),
-      button({
-        icon: 'plain',
-        name: 'Hide all controls',
-        class: 'mdf-icon-button',
-        onClick: deps.hide,
-      }),
+      deps.hide &&
+        button({
+          icon: 'plain',
+          name: 'Hide all controls',
+          class: 'mdf-icon-button',
+          onClick: deps.hide,
+        }),
     ]);
   }
 
   function drawRail(): void {
     rail.classList.toggle('mdf-rail-icons', arrangement.icons);
     refill(rail, [
-      ...PANELS.map(id =>
+      ...panels.map(id =>
         button({
           icon: id,
           text: PANEL[id].label,
@@ -276,8 +317,12 @@ export function createFrame(deps: FrameDeps): Frame {
   /** What is said instead of switches while Neovim has not answered. */
   function silence(): HTMLElement[] {
     if (answer === 'yes' || (known && answer === 'asking')) return [];
-    const note = el('p', { class: 'mdf-note', role: 'status' }, `${ANSWER_TEXT[answer]}.`);
+    const note = el('p', { class: 'mdf-note', role: 'status' }, `${answerText[answer]}.`);
     if (answer !== 'no') return [note];
+    if (deps.app) {
+      note.append(' Start it again to go on.');
+      return [note, button({ text: 'Ask again', onClick: ask })];
+    }
     note.append(
       ' The switches need a way back to it: ',
       el('code', {}, 'experimental.click_navigate'),
@@ -296,7 +341,7 @@ export function createFrame(deps: FrameDeps): Frame {
     const items = (known?.items ?? []).filter(
       item => wanted.includes(item.group) && !item.later && !NOT_IN_PANEL.has(item.id),
     );
-    const files = id === 'files' ? [groups, buffers] : [];
+    const files = id === 'files' ? [groups, buffers, app?.folders] : [];
     const key = JSON.stringify([id, answer, items.map(item => item.id), files, deps.document()]);
     if (key === sideKey) {
       for (const row of rows) {
@@ -322,7 +367,7 @@ export function createFrame(deps: FrameDeps): Frame {
           class: 'mdf-icon-button',
           onClick: () => {
             showSide(false);
-            rail.querySelectorAll('button')[PANELS.indexOf(id)]?.focus();
+            rail.querySelectorAll('button')[panels.indexOf(id)]?.focus();
           },
         }),
       ),
@@ -362,10 +407,94 @@ export function createFrame(deps: FrameDeps): Frame {
         }))
       : [{ label: 'Open files', items: buffers.map(b => entry(b, bufferHref(b.id), b.current)) }];
     return [
-      button({ icon: 'files', text: 'Open a file', onClick: () => send(FILES_HREF) }),
+      el(
+        'div',
+        { class: 'mdf-actions' },
+        button({ icon: 'document', text: 'Open a file', onClick: openFile }),
+        deps.app &&
+          button({
+            icon: 'files',
+            text: 'Open a folder',
+            onClick: () => deps.app?.choose('folder'),
+          }),
+      ),
       ...lists
         .filter(list => list.items.length > 0)
         .flatMap(list => [el('h3', {}, list.label), el('ul', {}, ...list.items)]),
+      ...(app && app.folders.length > 0 ? foldersPart(app) : []),
+    ];
+  }
+
+  /** The files of the folders opened in the local app. */
+  function foldersPart(state: AppState): HTMLElement[] {
+    const shownPath = state.docs.find(doc =>
+      groups.some(g => g.buffers.some(b => b.current && b.id === doc.id)),
+    )?.path;
+    const lists = state.folders.map(folder => ({ folder, list: el('ul') }));
+    const note = el('p', { class: 'mdf-empty', role: 'status' });
+    const fill = (): void => {
+      let found = 0;
+      let cut = false;
+      for (const { folder, list } of lists) {
+        const hits = match(folder.files, fileQuery);
+        found += hits.length;
+        cut ||= hits.length > MAX_LISTED || folder.truncated;
+        list.replaceChildren(
+          ...hits.slice(0, MAX_LISTED).map(file => {
+            const path = joinPath(folder.path, file);
+            const node = button({
+              icon: 'document',
+              text: file,
+              title: path,
+              class: 'mdf-file',
+              onClick: () => send(openPathHref(path)),
+            });
+            if (path === shownPath) node.setAttribute('aria-current', 'true');
+            return el('li', {}, node);
+          }),
+        );
+      }
+      if (found === 0) note.textContent = 'No file matches';
+      else note.textContent = cut ? 'Not all files are listed' : '';
+    };
+    fill();
+    const search = el('input', {
+      type: 'search',
+      class: 'mdf-file-search',
+      'aria-label': 'Search the files',
+      placeholder: 'Search the files',
+      autocomplete: 'off',
+    });
+    search.value = fileQuery;
+    search.addEventListener('input', () => {
+      fileQuery = search.value.trim();
+      fill();
+    });
+    const many = state.folders.reduce((sum, f) => sum + f.files.length, 0) > SEARCH_FROM;
+    if (!many && fileQuery) {
+      fileQuery = '';
+      fill();
+    }
+    return [
+      ...(many ? [search] : []),
+      ...lists.flatMap(({ folder, list }) => {
+        const { name } = splitPath(folder.path);
+        return [
+          el(
+            'div',
+            { class: 'mdf-folder' },
+            el('h3', { title: folder.path }, name),
+            button({
+              icon: 'close',
+              name: `Close the folder ${name}`,
+              class: 'mdf-icon-button',
+              onClick: () => send(closeFolderHref(folder.path)),
+            }),
+          ),
+          list,
+        ];
+      }),
+      note,
     ];
   }
 
@@ -512,14 +641,16 @@ export function createFrame(deps: FrameDeps): Frame {
     const buf = shownBuffer ?? buffers.find(b => b.current);
     const dot = el('i', { class: `mdf-dot mdf-dot-${answer}`, 'aria-hidden': 'true' });
     refill(status, [
-      field(ANSWER_TEXT[answer], () => showSide(true, 'session'), undefined, dot),
+      field(answerText[answer], () => showSide(true, 'session'), undefined, dot),
       follow &&
         field(
           `Scrolling along: ${follow.value === true ? 'on' : 'off'}`,
           () => set('follow', follow.value !== true),
           ':MDView sync',
         ),
-      buf && el('span', { class: 'mdf-status-text' }, buf.modified ? 'Unsaved changes' : 'Saved'),
+      buf &&
+        !deps.app &&
+        el('span', { class: 'mdf-status-text' }, buf.modified ? 'Unsaved changes' : 'Saved'),
       el('span', { class: 'mdf-gap' }),
       lang &&
         field(`Language: ${valueText(lang.id, String(lang.value))}`, () =>
@@ -563,7 +694,7 @@ export function createFrame(deps: FrameDeps): Frame {
     if (ev.key !== 'Escape') return;
     // A panel that lies over the document closes; one beside it stays.
     if (narrow.matches && sideOpen && (within(side) || within(rail))) {
-      const at = PANELS.indexOf(arrangement.panel);
+      const at = panels.indexOf(arrangement.panel);
       showSide(false);
       rail.querySelectorAll('button')[at]?.focus();
     } else if (medium.matches && outlineOpen && (within(outline) || within(bar))) {
@@ -638,6 +769,15 @@ export function createFrame(deps: FrameDeps): Frame {
     },
     buffers(next) {
       buffers = next || [];
+      refresh();
+    },
+    app(next) {
+      const first = app === null;
+      app = next;
+      // A folder was opened and no file yet: here is where they are.
+      if (first && shown && next.start && next.folders.length > 0 && !narrow.matches) {
+        showSide(true, 'files');
+      }
       refresh();
     },
     rendered() {

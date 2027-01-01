@@ -41,6 +41,12 @@ export function currentDocument(): string | null {
   return currentDoc;
 }
 
+/** The tab shows no document any more (the start page of the local app). */
+export function forgetDocument(): void {
+  currentDoc = null;
+  viaPopstate = false;
+}
+
 /**
  * Record that the previewed document changed to `path` (from a doc ping).
  * Returns whether it did: the relay replays the latest ping when a tab (re)joins,

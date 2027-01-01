@@ -21,6 +21,7 @@ input, both sent the same way):
 | Neovim buffer | `:MDView start` | `POST /update` (token-gated), on every buffer change |
 | Generated view (another plugin's scratch buffer) | `require("mdview").open({ render = … })`, see [generated-views.md](generated-views.md) | `POST /update`, like a buffer: the text is what the plugin's `render` callback returns, not the buffer text |
 | File on disk | `:MDView standalone`, `mdview-server --watch` | `internal/source`, polling the file (a change, and an empty first read, is sent once it reads the same on two polls) and calling `registry.Broadcast` in-process |
+| Files on disk, several | `mdview`, `mdview-server --app` | the same watcher per open file; `app.go` also answers what the page asks over `/nav`, in the place of Neovim |
 
 Because both converge on the same `Broadcast`, standalone mode is not a second
 implementation of the preview — it's the same preview with a different producer.

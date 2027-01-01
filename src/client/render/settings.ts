@@ -34,7 +34,8 @@ export interface SettingAction {
   id: string;
   group: string;
   label: string;
-  command: string;
+  /** The :MDView command; missing in the local app. */
+  command?: string;
   /** Shows something in Neovim, not in the page. */
   inNvim: boolean;
   args: string[];
@@ -117,7 +118,7 @@ function parseAction(raw: unknown): SettingAction | null {
   const group = text(raw.group);
   const label = text(raw.label);
   const command = text(raw.command);
-  if (!id || !group || !label || !command) return null;
+  if (!id || !group || !label) return null;
   return { id, group, label, command, inNvim: raw.inNvim === true, args: texts(raw.args) };
 }
 

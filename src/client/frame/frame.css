@@ -462,6 +462,22 @@ body.mdview-framed.mdview-framed {
   font-weight: 600;
 }
 
+#mdf-side .mdf-file-search:not([type='checkbox']) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: none;
+  margin-block-start: 12px;
+}
+.mdf-folder {
+  display: flex;
+  align-items: end;
+}
+.mdf-folder h3 {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 /* ---- over the document --------------------------------------------------------- */
 #mdf-docbar {
   grid-area: tool;

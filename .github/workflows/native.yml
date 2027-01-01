@@ -174,6 +174,7 @@ jobs:
         run: |
           npm run build
           npm run build:go
+          npm run build:app
 
       - name: Install chromium (the pinned Playwright version)
         run: npx playwright-core install --with-deps chromium
@@ -185,6 +186,9 @@ jobs:
           code=$?
           # 77 = a prerequisite is missing: on CI everything is built above, so that is a failure here
           exit $code
+
+      - name: The local app as a single program
+        run: MDVIEW_E2E_APP=native/server/mdview node TESTS/browser/app.e2e.mjs
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -210,13 +214,6 @@ jobs:
           go-version-file: native/server/go.mod
           cache-dependency-path: native/server/go.sum
 
-      - name: Cross-compile mdview-server binaries
-        uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6
-        with:
-          version: "~> v2"
-          args: release --clean --skip=publish --config .goreleaser.yml
-          workdir: native/server
-
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
@@ -235,6 +232,16 @@ jobs:
 
       - name: Build client bundle (WASM + HTML/JS)
         run: npm run build
+
+      - name: Pack the client for the single program
+        run: npm run build:app -- --pack
+
+      - name: Cross-compile the relay and the single program
+        uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6
+        with:
+          version: "~> v2"
+          args: release --clean --skip=publish --config .goreleaser.yml
+          workdir: native/server
 
       - name: Package client bundle
         run: tar -czf mdview-client.tar.gz -C dist/client .

@@ -101,6 +101,8 @@ export function fileEntries(path: string): MenuEntry[] {
 
 export interface BarMenuOptions {
   send: (href: string) => void;
+  /** Entries (by label) that are left out. */
+  without?: readonly string[];
   ask?: (message: string, value: string) => string | null;
   doc?: Document;
 }
@@ -161,11 +163,8 @@ export function installBarMenu(options: BarMenuOptions): () => void {
     if (event.defaultPrevented || !target?.closest) return;
     const item = target.closest<HTMLElement>(`#mdview-bufferbar ${ITEM}, #mdview-groupbar ${ITEM}`);
     const file = item ? null : target.closest<HTMLElement>(`.mdview-filepicker-list ${FILE}`);
-    const entries = item
-      ? bufferEntries(item, ask)
-      : file
-        ? fileEntries(file.dataset.path ?? '')
-        : [];
+    const all = item ? bufferEntries(item, ask) : file ? fileEntries(file.dataset.path ?? '') : [];
+    const entries = all.filter(entry => !options.without?.includes(entry.label));
     if (!entries.length) return;
     event.preventDefault();
     const at = (item ?? file)!;

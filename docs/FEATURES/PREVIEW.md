@@ -839,7 +839,8 @@ is open and "Use the full width" are kept by the browser.
 Without the controls the page fetches nothing of them. They need a way back to
 Neovim, such as `experimental.click_navigate` (on by default); when Neovim does
 not answer, the side bar says so, and the outline, Copy and Source still work.
-The standalone preview does not have them yet.
+`:MDView standalone` does not have them; the
+[local app](../standalone.md#the-local-app--mdview-without-neovim) always does.
 
 - **Module:** `src/client/frame/`, `src/client/render/controlsButton.ts`, `lua/mdview/bindings/usrcmds/controls.lua`, `lua/mdview/core/remember.lua`
 - **Usercmds:** `:MDView controls [on|off|toggle]`
