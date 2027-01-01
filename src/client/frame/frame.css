@@ -1,0 +1,868 @@
+/* The controls around the document (frame/index.ts). <body> becomes a grid; the
+   bars of Neovim's tabs and buffers and the document stay its children and get a
+   place in it. The colors come from the theme of the document, so the frame fits
+   every style and a Neovim colorscheme; the head is as dark as the bars under it.
+   One class twice: this file and the theme arrive in any order. */
+body.mdview-framed.mdview-framed {
+  --mdf-bg: var(--md-bg);
+  --mdf-ink: var(--md-fg);
+  --mdf-surface: color-mix(in srgb, var(--md-fg) 4%, var(--md-bg));
+  --mdf-raised: color-mix(in srgb, var(--md-fg) 9%, var(--md-bg));
+  --mdf-muted: color-mix(in srgb, var(--md-fg) 80%, var(--md-bg));
+  --mdf-line: color-mix(in srgb, var(--md-fg) 20%, var(--md-bg));
+  --mdf-edge: color-mix(in srgb, var(--md-fg) 58%, var(--md-bg));
+  --mdf-accent: var(--md-link);
+  --mdf-soft: color-mix(in srgb, var(--md-link) 14%, var(--md-bg));
+  --mdf-head: rgb(15, 23, 42);
+  --mdf-target: 28px;
+
+  display: grid;
+  block-size: 100dvh;
+  overflow: hidden;
+  grid-template:
+    'head head head head' auto
+    'tabs tabs tabs tabs' auto
+    'bufs bufs bufs bufs' auto
+    'grps grps grps grps' auto
+    'rail side tool info' auto
+    'rail side main info' minmax(0, 1fr)
+    'stat stat stat stat' auto
+    / auto auto minmax(0, 1fr) auto;
+  color: var(--mdf-ink);
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
+}
+@media (pointer: coarse) {
+  body.mdview-framed.mdview-framed {
+    --mdf-target: 44px;
+  }
+}
+.mdview-framed > #mdview-frame-head {
+  grid-area: head;
+}
+.mdview-framed > #mdview-tabbar {
+  grid-area: tabs;
+}
+.mdview-framed > #mdview-bufferbar {
+  grid-area: bufs;
+}
+.mdview-framed > #mdview-groupbar {
+  grid-area: grps;
+}
+.mdview-framed > .mdview-tabbar {
+  min-inline-size: 0;
+}
+
+.mdview-framed > #mdview-root {
+  grid-area: main;
+  inline-size: 100%;
+  block-size: auto;
+  min-block-size: 0;
+  margin-inline: auto;
+}
+.mdview-framed.mdview-wide > #mdview-root {
+  max-width: none;
+}
+.mdview-framed > #mdview-root:focus-visible {
+  outline: 2px solid var(--mdf-accent);
+  outline-offset: -2px;
+}
+/* The frame has an outline of its own, and says in the status bar what these say. */
+.mdview-framed .mdview-toc,
+.mdview-framed > .mdview-rscroll-badge {
+  display: none;
+}
+.mdview-framed > .mdview-toast {
+  inset-block-end: 44px;
+}
+.mdview-framed .mdview-keycast {
+  inset-block-end: 3.5rem;
+}
+
+/* ---- shared --------------------------------------------------------------- */
+.mdview-framed [hidden] {
+  display: none;
+}
+.mdf-icon {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+:is(#mdview-frame-head, #mdf-rail, #mdf-side, #mdf-docbar, #mdf-outline, #mdf-status, .mdf-window)
+  :is(button, input, select) {
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+}
+:is(#mdview-frame-head, #mdf-rail, #mdf-side, #mdf-docbar, #mdf-outline, #mdf-status, .mdf-window)
+  button {
+  min-block-size: var(--mdf-target);
+  cursor: pointer;
+}
+:is(#mdf-rail, #mdf-side, #mdf-docbar, #mdf-outline, #mdf-status, .mdf-window) :focus-visible {
+  outline: 2px solid var(--mdf-accent);
+  outline-offset: -2px;
+}
+.mdf-gap {
+  flex: 1;
+}
+.mdf-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border: 1px solid var(--mdf-edge);
+  border-radius: 6px;
+  background: var(--mdf-bg);
+  text-align: start;
+}
+.mdf-button:hover {
+  background: var(--mdf-raised);
+}
+/* Not by the color alone: a pressed button is bold and has a thicker edge. */
+.mdf-button[aria-pressed='true'] {
+  border-color: var(--mdf-accent);
+  box-shadow: inset 0 0 0 1px var(--mdf-accent);
+  background: var(--mdf-soft);
+  font-weight: 600;
+}
+.mdf-icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-inline-size: var(--mdf-target);
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+}
+.mdf-icon-button:hover,
+.mdf-icon-button[aria-pressed='true'] {
+  background: var(--mdf-raised);
+}
+.mdf-icon-button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px 0 var(--mdf-accent);
+}
+.mdf-link {
+  min-inline-size: 24px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.mdf-link:hover {
+  text-decoration-thickness: 2px;
+}
+.mdf-note,
+.mdf-empty {
+  margin: 8px 0;
+  color: var(--mdf-muted);
+}
+
+/* ---- the head --------------------------------------------------------------- */
+#mdview-frame-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 42px;
+  padding-inline: 10px;
+  background: var(--mdf-head);
+  color: rgba(255, 255, 255, 0.85);
+}
+#mdview-frame-head :focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: -2px;
+}
+#mdview-frame-head .mdf-icon-button:hover,
+.mdf-find:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.mdf-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: #fff;
+}
+.mdf-brand i {
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 22px;
+  border-radius: 6px;
+  background: #93c5fd;
+  color: var(--mdf-head);
+  font:
+    700 12px ui-monospace,
+    monospace;
+}
+.mdf-path {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mdf-path b {
+  color: #fff;
+  font-weight: 600;
+}
+.mdf-find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  inline-size: 18rem;
+  padding: 0 9px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.mdf-find span {
+  flex: 1;
+  text-align: start;
+}
+.mdf-find .mdf-icon {
+  inline-size: 15px;
+}
+.mdf-find kbd {
+  padding-inline: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  border-radius: 4px;
+  font:
+    12px ui-monospace,
+    monospace;
+}
+
+/* ---- the rail and the side bar ---------------------------------------------- */
+#mdf-rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  inline-size: 76px;
+  box-sizing: border-box;
+  padding: 8px 6px;
+  overflow-y: auto;
+  background: var(--mdf-surface);
+  border-inline-end: 1px solid var(--mdf-line);
+}
+.mdf-rail-button {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 0 5px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+#mdf-rail .mdf-rail-button {
+  color: var(--mdf-muted);
+  font-size: 12px;
+}
+#mdf-rail .mdf-rail-button:hover {
+  background: var(--mdf-raised);
+  color: var(--mdf-ink);
+}
+#mdf-rail .mdf-rail-button[aria-pressed='true'] {
+  background: var(--mdf-soft);
+  box-shadow: inset 3px 0 0 var(--mdf-accent);
+  color: var(--mdf-ink);
+  font-weight: 600;
+}
+.mdf-rail-icons#mdf-rail {
+  inline-size: 48px;
+}
+.mdf-rail-icons .mdf-rail-button span {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#mdf-side,
+#mdf-outline {
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 12px 16px;
+  background: var(--mdf-surface);
+}
+#mdf-side {
+  grid-area: side;
+  inline-size: 284px;
+  border-inline-end: 1px solid var(--mdf-line);
+}
+#mdf-outline {
+  grid-area: info;
+  inline-size: 244px;
+  border-inline-start: 1px solid var(--mdf-line);
+}
+.mdf-panel-head {
+  display: flex;
+  align-items: center;
+  min-block-size: 42px;
+}
+.mdf-panel-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+:is(#mdf-side, #mdf-outline) h3 {
+  margin: 14px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mdf-muted);
+}
+:is(#mdf-side, #mdf-outline) ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mdf-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 34px;
+  padding-block: 3px;
+}
+.mdf-row-text {
+  flex: 1;
+  min-inline-size: 0;
+}
+.mdf-row small {
+  display: block;
+  color: var(--mdf-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.mdf-switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  inline-size: 36px;
+  block-size: 24px;
+  margin: 0;
+  border: 2px solid var(--mdf-edge);
+  border-radius: 24px;
+  background: var(--mdf-bg);
+  cursor: pointer;
+}
+.mdf-switch::after {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  inline-size: 14px;
+  border-radius: 50%;
+  background: var(--mdf-edge);
+}
+.mdf-switch:checked {
+  border-color: var(--mdf-accent);
+  background: var(--mdf-accent);
+}
+.mdf-switch:checked::after {
+  inset-inline-start: 15px;
+  background: var(--mdf-bg);
+}
+@media (forced-colors: active) {
+  .mdf-switch::after {
+    background: ButtonText;
+  }
+  .mdf-switch:checked {
+    background: Highlight;
+  }
+  :is(.mdf-button, .mdf-rail-button, .mdf-group, .mdf-file)[aria-pressed='true'],
+  :is(.mdf-group, .mdf-file, .mdf-heading)[aria-current] {
+    outline: 1px solid Highlight;
+  }
+}
+:is(#mdf-side, .mdf-window) :is(select, input:not([type='checkbox'])) {
+  min-block-size: var(--mdf-target);
+  max-inline-size: 9.5rem;
+  padding: 0 6px;
+  border: 1px solid var(--mdf-edge);
+  border-radius: 6px;
+  background: var(--mdf-bg);
+}
+:is(#mdf-side, .mdf-window) input[type='number'] {
+  inline-size: 5.5rem;
+}
+.mdf-field {
+  display: inline-flex;
+}
+.mdf-stepper {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--mdf-edge);
+  border-radius: 6px;
+  background: var(--mdf-bg);
+}
+.mdf-step {
+  inline-size: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.mdf-stepper output {
+  min-inline-size: 44px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.mdf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-block: 10px 6px;
+}
+.mdf-action {
+  display: inline-flex;
+  gap: 4px;
+}
+.mdf-file {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  inline-size: 100%;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: start;
+}
+.mdf-file span {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mdf-file em {
+  color: var(--mdf-muted);
+  font-size: 12px;
+  font-style: normal;
+}
+.mdf-file:hover {
+  background: var(--mdf-raised);
+}
+.mdf-file[aria-current] {
+  background: var(--mdf-soft);
+  box-shadow: inset 3px 0 0 var(--mdf-accent);
+  font-weight: 600;
+}
+
+/* ---- over the document --------------------------------------------------------- */
+#mdf-docbar {
+  grid-area: tool;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-block-size: 42px;
+  box-sizing: border-box;
+  padding: 4px 12px;
+  background: var(--mdf-surface);
+  border-block-end: 1px solid var(--mdf-line);
+}
+.mdf-slot {
+  position: relative;
+  display: inline-flex;
+}
+.mdf-tools {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+}
+#mdf-docbar .mdview-view-switch {
+  position: static;
+  z-index: auto;
+  opacity: 1;
+  border-color: var(--mdf-edge);
+  border-radius: 7px;
+  background: var(--mdf-bg);
+}
+#mdf-docbar .mdview-view-switch button {
+  min-block-size: 24px;
+  border-radius: 5px;
+  color: var(--mdf-ink);
+  font: inherit;
+}
+#mdf-docbar .mdview-view-switch button[aria-pressed='true'] {
+  background: var(--mdf-soft);
+  box-shadow: inset 0 0 0 1px var(--mdf-accent);
+  font-weight: 600;
+}
+#mdf-docbar .mdview-copy-button {
+  position: static;
+  z-index: auto;
+  opacity: 1;
+  padding: 2px 10px;
+  border: 1px solid var(--mdf-edge);
+  border-radius: 6px;
+  background: var(--mdf-bg);
+  color: var(--mdf-ink);
+  font: inherit;
+}
+#mdf-docbar .mdview-copy-button:hover {
+  background: var(--mdf-raised);
+}
+#mdf-docbar .mdview-copy-menu:not(.mdview-copy-menu-at-pointer) {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto auto;
+  inline-size: max-content;
+}
+
+/* ---- the outline and the status bar ----------------------------------------------- */
+.mdf-heading {
+  display: block;
+  inline-size: 100%;
+  padding: 4px 8px 4px calc(10px + var(--level) * 12px);
+  border: 0;
+  border-inline-start: 2px solid var(--mdf-line);
+  background: none;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+#mdf-outline .mdf-heading {
+  color: var(--mdf-muted);
+}
+#mdf-outline .mdf-heading:hover {
+  background: var(--mdf-raised);
+  color: var(--mdf-ink);
+}
+#mdf-outline .mdf-heading[aria-current] {
+  border-inline-start: 4px solid var(--mdf-accent);
+  color: var(--mdf-ink);
+  font-weight: 600;
+}
+#mdf-outline dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 4px 0;
+  font-size: 13px;
+}
+#mdf-outline dt {
+  color: var(--mdf-muted);
+}
+#mdf-outline dd {
+  margin: 0;
+  text-align: end;
+}
+#mdf-status {
+  grid-area: stat;
+  display: flex;
+  align-items: stretch;
+  min-block-size: 28px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--mdf-surface);
+  border-block-start: 1px solid var(--mdf-line);
+  color: var(--mdf-muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.mdf-status-field,
+.mdf-status-text {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 10px;
+  border: 0;
+  background: none;
+}
+.mdf-status-field:hover {
+  background: var(--mdf-raised);
+}
+.mdf-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+.mdf-dot-yes {
+  background: currentColor;
+}
+
+/* ---- the options and the palette ----------------------------------------------------- */
+.mdf-window {
+  --mdf-bg: var(--md-bg);
+  position: fixed;
+  inset-inline: 0;
+  z-index: 50;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--mdf-edge);
+  border-radius: 12px;
+  background: var(--mdf-bg);
+  color: var(--mdf-ink);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 30%);
+  overscroll-behavior: contain;
+}
+.mdf-window::backdrop {
+  background: rgb(0 0 0 / 30%);
+}
+.mdf-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding-inline-start: 9px;
+}
+:is(#mdf-options, #mdf-palette) .mdf-search input:not([type='checkbox']) {
+  flex: 1;
+  min-inline-size: 0;
+  max-inline-size: none;
+}
+#mdf-options[open] {
+  inset-block: 96px auto;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(760px, 100% - 24px);
+  block-size: min(600px, 100% - 130px);
+}
+.mdf-options-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 16px;
+  border-block-end: 1px solid var(--mdf-line);
+}
+#mdf-options h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.mdf-options-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 186px minmax(0, 1fr);
+  min-block-size: 0;
+}
+#mdf-options nav {
+  overflow-y: auto;
+  padding: 8px;
+  background: var(--mdf-surface);
+  border-inline-end: 1px solid var(--mdf-line);
+}
+.mdf-group {
+  display: block;
+  inline-size: 100%;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: start;
+}
+.mdf-group:hover {
+  background: var(--mdf-raised);
+}
+.mdf-group[aria-current] {
+  background: var(--mdf-soft);
+  box-shadow: inset 3px 0 0 var(--mdf-accent);
+  font-weight: 600;
+}
+.mdf-group:last-child {
+  margin-block-start: 12px;
+}
+.mdf-pane {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 18px 18px;
+}
+.mdf-pane h3 {
+  margin: 12px 0 2px;
+  font-size: 15px;
+}
+.mdf-pane .mdf-row {
+  min-block-size: 44px;
+  border-block-end: 1px solid var(--mdf-line);
+}
+.mdf-origin {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px 8px;
+  max-inline-size: 9rem;
+  color: var(--mdf-muted);
+  font-size: 12px;
+}
+.mdf-locked {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 12px;
+  margin: 0;
+}
+.mdf-locked :is(dt, dd) {
+  margin: 0;
+  padding-block: 6px;
+  border-block-end: 1px solid var(--mdf-line);
+  overflow-wrap: anywhere;
+}
+.mdf-locked dt {
+  font:
+    13px/1.5 ui-monospace,
+    monospace;
+}
+.mdf-locked dd {
+  color: var(--mdf-muted);
+}
+#mdf-palette {
+  inset-block-start: 60px;
+  inline-size: min(620px, 100% - 24px);
+}
+#mdf-palette .mdf-search {
+  min-block-size: 46px;
+  border-block-end: 1px solid var(--mdf-line);
+}
+#mdf-palette .mdf-search input:not([type='checkbox']) {
+  min-block-size: 44px;
+  border: 0;
+  outline-offset: -4px;
+  font-size: 16px;
+}
+#mdf-palette-list {
+  max-block-size: min(396px, 60dvh);
+  overflow-y: auto;
+  padding: 6px;
+}
+#mdf-palette-list [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 36px;
+  padding: 3px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+#mdf-palette-list [role='option']:hover {
+  background: var(--mdf-raised);
+}
+#mdf-palette-list [aria-selected='true'] {
+  background: var(--mdf-soft);
+  box-shadow: inset 3px 0 0 var(--mdf-accent);
+}
+#mdf-palette-list span {
+  flex: 1;
+}
+#mdf-palette-list i {
+  font-size: 12.5px;
+  font-style: normal;
+  font-weight: 600;
+}
+#mdf-palette-list code {
+  color: var(--mdf-muted);
+  font:
+    12.5px ui-monospace,
+    monospace;
+}
+#mdf-palette .mdf-empty:empty {
+  display: none;
+}
+#mdf-palette .mdf-empty {
+  padding-inline: 14px;
+}
+
+/* ---- less room -------------------------------------------------------------------------- */
+@media (max-width: 70rem) {
+  #mdf-outline {
+    grid-area: main;
+    justify-self: end;
+    z-index: 6;
+    box-shadow: 0 6px 24px rgb(0 0 0 / 30%);
+  }
+  .mdf-path {
+    text-align: start;
+  }
+}
+@media (max-width: 48rem) {
+  #mdf-side {
+    grid-column: tool;
+    grid-row: tool / main;
+    justify-self: start;
+    z-index: 7;
+    inline-size: min(284px, 100%);
+    box-shadow: 0 6px 24px rgb(0 0 0 / 30%);
+  }
+  #mdf-rail#mdf-rail {
+    inline-size: 48px;
+  }
+  .mdf-rail-button span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .mdf-rail-fold,
+  .mdf-path span,
+  .mdf-find kbd {
+    display: none;
+  }
+  .mdf-find {
+    inline-size: auto;
+    padding-inline: 6px;
+  }
+  .mdf-find span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .mdf-options-body {
+    grid-template-columns: 118px minmax(0, 1fr);
+  }
+  #mdf-options[open] {
+    inset-block-start: 12px;
+    block-size: calc(100% - 24px);
+  }
+  .mdf-pane .mdf-row {
+    flex-wrap: wrap;
+  }
+  .mdf-locked {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mdf-locked dt {
+    border: 0;
+    padding-block-end: 0;
+  }
+  #mdf-palette-list code {
+    display: none;
+  }
+}
+
+@media print {
+  body.mdview-framed.mdview-framed {
+    display: block;
+    block-size: auto;
+    overflow: visible;
+  }
+  #mdview-frame-head,
+  #mdf-rail,
+  #mdf-side,
+  #mdf-docbar,
+  #mdf-outline,
+  #mdf-status,
+  .mdf-window {
+    display: none;
+  }
+}

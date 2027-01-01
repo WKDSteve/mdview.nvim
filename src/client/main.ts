@@ -68,6 +68,7 @@ import { installBarSwitch } from './render/barSwitch';
 import { renderSource } from './render/sourceView';
 import { installViewSwitch, type ViewSwitch } from './render/viewSwitch';
 import { installBarMenu } from './render/barMenu';
+import { installControlsButton } from './render/controlsButton';
 import { installCopyMenu } from './render/copyMenu';
 import { newBufferHref } from './render/newBuffer';
 import {
@@ -83,7 +84,8 @@ import { currentDocument, installHistory, onDocChange } from './render/history';
 import { readEditState, writeEditState } from './render/editState';
 import { createRenderGate } from './render/renderGate';
 import { createScrollFollower, parseCursorFields } from './render/scrollFollow';
-import { parseControl } from './render/controlMessage';
+import { parseControl, type ControlMessage } from './render/controlMessage';
+import { setHref } from './render/settings';
 import { WRITE_BACK_MESSAGES, postJson, writeBackUrl } from './render/writeBack';
 import { sendToggle } from './render/toggleSend';
 import { waitForSession } from './render/orphan';
@@ -98,6 +100,7 @@ import {
 } from './render/tabBar';
 import { noteInDialog, showFiles, updateOpenFiles, updatePlaces } from './render/filePicker';
 import { highlight, parseHighlighter } from './highlight';
+import type { Frame } from './frame';
 import init, { render_markdown, private_line_ranges } from './wasm-render/mdview_wasm_render.js';
 
 // Tags a WS message as a scroll-position ping ("<line>/<total>") rather than
@@ -547,6 +550,50 @@ async function boot() {
     });
   }
 
+  // The controls around the document (?controls=1 from browser.controls; the
+  // button and :MDView controls switch them live). Their code is fetched the
+  // first time they are shown, and what came before is handed over then.
+  let controlsOn = false;
+  let frame: Frame | null = null;
+  let frameLoading = false;
+  const forFrame: Pick<ControlMessage, 'groups' | 'buffers'> = {};
+  const controlsButton = container ? installControlsButton(() => askControls(true)) : null;
+  const showControls = (on: boolean): void => {
+    controlsOn = on;
+    controlsButton?.setHidden(on);
+    writeLiveParam(token, key, 'controls', on ? '1' : '0');
+    if (!on) frame?.hide();
+    else if (frame) frame.show();
+    else if (container && !frameLoading) {
+      frameLoading = true;
+      import('./frame')
+        .then(({ createFrame }) => {
+          frame = createFrame({
+            container,
+            send: href => navigateTo(href),
+            text: currentText,
+            document: () => shownPath(currentDocument(), key),
+            hide: () => askControls(false),
+          });
+          if (forFrame.groups !== undefined) frame.groups(forFrame.groups);
+          if (forFrame.buffers !== undefined) frame.buffers(forFrame.buffers);
+          if (controlsOn) frame.show();
+        })
+        .catch(err => {
+          clientLog(`controls failed: ${String(err)}`);
+          showToast('The controls could not be loaded');
+          showControls(false);
+        })
+        .finally(() => (frameLoading = false));
+    }
+  };
+  // At once here, and told to Neovim, which keeps it and answers with the same.
+  const askControls = (on: boolean): void => {
+    showControls(on);
+    navigateTo(setHref('browser.controls', on));
+    if (!on) controlsButton?.focus();
+  };
+
   // spotlight.nvim's highlights, mirrored from Neovim (see render/spotlightMirror.ts).
   // Holds the latest state the relay sent and repaints it after every render —
   // the render replaces the DOM the highlights were painted on.
@@ -694,6 +741,7 @@ async function boot() {
       // Overlays derive from the document (headings, positions): let them
       // refresh against the new content, before anything is measured.
       notifyOverlayRender();
+      frame?.rendered();
       // The render above wiped the cursor marker element; re-place it. For a
       // plain-text document there's no data-sourcepos, so this is a no-op
       // (see cursorMarker.ts's pickScrollTarget fallback).
@@ -879,7 +927,16 @@ async function boot() {
     // Neovim sends `caseDir` with the lists: the case icon of the group bar.
     if (msg.groups !== undefined) {
       applyGroups(msg.groups, href => navigateTo(href), document, msg.caseDir ?? false);
+      controlsButton?.place();
+      forFrame.groups = msg.groups;
+      frame?.groups(msg.groups);
     }
+    if (msg.buffers !== undefined) {
+      forFrame.buffers = msg.buffers;
+      frame?.buffers(msg.buffers);
+    }
+    if (msg.settings) frame?.settings(msg.settings);
+    if (msg.controls !== undefined && msg.controls !== controlsOn) showControls(msg.controls);
     // The answer to "Open…" of those bars: a pick asks Neovim to open the file.
     if (msg.files !== undefined) showFiles(msg.files, href => navigateTo(href));
     if (msg.openFiles !== undefined) updateOpenFiles(msg.openFiles);
@@ -984,6 +1041,7 @@ async function boot() {
       // Session stopped — close this tab. window.close() only works for
       // script-opened windows in some browsers; if it's blocked, show a note
       // so the tab isn't left silently stale.
+      frame?.ended();
       const stopped = (): void => {
         showSessionNote('mdview session stopped — you can close this tab.');
       };
@@ -1013,6 +1071,7 @@ async function boot() {
       // document that is already shown nothing changed, and the mirrored
       // selection must stay.
       const changed = onDocChange(announced);
+      if (changed) frame?.rendered();
       // The content of a buffer switch came before this ping, so it was rendered
       // as the previous document: do it again when the kind of document differs.
       if (container && needsRerenderAfterDocChange(renderedAsMarkdown, renderedPath, announced)) {
@@ -1102,6 +1161,7 @@ async function boot() {
     renderDocument(rawMessage);
   });
   if (askForTabs) navigateTo(TAB_REFRESH_HREF);
+  if (params.get('controls') === '1') showControls(true);
 }
 
 boot().catch(err => console.error('[mdview] boot failed:', err));

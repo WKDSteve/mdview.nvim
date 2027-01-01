@@ -99,6 +99,10 @@ In detail in [`PREVIEW.md`](PREVIEW.md).
   [`PREVIEW.md`](PREVIEW.md#open-in-a-new-neovim-buffer).
 - **Tab reuse** — the next `:MDView start` takes over the tab of the session
   that ended instead of opening a second one.
+- **All controls in the browser** — side bars, an outline, a status bar, options
+  with a search and a list of all commands (Ctrl+K) around the document, shown
+  by a button or `:MDView controls`. See
+  [`PREVIEW.md`](PREVIEW.md#all-controls-in-the-browser).
 - **Block editing** — click a heading, paragraph, list item, code block or table
   in the preview to edit its source lines; written back to the buffer as one
   undo step (or to the file, standalone). A stale edit is refused. Off by

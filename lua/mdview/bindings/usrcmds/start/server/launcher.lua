@@ -190,6 +190,11 @@ local function resolve_browser_url(opts)
     url = url .. "&tabbar=1"
   end
 
+  -- the controls around the document (client reads ?controls=1)
+  if browser_defaults.controls == true then
+    url = url .. "&controls=1"
+  end
+
   -- a click on the text moves the Neovim cursor (client reads ?clickcursor=1)
   if browser_defaults.click_sets_cursor == true then
     url = url .. "&clickcursor=1"

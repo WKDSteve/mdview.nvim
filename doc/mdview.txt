@@ -953,6 +953,15 @@ composer (`lib.nvim.bindings.usercmd.composer`): every subcommand below complete
   the last recorded test run of the working directory (testing.nvim). `r` in
   its buffer renders it again. See |mdview-generated|.
 
+:MDView controls [on|off|toggle]                         *:MDView-controls*
+  Shows the preview with all controls around the document (side bars, outline,
+  status bar, options, and a list of all commands with Ctrl+K), or plain; the
+  same as "Show all controls" in the page. Sets `browser.controls`.
+
+  A setting changed in the browser is still set at the next |:MDView-start|,
+  kept in `stdpath("data")/mdview/settings.json`. What `setup()` names wins:
+  the browser changes it for the running session only.
+
 :MDView refresh                                            *:MDView-refresh*
   Re-reads the files changed on disk (never one with unsaved changes) and
   pushes every previewed document again; the same as the Sync button of the

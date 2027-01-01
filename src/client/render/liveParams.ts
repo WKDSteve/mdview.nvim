@@ -9,7 +9,7 @@ import type { EditStateStorage } from './editState';
 
 const KEY_PREFIX = 'mdview-params:';
 /** The URL parameters a control message may replace. */
-const NAMES = ['theme', 'hl', 'extlinks', 'linkclick', 'sync', 'fields'] as const;
+const NAMES = ['theme', 'hl', 'extlinks', 'linkclick', 'sync', 'fields', 'controls'] as const;
 export type LiveParam = (typeof NAMES)[number];
 
 function defaultStorage(): EditStateStorage | null {

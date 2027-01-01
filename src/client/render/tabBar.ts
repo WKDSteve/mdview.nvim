@@ -235,7 +235,8 @@ function bar(doc: Document, id: BarId, onPick: (href: string) => void): HTMLElem
   if (id !== 'mdview-tabbar') installReorder(nav, onPick);
   // After the bars that come before it, before the document.
   const order = BARS.findIndex(b => b.id === id);
-  let after: Element | null = null;
+  // (The head of the frame, if it is shown, stays above all bars.)
+  let after: Element | null = doc.getElementById('mdview-frame-head');
   for (const before of BARS.slice(0, order)) {
     after = doc.getElementById(before.id) ?? after;
   }

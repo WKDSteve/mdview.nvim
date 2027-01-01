@@ -164,6 +164,17 @@ describe("launcher.resolve_browser_url", function()
     end)
   end)
 
+  it("controls adds controls=1 only when on", function()
+    with_clean_state(function()
+      bcfg.defaults.open_url = nil
+      state.set_token("t")
+      bcfg.defaults.controls = false
+      assert.is_nil(query_of(launcher.resolve_browser_url({ key = "k" })).controls)
+      bcfg.defaults.controls = true
+      assert.are.equal("1", query_of(launcher.resolve_browser_url({ key = "k" })).controls)
+    end)
+  end)
+
   it("tab_bar adds tabbar=1 only when on", function()
     with_clean_state(function()
       bcfg.defaults.open_url = nil

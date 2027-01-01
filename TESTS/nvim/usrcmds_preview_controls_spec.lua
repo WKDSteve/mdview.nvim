@@ -56,6 +56,37 @@ teardown(function()
   vim.notify = orig_notify
 end)
 
+describe("usrcmds.controls", function()
+  local controls = require("mdview.bindings.usrcmds.controls")
+
+  it("records the choice without a session", function()
+    state.set_server(nil)
+    bcfg.defaults.controls = false
+    sent = nil
+    controls.run()
+    assert.is_true(bcfg.defaults.controls)
+    assert.is_nil(sent)
+    controls.run("sideways")
+    assert.is_true(bcfg.defaults.controls)
+    controls.run("off")
+    assert.is_false(bcfg.defaults.controls)
+  end)
+
+  it("tells every open tab once a session is running", function()
+    local told
+    local orig = control.broadcast
+    control.broadcast = function(fields)
+      told = fields
+      return true
+    end
+    state.set_server({ stub = true })
+    controls.run("off")
+    state.set_server(nil)
+    control.broadcast = orig
+    assert.are.same({ controls = false }, told)
+  end)
+end)
+
 describe("usrcmds.blanklines", function()
   it("records the choice without a session, without calling control.send", function()
     state.set_server(nil)

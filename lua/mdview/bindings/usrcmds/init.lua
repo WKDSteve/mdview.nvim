@@ -34,6 +34,7 @@ local images = require("mdview.bindings.usrcmds.images")
 local breadcrumbs = require("mdview.bindings.usrcmds.breadcrumbs")
 local overlay = require("mdview.bindings.usrcmds.overlay")
 local blanklines = require("mdview.bindings.usrcmds.blanklines")
+local controls = require("mdview.bindings.usrcmds.controls")
 local selection = require("mdview.bindings.usrcmds.selection")
 local paragraph = require("mdview.bindings.usrcmds.paragraph")
 local edit = require("mdview.bindings.usrcmds.edit")
@@ -643,6 +644,23 @@ function M.attach()
       desc = "Show every blank line as extra space, or collapse them (CommonMark default); no argument toggles",
       run = function(ctx)
         blanklines.run(ctx.args.action)
+      end,
+    },
+
+    {
+      path = { "controls" },
+      args = {
+        {
+          name = "action",
+          type = "STRING",
+          optional = true,
+          values = controls.actions,
+          desc = "Show the controls around the document, or the plain preview",
+        },
+      },
+      desc = "Show side bars, outline, status bar and options around the preview, or not; no argument toggles",
+      run = function(ctx)
+        controls.run(ctx.args.action)
       end,
     },
 

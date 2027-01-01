@@ -814,6 +814,37 @@ in the buffer or group bar and for "Open in a new Neovim buffer"
 - **Module:** `lua/mdview/core/tab_bar.lua`, `lua/mdview/core/file_picker.lua`,
   `src/client/render/tabBar.ts`, `src/client/render/filePicker.ts`
 
+## All controls in the browser
+
+"Show all controls" at the end of the group bar (or `:MDView controls on`) puts
+the controls around the document:
+
+- **Side bars** for files, view, writing, presenting, language and session, with
+  the switches that are used most.
+- **Over the document:** Rendered or Source, Edit, Hold, Copy, and the outline.
+- **Outline** on the right: the headings, where you are, and words, lines and
+  tasks of the file.
+- **Status bar:** whether Neovim answers, scrolling along, saved or not,
+  language, style and zoom.
+- **Options:** every setting the page may change, by group and with a search.
+  "Only in the config" lists the others, each with the reason.
+- **Ctrl+K** (Cmd+K on a Mac): all commands, each with its `:MDView` command.
+
+A switch does what its command does, and a command run in Neovim moves the
+switch. mdview remembers what was changed here, and `setup()` wins
+([how](../configuration.md#what-the-browser-remembers)). In a narrow window the
+side bar and the outline lie over the document; Escape closes them. Which panel
+is open and "Use the full width" are kept by the browser.
+
+Without the controls the page fetches nothing of them. They need a way back to
+Neovim, such as `experimental.click_navigate` (on by default); when Neovim does
+not answer, the side bar says so, and the outline, Copy and Source still work.
+The standalone preview does not have them yet.
+
+- **Module:** `src/client/frame/`, `src/client/render/controlsButton.ts`, `lua/mdview/bindings/usrcmds/controls.lua`, `lua/mdview/core/remember.lua`
+- **Usercmds:** `:MDView controls [on|off|toggle]`
+- **Config:** `browser.controls` (default `false`)
+
 ## Messages in the preview
 
 What Neovim has to tell the person at the preview (a buffer was closed, a file

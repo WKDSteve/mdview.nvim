@@ -1588,6 +1588,49 @@ body.mdview-tabbar-on #mdview-root {
   }
 }
 
+/* "Show all controls" (render/controlsButton.ts): at the end of the group bar,
+   in sight while the groups scroll under it; without that bar at the lower edge,
+   after "Copy" and "Rendered | Source". */
+.mdview-controls-button {
+  position: fixed;
+  left: 17.5rem;
+  bottom: 0.75rem;
+  z-index: 30;
+  min-height: 24px;
+  padding: 0.25rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  background: rgb(15, 23, 42);
+  color: #fff;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.mdview-tabbar button.mdview-controls-button {
+  position: sticky;
+  inset-inline-end: -6px;
+  z-index: 1;
+  align-items: center;
+  margin-block-start: -3px;
+  margin-inline: auto -6px;
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 0;
+  background: rgb(15, 23, 42);
+}
+.mdview-tabbar button.mdview-controls-button:hover {
+  background: rgb(51, 65, 85);
+}
+.mdview-controls-button[hidden],
+.mdview-tabbar button.mdview-controls-button[hidden] {
+  display: none;
+}
+@media print {
+  .mdview-controls-button {
+    display: none;
+  }
+}
+
 /* "session stopped" / "waiting for mdview" */
 .mdview-session-note {
   opacity: 0.6;

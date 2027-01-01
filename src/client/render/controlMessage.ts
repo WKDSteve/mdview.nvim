@@ -75,6 +75,8 @@ export interface ControlMessage {
   linkClick?: string;
   syncCheckboxes?: boolean;
   syncFields?: boolean;
+  /** The controls around the document (frame/). */
+  controls?: boolean;
   /** What the page may switch in Neovim (render/settings). */
   settings?: Settings;
 }
@@ -169,6 +171,7 @@ export function parseControl(json: string): ControlMessage | null {
   if (typeof raw.linkClick === 'string') msg.linkClick = raw.linkClick;
   if (typeof raw.syncCheckboxes === 'boolean') msg.syncCheckboxes = raw.syncCheckboxes;
   if (typeof raw.syncFields === 'boolean') msg.syncFields = raw.syncFields;
+  if (typeof raw.controls === 'boolean') msg.controls = raw.controls;
   const settings = parseSettings(raw.settings);
   if (settings !== undefined) msg.settings = settings;
   return msg;

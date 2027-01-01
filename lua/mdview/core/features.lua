@@ -208,6 +208,16 @@ M.list = {
     since = "v0.4.22",
     client = true,
   },
+  -- An older client ignores it and stays the plain preview.
+  {
+    id = "controls",
+    label = "the controls around the preview (browser.controls)",
+    since = "v0.4.22",
+    client = true,
+    used = function(browser)
+      return browser.controls == true
+    end,
+  },
   -- The poller falls back to one request per queue.
   { id = "events", label = "one poll request per tick (GET /events)", since = "v0.4.7", relay = true },
 }

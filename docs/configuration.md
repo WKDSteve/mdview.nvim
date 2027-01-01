@@ -67,6 +67,7 @@ Partial nested overrides merge recursively — `{ browser = { browser = "firefox
 | `browser.link_click` | `"same_tab"` | What a plain click on a relative link does: `"same_tab"` follows it in this tab (Ctrl/Cmd or middle click opens a [tab of its own](FEATURES/PREVIEW.md#several-tabs)), `"new_tab"` the other way round. Needs `experimental.click_navigate`. |
 | `browser.reuse_orphan_tab` | `true` | A session that ends leaves its tab waiting (up to 30 minutes), and the next `:MDView start` on the same port takes it over instead of opening a second one. `false`: the tab closes itself. Not used with `open_mode = "isolated"`. See [PREVIEW.md](FEATURES/PREVIEW.md#reusing-the-tab-of-an-ended-session). |
 | `browser.click_sets_cursor` | `false` | A click on the text of the preview puts the Neovim cursor there. Switch at runtime with `:MDView clickcursor`. See [PREVIEW.md](FEATURES/PREVIEW.md#click-sets-the-cursor). |
+| `browser.controls` | `false` | Show the preview with [all controls](FEATURES/PREVIEW.md#all-controls-in-the-browser) around the document: side bars, outline, status bar, options and a list of all commands. `false` starts with the plain preview and a button "Show all controls". Switch at runtime with that button or `:MDView controls`. |
 | `browser.tab_bar` | `false` | A bar of the Neovim tabs at the top of the preview; a click there switches Neovim to that tab, and the preview follows. Clicks need `experimental.click_navigate` (on by default). Switch at runtime with `:MDView tabbar`. See [PREVIEW.md](FEATURES/PREVIEW.md#tab-bar). |
 | `browser.buffer_bar` | `false` | A bar of the listed Neovim buffers at the top of the preview; a click there shows that buffer in the current window, the × next to it closes it. Clicks need `experimental.click_navigate`. Switch at runtime with `:MDView bufferbar`. See [PREVIEW.md](FEATURES/PREVIEW.md#buffer-bar-and-group-bar). The buffers stand in the order of `vim.t.bufs` when a buffer line keeps one (ui.nvim, NvChad), see [the order of the buffers](FEATURES/PREVIEW.md#buffer-bar-and-group-bar). |
 | `browser.auto_reload` | `true` | Keep every loaded file buffer (hidden ones and other tabs too) and the previews of them current when a file is changed on disk (Claude, a formatter, `git checkout`), by watching their folders. A buffer with unsaved changes is never touched (the bars mark it), nor a deleted file. See [PREVIEW.md](FEATURES/PREVIEW.md#reload-on-external-changes). |
@@ -98,3 +99,17 @@ Partial nested overrides merge recursively — `{ browser = { browser = "firefox
 | `file_log` / `file_log_path` | `false` / `nil` | Persistent logging of the relay's output; `nil` writes below `stdpath("log")/mdview/`. Also `:MDView file-log`. See [OPERATIONS.md](FEATURES/OPERATIONS.md#persistent-relay-log-mdview-file-log). |
 | `debug` / `debug_preview` | `false` / `false` | For troubleshooting: `debug` echoes the relay's output into Neovim, `debug_preview` notifies on every push (that is per keystroke). |
 | `log_buffer_name` | `"mdview://logs"` | Name of the buffer the log is shown in. |
+
+## What the browser remembers
+
+A setting changed in the browser (the [options and side
+bars](FEATURES/PREVIEW.md#all-controls-in-the-browser) of the preview) is still
+set the next time you run `:MDView start`. `setup()` wins: an option your config
+names starts with that value every time, and the browser changes it only until
+the session ends. Such an option is marked "from your config" in the options.
+
+What is remembered stands in `stdpath("data")/mdview/settings.json`. "Reset" in
+the options takes one setting out of it; deleting the file takes out all. A
+value in it that mdview does not know is left out. A change by a `:MDView`
+command is not remembered, and neither are the display language, the shown keys
+and the file log.

@@ -1,7 +1,7 @@
 -- The :MDView commands of the bindings checklist that only show in a real preview (BINDINGS-RUNTIME-CHECKLIST.md,
 -- section ":MDView"), with the relay of this checkout and the client bundle in a real page: :MDView start opens the
 -- preview, :MDView open a second tab on the same session, :MDView weblogs the relay's output; the overlay TOC, the
--- section cursor, blank lines, reveal, sync pause, pin and the theme change what the page shows. The browser adapter is replaced by a recorder (the page target opens what it was handed), as in
+-- section cursor, blank lines, reveal, sync pause, pin, the theme and the controls change what the page shows. The browser adapter is replaced by a recorder (the page target opens what it was handed), as in
 -- mdview-bars-page. mdview-bindings-commands and -views check the same commands up to the relay, without a page.
 --   testing sheets step mdview.bindings-live --headed
 local SETUP = [[
@@ -177,6 +177,16 @@ return {
       note = ":MDView theme tokyonight-dark turns the open page dark",
     },
     { on = "editor", expect = [[#_G.opened == _G.before]], note = "without a new tab" },
+    -- controls
+    { on = "editor", keys = ":MDView controls on<CR>" },
+    {
+      on = "page",
+      wait = "document.querySelector('#mdf-status')?.textContent.includes('Neovim connected') === true",
+      timeout = 15000,
+      note = ":MDView controls on puts the controls around the document",
+    },
+    { on = "editor", keys = ":MDView controls off<CR>" },
+    { on = "page", wait = "!document.querySelector('#mdf-status')", timeout = 5000, note = "and off takes them away" },
   },
   manual = {
     "The page in the real default browser: :MDView start opens one tab and the focus goes back to Neovim; the tokyonight-dark page, the dimmed sections and the blank lines read well",

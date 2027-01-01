@@ -27,6 +27,7 @@ local SIDE_FIELDS = {
   linkClick = true,
   syncCheckboxes = true,
   syncFields = true,
+  controls = true,
 }
 
 ---@internal

@@ -192,7 +192,7 @@ rendering in the hover, for instance).
 
 ## Settings from the page
 
-Groundwork for controls in the preview; there is no button for it yet.
+What [all controls in the browser](PREVIEW.md#all-controls-in-the-browser) use.
 `core/settings.lua` holds one list of settings and one of actions. The page
 asks over `/nav`, so the relay needs no new route:
 
@@ -205,7 +205,9 @@ asks over `/nav`, so the relay needs no new route:
 
 The answer is the control field `settings`: every setting with its group, kind,
 allowed values, current value, whether `setup()` names it (`fromConfig`) and
-whether it differs from that (`changed`). A change lasts for the session. A
+whether it differs from that (`changed`). `core/remember.lua` keeps a change for
+the next session, unless `setup()` names the option; those go back when the
+session ends. A
 refused one sends the lists again, so a control that moved goes back. What the
 page may not do is in [SECURITY.md](SECURITY.md#what-the-page-may-change).
 

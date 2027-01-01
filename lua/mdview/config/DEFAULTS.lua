@@ -56,6 +56,7 @@
 ---@field tab_bar boolean a bar of the Neovim tabs at the top of the preview; a click there switches Neovim to that tab (default false; needs experimental.click_navigate). Switch at runtime with `:MDView tabbar`, passed to the client as ?tabbar=1 and pushed live
 ---@field buffer_bar boolean a bar of the listed Neovim buffers at the top of the preview; a click there shows that buffer in the current window (default false; needs experimental.click_navigate). Switch at runtime with `:MDView bufferbar`
 ---@field group_bar boolean a bar of the Neovim tabs, each with the buffers shown in it; a click there switches Neovim to that tab and buffer (on by default; set false to leave it out; needs experimental.click_navigate). Switch at runtime with `:MDView groupbar`. Its fixed column at the start holds the file explorer icon and, with case_dir set, the case folder icon above it
+---@field controls boolean show the preview with its controls around the document: side bars, outline, status bar, options (default false: the plain preview, with a button that shows them). Switch at runtime with `:MDView controls` or in the page, passed to the client as ?controls=1 and pushed live
 ---@field auto_reload boolean reload the loaded file buffers (hidden ones and other tabs too) when their files change on disk behind Neovim's back (Claude, a formatter, git) and push them to every preview that shows them (default true); a buffer with unsaved changes is never touched, the bars mark it instead
 ---@field auto_reload_ms integer how often all of them are checked as a safety net, in ms (default 5000, at least 200); the changes themselves are seen at once by directory watchers
 ---@field case_dir string|nil a folder the case icon of the group bar opens the file explorer in (e.g. "~/Cases"; `~` and $VARS are expanded); nil (default) leaves the icon out
@@ -322,6 +323,9 @@ return {
     -- On by default: it shows where every buffer lives and its explorer icon
     -- opens files; set false to leave it out.
     group_bar = true,
+    -- Show the preview with its controls around the document: side bars, the
+    -- outline, a status bar, the options (`:MDView controls`).
+    controls = false,
     -- Reload the buffer in front when its file changes on disk behind Neovim's
     -- back (Claude, a formatter, git), so the preview follows without focusing
     -- Neovim first. A buffer with unsaved changes is never touched.
