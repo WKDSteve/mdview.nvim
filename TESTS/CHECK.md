@@ -33,6 +33,7 @@ mirror); `testing sheets step <id>` shows them one by one.
 | `browser.behavior`: `reuse`, `new_tab`, `manual` with two files | `mdview.behavior` | - |
 | `click_navigate`: a relative link opens the file, the preview follows; a missing file | `mdview.from-page` | `TESTS/client/clickNav*.test.ts` |
 | `reverse_scroll`: the cursor follows the page; a click sets the cursor; a saved block | `mdview.from-page` | `TESTS/client/` (scrollSync, clickCursor, blockEdit) |
+| A click on the box of `1. [ ]`, `1) [ ]`, `> - [ ]`, with Neovim and standalone: that one character changes | `mdview.checkbox-page` | the same sheet |
 | `webtransport`: relay flag, URL, the preview on the WebSocket | `mdview.webtransport` | `TESTS/client/transportFactory.test.ts` |
 | `:MDView start` on Linux up to `xdg-open`; `:MDView write` without a session | `mdview.open-default` | - |
 | `any_file` 1 to 4: open, scroll, breadcrumbs and export, terminal/help/quickfix/log left out | `mdview.any-file` | `TESTS/client/` (languageForPath, fileKind) |
