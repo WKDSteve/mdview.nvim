@@ -1,8 +1,7 @@
 -- The :MDView commands of the bindings checklist that only show in a real preview (BINDINGS-RUNTIME-CHECKLIST.md,
 -- section ":MDView"), with the relay of this checkout and the client bundle in a real page: :MDView start opens the
 -- preview, :MDView open a second tab on the same session, :MDView weblogs the relay's output; the overlay TOC, the
--- section cursor, blank lines, reveal, sync pause and pin change what the page shows; :MDView theme re-opens it in
--- the theme. The browser adapter is replaced by a recorder (the page target opens what it was handed), as in
+-- section cursor, blank lines, reveal, sync pause, pin and the theme change what the page shows. The browser adapter is replaced by a recorder (the page target opens what it was handed), as in
 -- mdview-bars-page. mdview-bindings-commands and -views check the same commands up to the relay, without a page.
 --   testing sheets step mdview.bindings-live --headed
 local SETUP = [[
@@ -172,19 +171,12 @@ return {
     { on = "editor", lua = [[_G.before = #_G.opened; return _G.before]] },
     { on = "editor", keys = ":MDView theme tokyonight-dark<CR>" },
     {
-      on = "editor",
-      wait = [[#_G.opened > _G.before and _G.opened[#_G.opened]:find("theme=tokyonight%-dark") ~= nil]],
-      timeout = 5000,
-      note = ":MDView theme tokyonight-dark re-opens the preview in the theme",
-    },
-    { on = "editor", lua = [[return _G.opened[#_G.opened] ]], as = "themed" },
-    { on = "page", open = "${themed}" },
-    {
       on = "page",
       wait = "document.documentElement.getAttribute('data-theme') === 'dark' && !!" .. ROOT .. "?.querySelector('h1')",
       timeout = 15000,
-      note = "the page is dark",
+      note = ":MDView theme tokyonight-dark turns the open page dark",
     },
+    { on = "editor", expect = [[#_G.opened == _G.before]], note = "without a new tab" },
   },
   manual = {
     "The page in the real default browser: :MDView start opens one tab and the focus goes back to Neovim; the tokyonight-dark page, the dimmed sections and the blank lines read well",
