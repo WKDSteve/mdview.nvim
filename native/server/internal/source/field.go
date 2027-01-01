@@ -96,9 +96,9 @@ func tagHasName(tag string, from int, want string) bool {
 
 // SetFieldValue writes `value` into the field named `name` in the file at
 // `path`: a <textarea name="…">…</textarea> body, or an <input name="…">'s
-// `value` attribute (replaced if present, inserted otherwise). It is a no-op
-// (nil error) when no such field exists — a re-render can race an edit, and
-// declining is safer than guessing.
+// `value` attribute (replaced if present, inserted otherwise). Without such a
+// field it writes nothing and returns ErrNoTarget — a re-render can race an edit,
+// and declining is safer than guessing.
 func SetFieldValue(path, name, value string) error {
 	writeMu.Lock()
 	defer writeMu.Unlock()
@@ -132,7 +132,7 @@ func SetFieldValue(path, name, value string) error {
 		return writeThrough(target, []byte(s[:loc[0]]+newTag+s[loc[1]:]), content, perm)
 	}
 
-	return nil // no field with that name; decline
+	return ErrNoTarget
 }
 
 // setInputValue returns `tag` with its value attribute set to `value`

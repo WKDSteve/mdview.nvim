@@ -43,11 +43,19 @@ export function writeBackUrl(route: string, target: WriteBackTarget): string {
 }
 
 /** What became of a write-back, for the message shown to the person editing. */
-export type WriteBackResult = 'ok' | 'stale' | 'readonly' | 'too-large' | 'refused' | 'offline';
+export type WriteBackResult =
+  | 'ok'
+  | 'stale'
+  | 'no-target'
+  | 'readonly'
+  | 'too-large'
+  | 'refused'
+  | 'offline';
 
 /** The text shown for a result that is not `ok`. */
 export const WRITE_BACK_MESSAGES: Record<Exclude<WriteBackResult, 'ok'>, string> = {
   stale: 'Not saved: those lines changed in the source meanwhile.',
+  'no-target': 'Not saved: the preview cannot change this in the source.',
   readonly: 'Not saved: the file is read-only.',
   'too-large': 'Not saved: the block is too large to send.',
   // 403 is also a missing --edit or a wrong token: say only what is known.
@@ -63,6 +71,7 @@ export const WRITE_BACK_MESSAGES: Record<Exclude<WriteBackResult, 'ok'>, string>
 export function resultOfStatus(status: number, body = ''): WriteBackResult {
   if (status >= 200 && status < 300) return 'ok';
   if (status === 409) return 'stale';
+  if (status === 422) return 'no-target';
   if (status === 403 && body.includes('read-only')) return 'readonly';
   if (status === 413) return 'too-large';
   return 'refused';

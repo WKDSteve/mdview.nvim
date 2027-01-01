@@ -962,13 +962,16 @@ func writeBackParams(w http.ResponseWriter, r *http.Request, watchKey string) (q
 }
 
 // writeBackFailed answers a failed write to the watched file: a stale edit is a
-// conflict, a read-only file is forbidden, anything else is a server error.
+// conflict, a read-only file is forbidden, a place with nothing to change is
+// unprocessable, anything else is a server error.
 func writeBackFailed(w http.ResponseWriter, what string, err error) {
 	switch {
 	case errors.Is(err, source.ErrStale):
 		http.Error(w, "lines changed", http.StatusConflict)
 	case errors.Is(err, source.ErrReadOnly):
 		http.Error(w, "the file is read-only", http.StatusForbidden)
+	case errors.Is(err, source.ErrNoTarget):
+		http.Error(w, "nothing to change there", http.StatusUnprocessableEntity)
 	default:
 		fmt.Printf("[%s] %v\n", what, err)
 		http.Error(w, what+" failed", http.StatusInternalServerError)

@@ -18,6 +18,13 @@ import (
 // applied to whatever happens to be there.
 var ErrStale = errors.New("lines changed since the preview was rendered")
 
+// ErrNoTarget is returned when the source has nothing at the named place that
+// can be changed: no task marker on that line, no field with that name. The
+// preview renders more than can be written back (a box in a list inside a
+// list item, "- - [ ] a"), so this happens without any edit in between, and
+// saying nothing would leave the preview with a change that was never saved.
+var ErrNoTarget = errors.New("nothing to change there in the source")
+
 // ErrReadOnly is returned for a file whose owner-write bit is off. Replacing it
 // by rename would succeed on Unix anyway, so the check is explicit: a write
 // protected document is not rewritten by a browser click.

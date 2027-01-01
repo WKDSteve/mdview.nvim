@@ -1,6 +1,9 @@
 package source
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestSetFieldValue_InsertsInputValue(t *testing.T) {
 	path := writeTemp(t, `# T
@@ -93,8 +96,8 @@ func TestSetFieldValue_ValueWithDollar(t *testing.T) {
 
 func TestSetFieldValue_DeclinesUnknownName(t *testing.T) {
 	path := writeTemp(t, `<input name="a" type="text">`)
-	if err := SetFieldValue(path, "nope", "x"); err != nil {
-		t.Fatal(err)
+	if err := SetFieldValue(path, "nope", "x"); !errors.Is(err, ErrNoTarget) {
+		t.Fatalf("err = %v, want ErrNoTarget", err)
 	}
 	if read(t, path) != `<input name="a" type="text">` {
 		t.Fatal("content changed for an unknown field name")

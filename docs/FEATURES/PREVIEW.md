@@ -863,7 +863,9 @@ who owns the document:
 Only the one marker character changes — indentation, quote and list markers,
 line ending and the item text are all preserved. A line that no longer holds a
 task marker (a re-render racing a rapid edit) is left untouched rather than
-corrupted.
+corrupted. The same goes for a box the preview shows but cannot write back, such
+as one in a list inside a list item (`- - [ ] a`): it goes back to what the
+source says, and the preview says "Not saved: …".
 
 Which buffer is written is decided by Neovim, not by the request: it is the
 document Neovim last pushed into the tab's room (a content push or a buffer

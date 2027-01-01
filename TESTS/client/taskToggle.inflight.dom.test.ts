@@ -5,6 +5,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { enableTaskCheckboxes, installTaskToggle } from '../../src/client/render/taskToggle';
+import { sendToggle } from '../../src/client/render/toggleSend';
 
 const HTML = '<ul><li data-sourcepos="3:1-3:11"><input type="checkbox" disabled> alpha</li></ul>';
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -89,5 +90,32 @@ describe('refused toggles with several clicks in flight', () => {
     pending[1].resolve(false);
     await flush();
     expect(box.checked).toBe(false);
+  });
+});
+
+describe('the answer of the relay', () => {
+  // "- - [ ] a": rendered as a box, but not a line the relay can write.
+  const text = '- - [ ] alpha\n';
+  const answered = async (status: number) => {
+    const root = document.createElement('div');
+    root.innerHTML = HTML.replace('3:1-3:11', '1:3-1:13');
+    document.body.appendChild(root);
+    enableTaskCheckboxes(root);
+    const fetchFn = (async () => new Response(null, { status })) as unknown as typeof fetch;
+    const target = { token: 't', key: 'a.md' };
+    installTaskToggle(root, (line, checked) =>
+      sendToggle(fetchFn, target, text, line, checked).then(result => result === 'ok'),
+    );
+    const box = root.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    box.checked = true;
+    box.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await flush();
+    await flush();
+    return box.checked;
+  };
+
+  it('422 (nothing to change there) takes the tick back, 204 keeps it', async () => {
+    expect(await answered(422)).toBe(false);
+    expect(await answered(204)).toBe(true);
   });
 });

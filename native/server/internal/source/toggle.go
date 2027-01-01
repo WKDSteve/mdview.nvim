@@ -39,10 +39,10 @@ func neutralMarker(s string) string {
 }
 
 // ToggleCheckbox flips the task-list checkbox on 1-based line `line` of the file
-// at `path` to `checked`, writing the file back in place. It is a no-op (nil
-// error) when the line doesn't hold a task marker — a re-render can briefly race
-// a rapid edit, and refusing to write garbage is safer than trusting a stale
-// line number.
+// at `path` to `checked`, writing the file back in place. A line without a task
+// marker is ErrNoTarget and a line past the end ErrStale: a re-render can briefly
+// race a rapid edit, and refusing to write garbage is safer than trusting a
+// stale line number. A box that is in that state already is no error.
 //
 // Only the one marker character changes; the rest of the line, the line ending,
 // and every other line are preserved exactly (also in a file whose lines end
@@ -71,8 +71,8 @@ func ToggleCheckboxIf(path string, line int, checked bool, expected string) erro
 
 	lines := strings.Split(string(content), "\n") // a CRLF line keeps its "\r"
 	if line > len(lines) {
-		// Stale line number (file shrank since render) — decline silently.
-		return nil
+		// Stale line number: the file shrank since the render.
+		return ErrStale
 	}
 
 	text := strings.TrimSuffix(lines[line-1], "\r")
@@ -90,7 +90,7 @@ func ToggleCheckboxIf(path string, line int, checked bool, expected string) erro
 	m := taskMarker.FindStringSubmatch(text)
 	if m == nil {
 		// Not a checkbox line — decline rather than corrupt it.
-		return nil
+		return ErrNoTarget
 	}
 
 	want := " "

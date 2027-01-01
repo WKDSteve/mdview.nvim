@@ -1,6 +1,9 @@
 package source
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 // The same cases as TESTS/nvim/field_parity_spec.lua: Go and Lua must write
 // byte-identical output for them.
@@ -23,8 +26,9 @@ func TestSetFieldValue_ParityCases(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			path := writeTemp(t, c.src+"\n")
-			if err := SetFieldValue(path, c.field, c.value); err != nil {
-				t.Fatal(err)
+			err := SetFieldValue(path, c.field, c.value)
+			if refused := c.want == c.src; refused && !errors.Is(err, ErrNoTarget) || !refused && err != nil {
+				t.Fatalf("err = %v, refused: %v", err, refused)
 			}
 			if got, want := read(t, path), c.want+"\n"; got != want {
 				t.Fatalf("got %q want %q", got, want)

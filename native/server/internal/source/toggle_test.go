@@ -1,6 +1,7 @@
 package source
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -82,8 +83,8 @@ func TestToggleCheckbox_NoOpWhenAlreadyInState(t *testing.T) {
 
 func TestToggleCheckbox_DeclinesNonCheckboxLine(t *testing.T) {
 	path := writeTemp(t, "# heading\n\njust a paragraph\n")
-	if err := ToggleCheckbox(path, 3, true); err != nil {
-		t.Fatal(err)
+	if err := ToggleCheckbox(path, 3, true); !errors.Is(err, ErrNoTarget) {
+		t.Fatalf("err = %v, want ErrNoTarget", err)
 	}
 	if read(t, path) != "# heading\n\njust a paragraph\n" {
 		t.Fatal("a non-checkbox line was modified")
@@ -92,8 +93,8 @@ func TestToggleCheckbox_DeclinesNonCheckboxLine(t *testing.T) {
 
 func TestToggleCheckbox_DeclinesStaleLineNumber(t *testing.T) {
 	path := writeTemp(t, "- [ ] only line\n")
-	if err := ToggleCheckbox(path, 99, true); err != nil {
-		t.Fatal(err)
+	if err := ToggleCheckbox(path, 99, true); !errors.Is(err, ErrStale) {
+		t.Fatalf("err = %v, want ErrStale", err)
 	}
 	if read(t, path) != "- [ ] only line\n" {
 		t.Fatal("content changed for an out-of-range line")
@@ -188,13 +189,14 @@ var markerCases = []struct {
 
 func TestToggleCheckbox_AcceptedLines(t *testing.T) {
 	for _, c := range markerCases {
-		want := c.want
-		if want == "" {
+		want, refused := c.want, c.want == ""
+		if refused {
 			want = c.line
 		}
 		path := writeTemp(t, c.line+"\n")
-		if err := ToggleCheckbox(path, 1, c.checked); err != nil {
-			t.Fatal(err)
+		err := ToggleCheckbox(path, 1, c.checked)
+		if refused && !errors.Is(err, ErrNoTarget) || !refused && err != nil {
+			t.Errorf("%q: err = %v, refused: %v", c.line, err, refused)
 		}
 		if got := read(t, path); got != want+"\n" {
 			t.Errorf("%q: got %q, want %q", c.line, got, want+"\n")

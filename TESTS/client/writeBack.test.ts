@@ -22,7 +22,9 @@ describe('writeBackUrl', () => {
   });
 
   it('leaves doc and expected out when unknown or empty', () => {
-    expect(writeBackUrl('/field', { token: 't', key: 'k', doc: null })).toBe('/field?token=t&key=k');
+    expect(writeBackUrl('/field', { token: 't', key: 'k', doc: null })).toBe(
+      '/field?token=t&key=k',
+    );
     expect(writeBackUrl('/field', { token: 't', key: 'k', doc: '', expected: '' })).toBe(
       '/field?token=t&key=k',
     );
@@ -44,6 +46,7 @@ describe('resultOfStatus', () => {
   it('maps the relay answers to a result', () => {
     expect(resultOfStatus(204)).toBe('ok');
     expect(resultOfStatus(409)).toBe('stale');
+    expect(resultOfStatus(422)).toBe('no-target');
     expect(resultOfStatus(403)).toBe('refused'); // no --edit, a wrong token ...
     expect(resultOfStatus(403, 'the file is read-only\n')).toBe('readonly');
     expect(resultOfStatus(413)).toBe('too-large');
@@ -52,7 +55,14 @@ describe('resultOfStatus', () => {
   });
 
   it('has a message for every result that is not ok', () => {
-    for (const r of ['stale', 'readonly', 'too-large', 'refused', 'offline'] as const) {
+    for (const r of [
+      'stale',
+      'no-target',
+      'readonly',
+      'too-large',
+      'refused',
+      'offline',
+    ] as const) {
       expect(WRITE_BACK_MESSAGES[r]).toMatch(/^Not saved/);
     }
   });
@@ -73,14 +83,18 @@ describe('postJson', () => {
     const fetchFn = vi.fn(async () => {
       throw new TypeError('network down');
     });
-    await expect(postJson(fetchFn as unknown as typeof fetch, '/edit', {})).resolves.toBe('offline');
+    await expect(postJson(fetchFn as unknown as typeof fetch, '/edit', {})).resolves.toBe(
+      'offline',
+    );
   });
 });
 
 describe('writeBackUrl, the longest expected line', () => {
   it('leaves `expected` out above the relay bound (counted in bytes), keeps it at the bound', () => {
     const atBound = 'x'.repeat(MAX_EXPECTED_BYTES);
-    expect(writeBackUrl('/toggle', { token: 't', key: 'k', expected: atBound })).toContain('&expected=');
+    expect(writeBackUrl('/toggle', { token: 't', key: 'k', expected: atBound })).toContain(
+      '&expected=',
+    );
     expect(writeBackUrl('/toggle', { token: 't', key: 'k', expected: atBound + 'x' })).toBe(
       '/toggle?token=t&key=k',
     );
@@ -94,7 +108,9 @@ describe('writeBackUrl, the longest expected line', () => {
 describe('postText / 403 answers', () => {
   it('posts plain text and reports a refusal that says read-only as readonly', async () => {
     const fetchFn = vi.fn(async () => new Response('the file is read-only\n', { status: 403 }));
-    expect(await postText(fetchFn as unknown as typeof fetch, '/toggle', '3:1', true)).toBe('readonly');
+    expect(await postText(fetchFn as unknown as typeof fetch, '/toggle', '3:1', true)).toBe(
+      'readonly',
+    );
     const [, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
     expect(init.body).toBe('3:1');
     expect(init.keepalive).toBe(true);

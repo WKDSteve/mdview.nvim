@@ -134,6 +134,42 @@ func TestHandleToggle_StandaloneStaleLineIs409AndKeyMismatchIs404(t *testing.T) 
 	}
 }
 
+// The preview renders a box for these, or did before the file changed. An answer
+// of 204 would leave it ticked there and nowhere else.
+func TestHandleToggle_StandaloneSaysSoWhenNothingWasToggled(t *testing.T) {
+	const text = "- - [ ] nested\n- [x] done\n"
+	p := mustWriteFile(t, t.TempDir(), "doc.md", text)
+	key := filepath.ToSlash(p)
+	h := handleToggle(relay.NewToggleQueue(), key, p, testToken)
+
+	for body, want := range map[string]int{
+		"1:1": http.StatusUnprocessableEntity,
+		"9:1": http.StatusConflict,
+		"2:1": http.StatusNoContent, // ticked already: preview and file agree
+	} {
+		if rec := togglePost(t, h, key, key, body); rec.Code != want {
+			t.Errorf("%s: status = %d, want %d", body, rec.Code, want)
+		}
+	}
+	if got := readFile(t, p); got != text {
+		t.Fatalf("file changed: %q", got)
+	}
+}
+
+func TestHandleField_StandaloneSaysSoWhenTheFieldIsGone(t *testing.T) {
+	const text = `<input name="title" value="a">` + "\n"
+	p := mustWriteFile(t, t.TempDir(), "doc.md", text)
+	key := filepath.ToSlash(p)
+	h := handleField(relay.NewFieldQueue(), key, p, testToken)
+
+	if rec := fieldPost(t, h, key, key, `{"name":"other","value":"b"}`); rec.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("status = %d, want 422", rec.Code)
+	}
+	if got := readFile(t, p); got != text {
+		t.Fatalf("file changed: %q", got)
+	}
+}
+
 func TestHandleToggle_NeovimModeQueuesTheExpectedLine(t *testing.T) {
 	queue := relay.NewToggleQueue()
 	h := handleToggle(queue, "", "", testToken)
