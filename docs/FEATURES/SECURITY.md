@@ -38,6 +38,19 @@ could otherwise open a WebSocket to the relay using credentials it never saw
 (no token needed for the browser to *initiate* a same-origin-looking
 handshake — Origin is the only signal available to refuse it).
 
+## What the page may change
+
+The page can change settings and run actions in Neovim
+([how](MACHINERY.md#settings-from-the-page)). That is an allow-list: a name that
+is not in it, or a value the setting does not take, is refused, and no text from
+the page is run as a command. Options that start a program, name a path or an
+address, hold a Lua function or decide where text is sent are never changed from
+the page; `M.LOCKED` lists them with the reason, and a spec checks that every
+option is in exactly one of the two lists. Exports (log, breadcrumbs,
+diagnostics) go to their default place; the page cannot name another one.
+
+- **Module:** `lua/mdview/core/settings.lua`
+
 ## Release downloads are checksummed, bounded, and never trusted half-written
 
 `:MDView start` bootstraps the platform-matching `mdview-server` binary and

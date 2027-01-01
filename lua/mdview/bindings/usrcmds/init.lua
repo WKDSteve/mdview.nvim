@@ -87,6 +87,16 @@ local function overlay_enum_desc()
   return out
 end
 
+--- Tell the tabs that show the settings (core/settings) what a command changed.
+--- The module is loaded by the first tab that asks for them.
+---@return nil
+function M.settings_changed()
+  local settings = package.loaded["mdview.core.settings"]
+  if settings then
+    settings.changed()
+  end
+end
+
 ---@return nil
 function M.attach()
   local routes = {
@@ -662,6 +672,15 @@ function M.attach()
   }
 
   vim.list_extend(routes, log_level_routes())
+
+  -- A tab that shows the settings follows what a command changed.
+  for _, route in ipairs(routes) do
+    local run = route.run
+    route.run = function(ctx)
+      run(ctx)
+      M.settings_changed()
+    end
+  end
 
   composer.verb("MDView", {
     desc = "mdview.nvim commands",

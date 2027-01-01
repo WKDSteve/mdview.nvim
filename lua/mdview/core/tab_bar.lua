@@ -609,16 +609,7 @@ local function parse_click(arg)
   return nil
 end
 
---- Neovim is busy (typing, a command line, a pending operator): a switch from
---- outside would cut into it.
----@return string|nil mode
-local function busy()
-  local mode = api.nvim_get_mode()
-  if mode.blocking or mode.mode:sub(1, 1) ~= "n" then
-    return mode.mode
-  end
-  return nil
-end
+local busy = require("mdview.core.busy").mode
 
 --- Show `buf` in the current window of the current tabpage, or move to a
 --- window of it that already shows it.
@@ -719,17 +710,18 @@ end
 ---@param href string
 ---@return nil
 function M.handle(room, href)
+  local arg = href:sub(#M.PREFIX + 1)
+  -- The button of a "Neovim is busy" message: leave the mode, redo the request.
+  -- Also without a bar: the settings and the Copy menu send such messages.
+  if arg == "act:" .. require("mdview.core.busy").ACTION then
+    require("mdview.core.busy").act(room)
+    return
+  end
   if not M.enabled() then
     return
   end
-  local arg = href:sub(#M.PREFIX + 1)
   if arg == M.REFRESH then
     M.push(room)
-    return
-  end
-  -- The button of a "Neovim is busy" message: leave the mode, redo the request.
-  if arg == "act:" .. require("mdview.core.busy").ACTION then
-    require("mdview.core.busy").act(room)
     return
   end
   -- "Sync" at the start of the group bar.

@@ -21,6 +21,12 @@ local SIDE_FIELDS = {
   overlay = true,
   overlays = true,
   clickCursor = true,
+  theme = true,
+  highlighter = true,
+  externalLinks = true,
+  linkClick = true,
+  syncCheckboxes = true,
+  syncFields = true,
 }
 
 ---@internal
@@ -69,7 +75,8 @@ local KEPT = 50
 
 --- The fields whose latest value says all: the lists of the bars (core/tab_bar)
 --- and the open files and the folders of the file dialog (core/file_picker).
-local WHOLE = { tabs = true, buffers = true, groups = true, caseDir = true, openFiles = true, filePlaces = true }
+local WHOLE =
+  { tabs = true, buffers = true, groups = true, caseDir = true, openFiles = true, filePlaces = true, settings = true }
 
 ---@class mdview.control.Kept
 ---@field json string
@@ -277,6 +284,26 @@ function M.reset()
   awaiting = {}
 end
 
+--- The room that also gets what is sent without naming one (`M.also`).
+---@type string|nil
+local also_room = nil
+
+--- Run `fn`; what it sends without naming a room goes to `room` too. For a
+--- request of the page: the tab that asked may not be the one of the current
+--- buffer.
+---@param room string
+---@param fn fun()
+---@return nil
+function M.also(room, fn)
+  local before = also_room
+  also_room = room
+  local ok, err = pcall(fn)
+  also_room = before
+  if not ok then
+    error(err, 0)
+  end
+end
+
 --- Send a live control update to the open preview tab.
 --- No-op when no session is running or no target room can be resolved.
 --- `fields` is the adapter's from then on: while a tab is awaited it is kept
@@ -291,7 +318,8 @@ function M.send(fields, room)
   if not require("mdview.core.state").get_server() then
     return false
   end
-  local key = (type(room) == "string" and room ~= "") and room or target_key.resolve(0)
+  local named = type(room) == "string" and room ~= ""
+  local key = named and room or target_key.resolve(0) or also_room
   if not key then
     return false
   end
@@ -299,10 +327,12 @@ function M.send(fields, room)
   if not json then
     return false
   end
+  local reached = { [key] = true }
   deliver(key, json, fields)
-  if not (type(room) == "string" and room ~= "") and for_side_tabs(fields) then
+  if not named and for_side_tabs(fields) then
     for _, side in ipairs(require("mdview.core.side_tabs").rooms()) do
-      if side ~= key then
+      if not reached[side] then
+        reached[side] = true
         deliver(side, json, fields)
       end
     end
@@ -311,8 +341,12 @@ function M.send(fields, room)
   -- display language belongs to one room and is not repeated.
   if fields.displayLang == nil then
     for _, follower in ipairs(require("mdview.core.lang_rooms").followers(key)) do
+      reached[follower] = true
       deliver(follower, json, fields)
     end
+  end
+  if not named and also_room and not reached[also_room] then
+    deliver(also_room, json, fields)
   end
   return true
 end

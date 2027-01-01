@@ -17,6 +17,42 @@ local M = {}
 ---@type mdview.config.Defaults
 M.defaults = vim.deepcopy(DEFAULTS)
 
+-- What setup() was called with, and the values it led to: runtime commands
+-- write into M.defaults, these two stay (mdview.core.settings).
+---@type table
+local user = {}
+---@type table
+local initial = vim.deepcopy(DEFAULTS)
+
+---@param tbl table
+---@param path string # dotted
+---@return any
+local function at(tbl, path)
+  local value = tbl
+  for key in path:gmatch("[^.]+") do
+    if type(value) ~= "table" then
+      return nil
+    end
+    value = value[key]
+  end
+  return value
+end
+
+--- Whether the last setup() named the option at the dotted `path`.
+---@param path string
+---@return boolean
+function M.is_set(path)
+  return at(user, path) ~= nil
+end
+
+--- The value of the option at the dotted `path` right after the last setup().
+---@param path string
+---@return any
+function M.initial_value(path)
+  local value = at(initial, path)
+  return type(value) == "table" and vim.deepcopy(value) or value
+end
+
 ---Make `target` hold what `source` holds, keeping every table `target` already has in place (the
 ---`browser`/`start` sub-tables other modules point at) and giving it no table of `source`'s.
 ---@internal
@@ -193,6 +229,12 @@ function M.merge(opts)
   if M.defaults.any_file == true then
     M.defaults.ft_pattern = { "*" }
   end
+
+  user = vim.deepcopy(opts or {})
+  if type(user.experimental) == "table" and user.experimental.any_file ~= nil and user.any_file == nil then
+    user.any_file = user.experimental.any_file
+  end
+  initial = vim.deepcopy(M.defaults)
 
   return M.defaults
 end

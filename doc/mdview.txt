@@ -388,7 +388,7 @@ browser.theme ~
   (e.g. `"catppuccin-dark"`) to pin the color scheme. Switch at runtime with
   |:MDView-theme|. Add a theme by dropping a CSS file in src/client/themes/
   (import `_base.css` for the shared structure; optionally override `--code-*`
-  for code colors) and a matching loader in main.ts.
+  for code colors) and an entry in src/client/themes/theme.ts.
 
 browser.highlighter ~
   Code-fence syntax highlighter, applied client-side after each render and
@@ -890,9 +890,9 @@ composer (`lib.nvim.bindings.usercmd.composer`): every subcommand below complete
   `dark-dimmed`, `plain`, `tokyonight`, `catppuccin` (optionally
   `-light`/`-dark` suffixed), or `nvim` / `nvim:<colorscheme>`, and is
   tab-completed. Sets `browser.theme` in the live config and, if a session is
-  running, re-opens the preview so the change applies now (a fresh tab in
-  "default" |mdview-open_mode|, since the old tab can't be closed
-  programmatically). With no argument it reports the current theme.
+  running, changes the open tab at once. Only without an open tab (or with a
+  client older than v0.4.22) the preview is opened anew: a fresh tab in
+  "default" |mdview-open_mode|. With no argument it reports the current theme.
 
 :MDView weblogs                                               *:MDView-weblogs*
   Opens a scratch buffer showing the relay server's captured stdout/stderr

@@ -201,6 +201,13 @@ M.list = {
       return c ~= nil and c ~= false and c ~= "off"
     end,
   },
+  -- An older client never asks for the list, and a new theme opens the preview anew.
+  {
+    id = "live_settings",
+    label = "a new theme without a new tab, and the settings for the page",
+    since = "v0.4.22",
+    client = true,
+  },
   -- The poller falls back to one request per queue.
   { id = "events", label = "one poll request per tick (GET /events)", since = "v0.4.7", relay = true },
 }

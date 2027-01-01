@@ -22,6 +22,7 @@ function M.attach(keymaps)
   if type(lhs) == "string" and lhs ~= "" then
     require("lib.nvim.bindings.keymap.set")("n", lhs, function()
       require("mdview.bindings.usrcmds.write").run("toggle")
+      require("mdview.bindings.usrcmds").settings_changed()
     end, nil, "mdview: toggle write mode (caret + block editing)")
     mapped[#mapped + 1] = lhs
   end

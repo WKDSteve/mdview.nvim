@@ -77,7 +77,7 @@ describe('installClickNav (real DOM)', () => {
     const root = document.createElement('div');
     root.innerHTML = '<a href="other.md">x</a>';
     const send = vi.fn();
-    installClickNav(root, send, parseLinkClick('new_tab'));
+    installClickNav(root, send, () => parseLinkClick('new_tab'));
     clickFirstLink(root);
     clickFirstLink(root, { ctrlKey: true });
     expect(send.mock.calls).toEqual([

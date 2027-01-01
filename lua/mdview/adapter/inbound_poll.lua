@@ -135,6 +135,16 @@ local function handle_nav(key, href, intent)
     tab_bar.handle(key, href)
     return
   end
+  -- A control of the page: change a setting, run an action (core/settings).
+  local settings = require("mdview.core.settings")
+  if settings.is_request(href) then
+    settings.handle(key, href)
+    return
+  end
+  -- Asked for the settings only: a link stays the browser's.
+  if experimental().click_navigate ~= true then
+    return
+  end
   -- "Open in a new Neovim buffer" from the Copy menu (core/new_buffer).
   local new_buffer = require("mdview.core.new_buffer")
   if new_buffer.is_request(href) then
@@ -1098,7 +1108,9 @@ local function wanted()
   local exp = experimental()
   local cfg = require("mdview.config").defaults
   return {
-    nav = exp.click_navigate == true,
+    -- A page that shows the settings (core/settings) asks over the same queue,
+    -- and can switch every other feature here off and on again.
+    nav = exp.click_navigate == true or require("mdview.core.settings").watched(),
     scrollback = exp.reverse_scroll == true,
     cursor = require("mdview.config.browser").defaults.click_sets_cursor == true,
     toggle = cfg.sync_checkboxes ~= false,
@@ -1175,7 +1187,9 @@ end
 local function dispatch(events)
   local want = wanted()
   for _, kind in ipairs(KINDS) do
-    if want[kind] then
+    -- (handle_nav looks itself: the first request for the settings comes before
+    -- anything here knows that a page shows them.)
+    if want[kind] or kind == "nav" then
       apply(kind, events[kind])
     end
   end
@@ -1284,7 +1298,8 @@ local function tick()
   end, WAIT_MS + 5000)
 end
 
---- Start polling. No-op unless at least one inbound feature is enabled.
+--- Start polling. No-op unless at least one inbound feature is enabled: with all of them off, a page cannot change
+--- settings either.
 --- Safe to call repeatedly.
 ---@return nil
 function M.start()

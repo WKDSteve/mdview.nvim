@@ -41,6 +41,10 @@ function M.teardown()
   pcall(require("mdview.bindings.autocmds.auto_reload").stop)
   -- The keycast capture (vim.on_key inside ui.screenkey) runs only during a session.
   pcall(require("mdview.core.keycast").session_ended)
+  local settings = package.loaded["mdview.core.settings"]
+  if settings then
+    settings.reset()
+  end
   -- The shared-relay heartbeat belongs to the session too (detaching from the
   -- relay is :MDView stop's and VimLeavePre's job, not a teardown's).
   pcall(require("mdview.adapter.shared_relay").stop_heartbeat)

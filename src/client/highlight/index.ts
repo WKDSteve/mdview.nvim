@@ -22,28 +22,20 @@ export function parseHighlighter(param: string | null | undefined): HighlighterN
 
 type Applier = (root: HTMLElement) => void | Promise<void>;
 
-let cached: Applier | null = null;
-let loadPromise: Promise<Applier | null> | null = null;
+/** One load per highlighter: the settings can switch to another one. */
+const loads = new Map<HighlighterName, Promise<Applier>>();
 
-async function loadApplier(name: HighlighterName): Promise<Applier | null> {
-  if (name === 'none') return null;
-  if (cached) return cached;
-  if (!loadPromise) {
-    loadPromise = (async () => {
-      if (name === 'shiki') {
-        const m = await import('./shiki');
-        return m.highlightAll;
-      }
-      if (name === 'nvim') {
-        const m = await import('./nvim');
-        return m.highlightAll;
-      }
-      const m = await import('./hljs');
-      return m.highlightAll;
+function loadApplier(name: Exclude<HighlighterName, 'none'>): Promise<Applier> {
+  let load = loads.get(name);
+  if (!load) {
+    load = (async () => {
+      if (name === 'shiki') return (await import('./shiki')).highlightAll;
+      if (name === 'nvim') return (await import('./nvim')).highlightAll;
+      return (await import('./hljs')).highlightAll;
     })();
+    loads.set(name, load);
   }
-  cached = await loadPromise;
-  return cached;
+  return load;
 }
 
 /**
@@ -55,7 +47,7 @@ export async function highlight(name: HighlighterName, root: HTMLElement): Promi
   if (name === 'none') return;
   try {
     const apply = await loadApplier(name);
-    if (apply) await apply(root);
+    await apply(root);
   } catch (err) {
     console.error('[mdview] highlighter failed', err);
   }

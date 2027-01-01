@@ -5,3 +5,9 @@
 // dynamic `import('./themes/*.css')` calls in main.ts.
 
 declare module '*.css';
+
+// The address of a built stylesheet (themes/theme.ts).
+declare module '*.css?url' {
+  const url: string;
+  export default url;
+}

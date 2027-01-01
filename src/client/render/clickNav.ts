@@ -47,7 +47,7 @@ export function parseLinkClick(value: string | null | undefined): LinkClick {
 export function installClickNav(
   root: HTMLElement,
   send: (target: string, intent: LinkIntent) => void,
-  linkClick: LinkClick = 'same_tab',
+  linkClick: () => LinkClick = () => 'same_tab',
 ): void {
   const handle = (ev: MouseEvent): void => {
     if (ev.defaultPrevented || ev.shiftKey || ev.altKey) return;
@@ -60,7 +60,7 @@ export function installClickNav(
     if (target === null) return;
     ev.preventDefault();
     const modified = ev.button === 1 || ev.ctrlKey || ev.metaKey;
-    send(target, modified !== (linkClick === 'new_tab') ? 'new' : 'same');
+    send(target, modified !== (linkClick() === 'new_tab') ? 'new' : 'same');
   };
   root.addEventListener('click', handle);
   root.addEventListener('auxclick', handle);

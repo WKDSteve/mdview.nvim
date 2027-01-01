@@ -21,6 +21,17 @@ M.TIMEOUT_MS = 30000
 --- The id the button sends back (`mdview-tab:act:<id>`).
 M.ACTION = "normal"
 
+--- The mode Neovim is in when a switch from outside would cut into it (typing,
+--- a command line, a pending operator); nil in Normal mode.
+---@return string|nil mode
+function M.mode()
+  local mode = api.nvim_get_mode()
+  if mode.blocking or mode.mode:sub(1, 1) ~= "n" then
+    return mode.mode
+  end
+  return nil
+end
+
 ---@type table<string, { retry: fun(), at: integer }>
 local pending = {}
 

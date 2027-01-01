@@ -2,11 +2,12 @@
 -- Action behind :MDView theme [name] — switch the preview theme at runtime.
 --
 -- Sets browser.theme in the shared config (so the next browser URL carries the
--- new ?theme=) and, if a session is running, re-opens the preview so the change
--- takes effect immediately. In the "default" open_mode this opens a fresh tab
--- with the new theme (the old tab can't be closed programmatically); in
--- "isolated" mode it reuses the isolated browser. Without a running session it
--- just records the choice for the next :MDView start.
+-- new ?theme=) and, if a session is running, tells the open tabs, which change
+-- their stylesheet without a reload. With no tab open, or a client that cannot
+-- do that yet (feature "live_settings"), it opens the preview anew: a fresh tab
+-- in the "default" open_mode (the old tab can't be closed programmatically), the
+-- isolated browser in "isolated" mode. Without a running session it just records
+-- the choice for the next :MDView start.
 
 local state = require("mdview.core.state")
 
@@ -14,8 +15,8 @@ local notify = require("lib.nvim.notify").create("").notify
 
 local M = {}
 
--- Base theme names that ship with the client (must match THEME_LOADERS in
--- src/client/main.ts). A "-light" / "-dark" suffix may be appended to pin the
+-- Base theme names that ship with the client (must match THEME_URLS in
+-- src/client/themes/theme.ts). A "-light" / "-dark" suffix may be appended to pin the
 -- color scheme, so validation checks the base name only.
 ---@type string[]
 M.known = { "github", "dark-dimmed", "plain", "tokyonight", "catppuccin" }
@@ -38,6 +39,31 @@ function M.is_known(name)
     end
   end
   return false
+end
+
+---@param name string
+---@return nil
+local function reopen(name)
+  if require("mdview").open() == false then
+    -- open() said why.
+    notify("[mdview] theme set to " .. name .. " (applies to the next tab: :MDView open)", vim.log.levels.WARN)
+  else
+    notify("[mdview] theme set to " .. name .. " (re-opened preview)", vim.log.levels.INFO)
+  end
+end
+
+--- Whether one of the connected tabs (`rooms`, nil: the relay did not say) is
+--- the one the preview goes to.
+---@param rooms string[]|nil
+---@return boolean
+local function tab_open(rooms)
+  if not rooms then
+    return false
+  end
+  if (require("mdview.config.browser").defaults.behavior or "reuse") ~= "reuse" then
+    return #rooms > 0
+  end
+  return vim.tbl_contains(rooms, require("mdview.helper.target_key").resolve(0))
 end
 
 ---@param name string|nil
@@ -72,11 +98,22 @@ function M.run(name)
     -- browser theme, so only the browser path needs re-opening.
     if require("mdview.config").defaults.open_preview_tab then
       notify("[mdview] theme set to " .. name .. " (the tab preview has no theme)", vim.log.levels.INFO)
-    elseif require("mdview").open() == false then
-      -- open() said why.
-      notify("[mdview] theme set to " .. name .. " (applies to the next tab: :MDView open)", vim.log.levels.WARN)
+    elseif not require("mdview.core.features").available("live_settings") then
+      reopen(name)
     else
-      notify("[mdview] theme set to " .. name .. " (re-opened preview)", vim.log.levels.INFO)
+      require("mdview.adapter.ws_client").tab_rooms(function(rooms)
+        -- The answers of two quick changes can come in either order: only the
+        -- one that still holds is shown.
+        if not state.get_server() or require("mdview.config").defaults.browser.theme ~= name then
+          return
+        end
+        local value = require("mdview.core.nvim_theme").url_value(name)
+        if tab_open(rooms) and require("mdview.adapter.control").broadcast({ theme = value }) then
+          notify("[mdview] theme set to " .. name, vim.log.levels.INFO)
+        else
+          reopen(name)
+        end
+      end)
     end
   else
     notify("[mdview] theme set to " .. name .. " (applies on next :MDView start)", vim.log.levels.INFO)

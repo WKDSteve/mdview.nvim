@@ -42,3 +42,12 @@ export function applyNvimTheme(colors: Record<string, string>, root: HTMLElement
   root.setAttribute('data-theme', scheme);
   root.style.colorScheme = scheme;
 }
+
+/** Take the palette, and light or dark, off `root` again. */
+export function clearNvimTheme(root: HTMLElement): void {
+  for (const name of [...VARIABLES, '--md-border-muted', '--md-quote-border']) {
+    root.style.removeProperty(name);
+  }
+  root.style.removeProperty('color-scheme');
+  root.removeAttribute('data-theme');
+}

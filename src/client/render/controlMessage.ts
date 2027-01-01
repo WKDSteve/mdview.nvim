@@ -20,6 +20,7 @@ import {
   type FilePlaces,
   type OpenFiles,
 } from './filePicker';
+import { parseSettings, type Settings } from './settings';
 import { toastKind, type ToastKind } from './toast';
 
 export interface ControlMessage {
@@ -67,6 +68,15 @@ export interface ControlMessage {
   openFiles?: OpenFiles;
   /** Which folders its two buttons stand for now (render/filePicker). */
   filePlaces?: FilePlaces;
+  /** A theme as `?theme=` names it (themes/theme.ts). */
+  theme?: string;
+  highlighter?: string;
+  externalLinks?: string;
+  linkClick?: string;
+  syncCheckboxes?: boolean;
+  syncFields?: boolean;
+  /** What the page may switch in Neovim (render/settings). */
+  settings?: Settings;
 }
 
 export const MAX_NOTICE_LENGTH = 200;
@@ -153,5 +163,13 @@ export function parseControl(json: string): ControlMessage | null {
   if (openFiles !== undefined) msg.openFiles = openFiles;
   const filePlaces = parsePlaces(raw.filePlaces);
   if (filePlaces !== undefined) msg.filePlaces = filePlaces;
+  if (typeof raw.theme === 'string' && raw.theme !== '') msg.theme = raw.theme;
+  if (typeof raw.highlighter === 'string') msg.highlighter = raw.highlighter;
+  if (typeof raw.externalLinks === 'string') msg.externalLinks = raw.externalLinks;
+  if (typeof raw.linkClick === 'string') msg.linkClick = raw.linkClick;
+  if (typeof raw.syncCheckboxes === 'boolean') msg.syncCheckboxes = raw.syncCheckboxes;
+  if (typeof raw.syncFields === 'boolean') msg.syncFields = raw.syncFields;
+  const settings = parseSettings(raw.settings);
+  if (settings !== undefined) msg.settings = settings;
   return msg;
 }

@@ -190,6 +190,35 @@ rendering in the hover, for instance).
 
 - **Module:** `lua/mdview/adapter/inbound_poll.lua`; server: `events.go`, `relay/nav.go`, `relay/scrollbox.go`
 
+## Settings from the page
+
+Groundwork for controls in the preview; there is no button for it yet.
+`core/settings.lua` holds one list of settings and one of actions. The page
+asks over `/nav`, so the relay needs no new route:
+
+| Request | Effect |
+|---|---|
+| `mdview-set:list` | send the lists; this tab gets every later change, also one made by a `:MDView` command |
+| `mdview-set:<id>=<value>` | change one setting |
+| `mdview-set:reset:<id>` | back to what `setup()` (or the default) says |
+| `mdview-run:<id>[=<arg>]` | run an action |
+
+The answer is the control field `settings`: every setting with its group, kind,
+allowed values, current value, whether `setup()` names it (`fromConfig`) and
+whether it differs from that (`changed`). A change lasts for the session. A
+refused one sends the lists again, so a control that moved goes back. What the
+page may not do is in [SECURITY.md](SECURITY.md#what-the-page-may-change).
+
+`theme`, `highlighter`, `externalLinks`, `linkClick`, `syncCheckboxes` and
+`syncFields` are control fields too: a tab used to read them from its URL only.
+It keeps a change across a reload (`liveParams.ts`, per tab and session).
+
+With every browser-to-Neovim feature off in `setup()` nothing is polled, and
+the page cannot ask either.
+
+- **Module:** `lua/mdview/core/settings.lua`, `lua/mdview/config/init.lua` (`is_set`, `initial_value`),
+  `src/client/render/settings.ts`, `src/client/render/liveParams.ts`, `src/client/themes/theme.ts`
+
 ## Autocommand lifecycle
 
 Autocommands have a real attach/detach lifecycle; user commands do **not** —

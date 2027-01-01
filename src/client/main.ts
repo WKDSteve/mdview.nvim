@@ -21,10 +21,11 @@ import {
 import { imageVersion, renderImageView } from './render/imageView';
 import { renderPlainText } from './render/plainText';
 import { createMermaidView } from './render/mermaid';
-import { parseNvimTheme, applyNvimTheme } from './themes/nvimPalette';
+import { applyTheme } from './themes/theme';
 import { installClickNav, parseLinkClick, type LinkIntent } from './render/clickNav';
 import { pickScrollTarget, fractionInBlock, hasSourcepos } from './render/scrollSync';
 import { markExternalLinks, parseExternalLinkMode } from './render/externalLinks';
+import { applyLiveParams, writeLiveParam, type LiveParam } from './render/liveParams';
 import { resolveLocalImages } from './render/localImages';
 import {
   applyImages,
@@ -98,44 +99,6 @@ import {
 import { noteInDialog, showFiles, updateOpenFiles, updatePlaces } from './render/filePicker';
 import { highlight, parseHighlighter } from './highlight';
 import init, { render_markdown, private_line_ranges } from './wasm-render/mdview_wasm_render.js';
-
-// Available visual themes, each a CSS module under ./themes/. Loaded lazily
-// so only the selected one is fetched. Add a theme by dropping a CSS file
-// here and a matching Lua config value (see lua/mdview/config/DEFAULTS.lua's
-// `render.theme`). The CSS side-effect import applies the stylesheet.
-const THEME_LOADERS: Record<string, () => Promise<unknown>> = {
-  github: () => import('./themes/github.css'),
-  'dark-dimmed': () => import('./themes/dark-dimmed.css'),
-  plain: () => import('./themes/plain.css'),
-  tokyonight: () => import('./themes/tokyonight.css'),
-  catppuccin: () => import('./themes/catppuccin.css'),
-};
-
-// Apply the theme named by the ?theme= URL param (default "github"). A
-// "-light" / "-dark" suffix pins the color scheme (data-theme on <html>);
-// without it, the theme follows the OS prefers-color-scheme.
-async function applyTheme(params: URLSearchParams): Promise<void> {
-  const requested = params.get('theme') || 'github';
-  const palette = parseNvimTheme(requested);
-  if (palette) {
-    // The colors are inline on <html>, so they win over the base theme's.
-    applyNvimTheme(palette, document.documentElement);
-    await THEME_LOADERS.plain();
-    return;
-  }
-  const suffixed = requested.match(/^(.*)-(light|dark)$/);
-  const base = suffixed ? suffixed[1] : requested;
-  if (suffixed) {
-    document.documentElement.setAttribute('data-theme', suffixed[2]);
-  }
-  const load = THEME_LOADERS[base] ?? THEME_LOADERS.github;
-  try {
-    await load();
-  } catch (err) {
-    console.error('[mdview] failed to load theme', requested, err);
-    await THEME_LOADERS.github();
-  }
-}
 
 // Tags a WS message as a scroll-position ping ("<line>/<total>") rather than
 // document content — must match native/server/main.go's scrollMessagePrefix.
@@ -211,13 +174,14 @@ function applyScrollPing(container: HTMLElement, message: string): void {
 
 async function boot() {
   const params = new URLSearchParams(window.location.search);
+  applyLiveParams(params);
 
   // Theme is purely cosmetic — load it fire-and-forget so a slow/failing
   // stylesheet fetch can never block the WASM init or the WebSocket
   // connection (which is what actually renders the document). Awaiting it
   // here previously meant a hung theme import left the page stuck on
   // "mdview loading…" forever.
-  const themed = applyTheme(params);
+  const themed = applyTheme(params.get('theme') ?? 'github');
 
   await init();
 
@@ -285,10 +249,10 @@ async function boot() {
   // Code-fence highlighter chosen per session (?hl= from browser.highlighter).
   // The implementation is lazy-imported inside highlight(), so an unselected
   // highlighter is never loaded.
-  const highlighter = parseHighlighter(params.get('hl'));
+  let highlighter = parseHighlighter(params.get('hl'));
 
   // How external links behave (?extlinks= from browser.external_links).
-  const externalLinkMode = parseExternalLinkMode(params.get('extlinks'));
+  let externalLinkMode = parseExternalLinkMode(params.get('extlinks'));
 
   // Neovim cursor marker (?cursor= from browser.cursor_marker). Track the last
   // cursor line/column so the marker can be re-placed after a re-render too.
@@ -378,6 +342,9 @@ async function boot() {
     }
   };
 
+  // What a plain click on a document link does (?linkclick= from browser.link_click).
+  let linkClick = parseLinkClick(params.get('linkclick'));
+
   // Opt-in click-to-navigate: hand relative-link clicks to Neovim via /nav
   // (the Lua side adds ?nav=1 when experimental.click_navigate is on). Neovim
   // opens the target document, which flows back into this tab via the push path.
@@ -388,7 +355,7 @@ async function boot() {
         clientLog(`nav (${intent}): ${target}`);
         navigateTo(target, intent);
       },
-      parseLinkClick(params.get('linkclick')),
+      () => linkClick,
     );
   }
 
@@ -397,8 +364,9 @@ async function boot() {
   // Neovim edit the buffer (start mode). The change comes back via the push
   // path, so the box stays as set because the document now agrees. Delegated on
   // container (survives innerHTML swaps); enableTaskCheckboxes runs per render.
-  const taskSyncEnabled = params.get('sync') !== '0';
-  if (container && taskSyncEnabled) {
+  let taskSyncEnabled = params.get('sync') !== '0';
+  // (A box that is not enabled sends nothing.)
+  if (container) {
     installTaskToggle(container, (line: number, checked: boolean) => {
       clientLog(`toggle: line ${line} -> ${checked ? 'checked' : 'unchecked'}`);
       // Resolves false when nothing was saved: the box goes back to what the
@@ -422,9 +390,10 @@ async function boot() {
   // committing it (blur/Enter) POSTs {name, value} to /field, which rewrites the
   // value in the source (matched by name — raw HTML has no sourcepos). Gated by
   // ?fields (sync_fields); delegated on container so it survives re-renders.
-  const fieldSyncEnabled = params.get('fields') !== '0';
-  if (container && fieldSyncEnabled) {
+  let fieldSyncEnabled = params.get('fields') !== '0';
+  if (container) {
     installFieldSync(container, (name: string, value: string) => {
+      if (!fieldSyncEnabled) return;
       clientLog(`field: ${name} (${value.length} chars)`);
       // No keepalive: a field value can exceed its 64 KiB limit.
       void postJson(fetch, writeBackUrl('/field', { token, key, doc: currentDocument() }), {
@@ -923,6 +892,41 @@ async function boot() {
         renderDocument(currentText());
       }
     }
+    // What a tab knew only from its URL. Kept for a reload, whose URL is still the old one.
+    const keep = (name: LiveParam, value: string): void => writeLiveParam(token, key, name, value);
+    if (msg.theme !== undefined) {
+      keep('theme', msg.theme);
+      void applyTheme(msg.theme).then(() => {
+        mermaid.refreshTheme();
+        // Shiki writes its colors into the code blocks.
+        if (highlighter === 'shiki') renderDocument(currentText());
+      });
+    }
+    let stale = false;
+    if (msg.highlighter !== undefined) {
+      highlighter = parseHighlighter(msg.highlighter);
+      keep('hl', highlighter);
+      stale = true;
+    }
+    if (msg.externalLinks !== undefined) {
+      externalLinkMode = parseExternalLinkMode(msg.externalLinks);
+      keep('extlinks', externalLinkMode);
+      stale = true;
+    }
+    if (msg.linkClick !== undefined) {
+      linkClick = parseLinkClick(msg.linkClick);
+      keep('linkclick', linkClick);
+    }
+    if (msg.syncCheckboxes !== undefined) {
+      taskSyncEnabled = msg.syncCheckboxes;
+      keep('sync', taskSyncEnabled ? '1' : '0');
+      stale = true;
+    }
+    if (msg.syncFields !== undefined) {
+      fieldSyncEnabled = msg.syncFields;
+      keep('fields', fieldSyncEnabled ? '1' : '0');
+    }
+    if (stale) renderDocument(currentText());
     if (msg.selectionSync !== undefined && container) {
       // `:MDView selection` switching the mirror on/off for this session. The
       // mirror places its rectangles from the renderer's inline source-position

@@ -13,15 +13,16 @@
 
 import { createHighlighter, bundledLanguages, bundledThemes } from 'shiki';
 import { createJavaScriptRegexEngine } from 'shiki/engine/javascript';
+import { currentTheme } from '../themes/theme';
+
 type Highlighter = Awaited<ReturnType<typeof createHighlighter>>;
 
 /** Class prefix of everything the preview decorates a block with. */
 const DECORATION_PREFIX = 'mdview-';
 
-// Map an mdview theme name (?theme=) to a bundled Shiki theme.
+// Map the mdview theme on screen to a bundled Shiki theme.
 function shikiTheme(): string {
-  const params = new URLSearchParams(window.location.search);
-  const requested = (params.get('theme') || 'github').toLowerCase();
+  const requested = currentTheme().toLowerCase();
   // A Neovim palette says light or dark on <html> (themes/nvimPalette.ts).
   const light = requested.startsWith('nvim_')
     ? document.documentElement.getAttribute('data-theme') === 'light'
