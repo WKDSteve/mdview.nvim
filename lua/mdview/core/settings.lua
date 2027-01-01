@@ -40,6 +40,7 @@ M.RUN = "mdview-run:"
 ---@field get (fun(): any)|nil a state that is not in the config
 ---@field set fun(value: any, raw: any) `raw`: the config value, on a reset only
 ---@field accepts (fun(value: string): boolean)|nil for "text"
+---@field session boolean|nil never kept for the next session
 
 ---@class mdview.SettingAction
 ---@field id string
@@ -222,6 +223,17 @@ M.SETTINGS = {
         end
       end
     end,
+  },
+
+  {
+    id = "browser.controls",
+    group = "appearance",
+    label = "Show all controls",
+    hint = "Off leaves the document and the bars",
+    kind = "switch",
+    command = "controls",
+    expose = truthy,
+    set = on_off("controls"),
   },
 
   {
@@ -512,6 +524,7 @@ M.SETTINGS = {
   },
   {
     id = "browser.overlays.keycast",
+    session = true, -- shows what is typed: asked for each time
     group = "presenting",
     label = "Show pressed keys",
     kind = "switch",
@@ -584,6 +597,7 @@ M.SETTINGS = {
 
   {
     id = "browser.display_lang",
+    session = true, -- sends the text of other documents out: asked for each time
     group = "language",
     label = "Show the document in",
     hint = "A language code, or off; the text goes to your translation engine",
@@ -624,6 +638,7 @@ M.SETTINGS = {
   },
   {
     id = "file_log",
+    session = true, -- writes to the disk: asked for each time
     group = "session",
     label = "Write a log file",
     kind = "switch",
@@ -1003,10 +1018,97 @@ function M.watched()
   return next(rooms) ~= nil
 end
 
---- Forget the tabs (the session ended).
+-- ---- what stays -----------------------------------------------------------------------
+
+--- Options setup() names that the page changed, with the value the page left.
+--- They go back when the session ends.
+---@type table<string, { now: any }>
+local borrowed = {}
+
+---@param path string
+---@param value any
+---@return nil
+local function write_option(path, value)
+  write(path, type(value) == "table" and vim.deepcopy(value) or value)
+  if path == "any_file" then
+    -- As config.merge: the autocommands go by ft_pattern.
+    by_id.any_file.set(value)
+  end
+end
+
+--- After a change from the page: keep it for the next start, or note that it
+--- ends with this session.
+---@param item mdview.Setting
+---@return nil
+local function settle(item)
+  if not has_option(item) then
+    return
+  end
+  local path = item.path or item.id
+  local value = read(path)
+  if from_config(item) then
+    borrowed[path] = { now = vim.deepcopy(value) }
+    return
+  end
+  if item.session then
+    return
+  end
+  if vim.deep_equal(value, require("mdview.config").initial_value(path)) then
+    value = nil
+  end
+  require("mdview.core.remember").keep(path, value)
+end
+
+--- Whether `value` is one the page could have set for `item`.
+---@param item mdview.Setting
+---@param value any
+---@return boolean
+local function plausible(item, value)
+  local shown = exposed(item, value)
+  if item.kind == "switch" then
+    return type(value) == "boolean"
+  elseif item.kind == "number" then
+    return type(value) == "number" and value >= item.min and value <= item.max
+  elseif item.kind == "choice" then
+    return (type(value) == "string" or value == false) and vim.tbl_contains(values_of(item) or {}, shown)
+  end
+  return type(value) == "string" and item.accepts ~= nil and item.accepts(value)
+end
+
+--- Before the preview starts: what the page left last time, where setup() says
+--- nothing and nobody changed the option since.
+---@return nil
+function M.restore()
+  local config = require("mdview.config")
+  local kept = require("mdview.core.remember").read()
+  for _, item in ipairs(M.SETTINGS) do
+    local path = item.path or item.id
+    local value = kept[path]
+    if
+      value ~= nil
+      and item.path == nil -- a second view of an option ("scheme"): the option itself decides
+      and has_option(item)
+      and not item.session
+      and not from_config(item)
+      and plausible(item, value)
+      and vim.deep_equal(read(path), config.initial_value(path))
+    then
+      write_option(path, value)
+    end
+  end
+end
+
+--- The session ended: forget the tabs, and what setup() says holds again
+--- (unless a command changed it after the page did).
 ---@return nil
 function M.reset()
   rooms = {}
+  for path, left in pairs(borrowed) do
+    if vim.deep_equal(read(path), left.now) then
+      write_option(path, require("mdview.config").initial_value(path))
+    end
+  end
+  borrowed = {}
 end
 
 -- ---- requests ------------------------------------------------------------------------
@@ -1072,6 +1174,8 @@ local function apply(room, item, value, raw)
   end
   if not ok or not taken then
     tell(room, item.label .. ": not changed, Neovim says why")
+  else
+    settle(item)
   end
   M.changed()
   -- Also when nothing changed: a control of the page that moved goes back.

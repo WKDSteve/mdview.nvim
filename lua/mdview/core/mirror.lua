@@ -41,6 +41,7 @@
 ---
 ---   * adapter/install.lua -- hashes the downloaded server binary and reads the
 ---     checksum list that belongs to it.
+---   * core/remember.lua -- mdview's own file of settings changed in the browser.
 ---
 --- The asynchronous variants (`M.lines_async`, `M.lines_for_path_async`) hand the
 --- text to the display transform (core/display.lua) before it reaches the

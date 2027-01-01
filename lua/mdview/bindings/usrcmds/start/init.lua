@@ -240,6 +240,12 @@ function M.run(fargs, opts)
     return
   end
 
+  -- What was changed in the page last time. The module of the settings is only
+  -- loaded when there is something.
+  if next(require("mdview.core.remember").read()) ~= nil then
+    require("mdview.core.settings").restore()
+  end
+
   -- merge runtime config overrides (no mutation of module defaults)
   local push_strategy = start_defaults.push_strategy
   local try_push_opts = start_defaults.try_push_opts

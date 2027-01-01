@@ -171,11 +171,12 @@ local RULES = {
   { route = "external reader (cat, type, …)", hit = external_reader, allowed = {} },
   { route = "ex :read", hit = ex_read, allowed = {} },
   -- Only the read modes: the log, a temp file or a report is written with io.open too.
+  -- remember reads mdview's own settings file, never a buffer's file.
   -- file_log reads the first bytes of the LOG file (is it one of mdview?), never a buffer's file.
   {
     route = "io.open (read mode)",
     hit = io_open_reads,
-    allowed = { "adapter/install.lua", "bindings/usrcmds/file_log.lua" },
+    allowed = { "adapter/install.lua", "bindings/usrcmds/file_log.lua", "core/remember.lua" },
   },
 }
 
