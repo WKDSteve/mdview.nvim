@@ -16,12 +16,17 @@ for _, name in ipairs({ "my pic ü.png", "abs.png" }) do
   fd:close()
 end
 local abs = (vim.fn.fnamemodify(_G.fixture, ":p"):gsub("\\", "/"):gsub("/$", "")) .. "/abs.png"
+-- Larger than the page in both directions, so that "fit" and "1:1" differ.
+vim.fn.writefile({
+  '<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="2000"><rect width="3000" height="2000"/></svg>',
+}, _G.fixture .. "/big.svg")
 vim.fn.writefile({
   "# Images", "",
   "![spaced](<my pic ü.png>)", "",
   "![absolute](<" .. abs .. ">)", "",
   "![gone](missing.png)", "",
-  "[![linked](abs.png)](#images)",
+  "[![linked](abs.png)](#images)", "",
+  "![big](big.svg)",
 }, _G.fixture .. "/doc.md")
 assert(_G.open_doc())]]
 
@@ -39,6 +44,13 @@ local function loaded(alt)
   return ("%s?.complete && %s.naturalWidth === 1"):format(img(alt), img(alt))
 end
 local DIALOG = "document.querySelector('dialog.mdview-lightbox')"
+local SHOWN = DIALOG .. ".querySelector('img')"
+local OPEN_BIG = "document.querySelector('[aria-label=\"Enlarge big\"]').click()"
+local FITS = ("%s.open && %s.naturalWidth === 3000 && %s.getBoundingClientRect().width <= innerWidth"):format(
+  DIALOG,
+  SHOWN,
+  SHOWN
+)
 
 return {
   id = "mdview.images-page",
@@ -85,6 +97,29 @@ return {
       on = "page",
       expect = "(" .. DIALOG .. ".querySelector('[aria-label=\"Close\"]').click(), !" .. DIALOG .. ".open)",
     },
+    { on = "page", expect = "(" .. OPEN_BIG .. ", true)" },
+    { on = "page", wait = FITS, timeout = 5000, note = "a large picture is fitted into the page" },
+    {
+      on = "page",
+      expect = "("
+        .. DIALOG
+        .. ".querySelector('[aria-label=\"Original size\"]').click(), "
+        .. SHOWN
+        .. ".getBoundingClientRect().width === 3000 && "
+        .. SHOWN
+        .. ".getBoundingClientRect().height === 2000)",
+      note = "1:1 shows it at its own size",
+    },
+    { on = "page", press = "Escape" },
+    { on = "page", wait = "!" .. DIALOG .. ".open", timeout = 5000, note = "Escape closes" },
+    { on = "page", expect = "(" .. OPEN_BIG .. ", true)" },
+    { on = "page", wait = FITS, timeout = 5000, note = "opened again it is fitted again" },
+    {
+      on = "page",
+      -- the point beside the picture is hit-tested, as a pointer there would be
+      expect = "(document.elementFromPoint(5, innerHeight - 5).click(), !" .. DIALOG .. ".open)",
+      note = "a click beside the picture closes",
+    },
     {
       on = "page",
       expect = "!document.querySelector('[aria-label=\"Enlarge linked\"]').closest('a') && !!"
@@ -112,14 +147,14 @@ return {
     { on = "editor", keys = ":MDView images off<CR>" },
     {
       on = "page",
-      wait = "!document.querySelector('.mdview-img-button') && document.querySelectorAll('.mdview-img-label').length === 4",
+      wait = "!document.querySelector('.mdview-img-button') && document.querySelectorAll('.mdview-img-label').length === 5",
       timeout = 10000,
       note = "off: alt texts only",
     },
     { on = "page", open = "${link}", note = "load the page again" },
     {
       on = "page",
-      wait = "document.querySelectorAll('.mdview-img-label').length === 4",
+      wait = "document.querySelectorAll('.mdview-img-label').length === 5",
       timeout = 15000,
       note = "the tab keeps the choice",
     },
